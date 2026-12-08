@@ -1,34 +1,43 @@
-/* Sembery Design Tokens — Single Source of Visual Truth
-   Palette: Crisp Botanical Paper + Deep Charcoal Ink + Fresh Lime Accent */
+/* Sembery Design Tokens — Observatory
+   Palette: Obsidian ground + off-white ink + single chartreuse accent.
+   Measured from the approved observatory comp (spec palette). */
 :root {
-  /* Surfaces */
-  --bg: #FAFBF9;
-  --bg-subtle: #F1F4F0;
-  --bg-elevated: #FFFFFF;
+  color-scheme: dark;
 
-  /* Ink & Contrast (WCAG AAA on --bg / --bg-elevated) */
-  --ink: #111814;
-  --ink-muted: #435049;
-  --ink-subtle: #5C6B63;
+  /* Surfaces */
+  --bg: #06080C;
+  --bg-subtle: #0A0F16;
+  --bg-elevated: #0D121C;
+  --bg-raised: #121927;
+
+  /* Ink & Contrast (light ink on obsidian) */
+  --ink: #F4F7F5;
+  --ink-muted: #A8B8C0;
+  --ink-subtle: #8B9CA4;
 
   /* Borders */
-  --line: rgba(17, 24, 20, 0.10);
-  --line-strong: rgba(17, 24, 20, 0.22);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
 
-  /* Single Brand Accent: Fresh Lime + Deep Botanical Green for text contrast */
-  --accent: #7EE27B;
-  --accent-hover: #6CD669;
-  --accent-ink: #0C1710;
-  --accent-deep: #166534;
-  --accent-tint: rgba(126, 226, 123, 0.16);
-  --accent-line: #3DA34D;
+  /* Single Brand Accent: Chartreuse + dim chartreuse for lines */
+  --accent: #B8FF3B;
+  --accent-hover: #A8EC2E;
+  --accent-ink: #0C1403;
+  --accent-deep: #B8FF3B;
+  --accent-tint: rgba(184, 255, 59, 0.13);
+  --accent-line: #8AC91E;
+
+  /* Secondary data ink (diagram only) */
+  --cyan: #38BDF8;
+  --cyan-tint: rgba(56, 189, 248, 0.12);
 
   /* Semantic Error */
-  --danger: #B91C1C;
-  --danger-tint: rgba(185, 28, 28, 0.08);
+  --danger: #F87171;
+  --danger-tint: rgba(248, 113, 113, 0.12);
 
   /* Typography */
   --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
