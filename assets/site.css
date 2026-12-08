@@ -233,6 +233,7 @@ border-bottom: 1px solid var(--line);
   padding: 24px;
   transition: border-color 0.16s ease;
 }
+.person { border-top: 1px solid var(--line-strong); padding-top: 18px; }
 .card:hover { border-color: var(--line-strong); }
 .card.featured { border: 1px solid var(--line-strong); background: var(--bg-elevated); }
 
