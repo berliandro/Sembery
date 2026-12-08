@@ -365,6 +365,7 @@ workbench of measurement and path tables.
 - **Don't** hide content at rest waiting for an entrance animation: content is visible by default (no initial `opacity: 0`/reveal handlers) so a failed animation or script can never strand the page blank.
 - **Don't** press text against its container edge: badges/chips carry at least 4px vertical breathing (buttons and cards far more, on the spacing scale) — 2px padding is for nothing that holds words.
 - **Don't** run body text flush against the viewport edge: content containers keep horizontal padding at every width (generated `.wrap` clamp floor 18px; index `px-4` 16px), verified down to 320px.
+- **Don't** justify running text: body copy aligns to the start edge (right alignment is for numeric table data, centering only for short CTA/dropzone blocks) — no stretched word-spacing rivers.
 - **Don't** ship broken or placeholder imagery: no empty/missing/placeholder sources — the site carries no raster images, and every local asset reference (CSS/JS/config/template download) must resolve.
 - **Don't** ship pages with script errors: every page loads with a clean console (verified in-browser across all 18 pages), controls work, and assets resolve — a missing favicon 404 counts too.
 - **Don't** bounce or overshoot easings (elastic/back/spring curves): transitions settle quickly with plain `ease`/`ease-out` or the single `cubic-bezier(0.22, 1, 0.36, 1)` button curve — no dialog or control springs past its rest state.
