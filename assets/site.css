@@ -134,14 +134,14 @@ strong, b { color: var(--ink); font-weight: 600; }
 .btn-primary {
   background: var(--accent); color: var(--accent-ink);
   border-color: var(--ink);
-  box-shadow: 0 0 0 rgba(184, 255, 59, 0);
+  box-shadow: none;
 }
 .btn-primary:hover {
   background: var(--accent-hover); color: var(--accent-ink);
   transform: translateY(-1px);
-  box-shadow: 0 0 22px rgba(184, 255, 59, 0.22);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
-.btn-primary:active { transform: translateY(0); box-shadow: 0 0 0 rgba(184, 255, 59, 0); }
+.btn-primary:active { transform: translateY(0); box-shadow: none; }
 .btn-secondary {
   background: var(--bg-elevated); color: var(--ink);
   border-color: var(--line-strong);

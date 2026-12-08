@@ -129,12 +129,12 @@
     .btn-chartreuse {
       background-color: #B3122E;
       color: #FEFEFE;
-      box-shadow: 0 0 28px rgba(179, 18, 46, 0.22);
+      box-shadow: 0 1px 2px rgba(29, 20, 23, 0.14);
       transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, background-color 160ms ease;
     }
     .btn-chartreuse:hover {
       background-color: #D21F3C;
-      box-shadow: 0 0 38px rgba(179, 18, 46, 0.36);
+      box-shadow: 0 3px 10px rgba(29, 20, 23, 0.16);
       transform: translateY(-1px);
     }
     .btn-chartreuse:active {
@@ -294,7 +294,7 @@
 
           <!-- Right Interactive 3D-Projected SEM Latent-Space Observatory (7 cols) -->
           <div class="lg:col-span-7">
-            <div class="glass-panel rounded-2xl overflow-hidden shadow-2xl">
+            <div class="glass-panel rounded-2xl overflow-hidden shadow-sm">
               <!-- Observatory Top HUD: Model Switcher Pills -->
               <div class="px-4 sm:px-5 py-3.5 border-b border-white/[0.09] flex flex-wrap items-center justify-between gap-3 bg-white/[0.02]">
                 <div class="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Empirical Thesis Models">
@@ -1919,10 +1919,7 @@
           if (edge.sig) {
             ctx.strokeStyle = isSelected || isHovered ? '#D63347' : '#B3122E';
             ctx.lineWidth = isSelected || isHovered ? 3 : 2;
-            if (isSelected) {
-              ctx.shadowColor = 'rgba(179, 18, 46, 0.55)';
-              ctx.shadowBlur = 14;
-            }
+
           } else {
             ctx.strokeStyle = isSelected || isHovered ? '#0E7490' : 'rgba(122, 101, 108, 0.55)';
             ctx.lineWidth = isSelected || isHovered ? 2.4 : 1.5;
@@ -1953,8 +1950,7 @@
           ctx.save();
           ctx.beginPath();
           ctx.fillStyle = edge.sig ? '#B3122E' : '#0E7490';
-          ctx.shadowColor = edge.sig ? '#B3122E' : '#0E7490';
-          ctx.shadowBlur = 10;
+
           ctx.arc(pulseX, pulseY, edge.sig ? 3.2 : 2.3, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();

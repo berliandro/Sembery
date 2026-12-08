@@ -132,7 +132,7 @@ pages), and a clean-white field with red berry (index).
   checked rows, live dots, supported-path strokes. Dark ink `#0C1403`
   sits on filled chartreuse. Generated pages only.
 - **Berry** (#B3122E): the index accent, same roles as chartreuse.
-  Hover `#D21F3C`, deep text `#8F0E26`, glow `rgba(179,18,46,0.22)`.
+  Hover `#D21F3C`, deep text `#8F0E26`, tint `rgba(179,18,46,0.14)`.
   Index only.
 
 ### Secondary
@@ -211,9 +211,10 @@ over faint berry/cyan washes (≤5%).
 
 ### Shadow Vocabulary
 
-- **Primary button hover** (`0 0 22px rgba(184,255,59,0.22)`): generated
-  pages; index equivalent is berry-tinted at similar alpha.
-- **Selected significant edge** (canvas `shadowBlur 14`): diagram only.
+- **Primary button hover** (`0 4px 14px rgba(0,0,0,0.35)` generated pages; `0 1px 2px rgba(29,20,23,0.14)` rest /
+  `0 3px 10px rgba(29,20,23,0.16)` hover on index): soft neutral offset shadows only.
+  Zero-offset colored glow halos are banned as decoration.
+- **Selected significant edge** (canvas, no shadow glow): diagram strokes carry selection by width/color.
 
 ### Named Rules
 
@@ -236,9 +237,9 @@ an internal 40px coordinate grid.
 
 - **Shape:** 8px radius (`--radius-sm`), min-height 44px (36px small).
 - **Primary (generated):** chartreuse fill, near-black text, 11px 20px,
-  600 weight; hover brightens (`#A8EC2E`) with a soft accent glow and
+  600 weight; hover brightens (`#A8EC2E`) with a soft offset shadow and
   a 1px lift; active returns to rest. **Primary (index):** berry fill,
-  white text, 12px radius, similar hover lift/glow in berry.
+  white text, 12px radius, similar hover lift with soft shadow in berry.
 - **Secondary:** elevated surface, hairline-strong border, ink text;
   hover darkens border to solid ink token.
 
