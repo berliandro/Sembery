@@ -141,7 +141,7 @@ they do not yet share code.
 - Obsidian dark theme for generated pages; clean white `#FEFEFE` for index
 - One chartreuse accent on generated pages; one berry accent on index
 - Plus Jakarta Sans everywhere, JetBrains Mono for measured data
-- Solid surfaces with hairline borders over a fixed ambient glow field
+- Solid surfaces with hairline borders on solid grounds
 - No fabricated proof: illustrative figures are labelled as examples
 
 ## Colors
@@ -336,6 +336,7 @@ workbench of measurement and path tables.
 - **Don't** flatten type to a single voice: JetBrains Mono carries every measured string (prices, β/t/p values, counts, IDs) and Plus Jakarta Sans varies by size (12–54px), weight (400–800), and tracking by role — fix flat spots by widening the step, never by bolting on a decorative display family.
 - **Don't** set body text in all-caps; uppercase is reserved for short labels and headings (mono micro-labels, panel tags — a few words), while paragraphs, list items, table cells, and buttons always read in sentence case.
 - **Don't** add radial-gradient glow halos behind content; depth comes from the tonal surface ramp on solid grounds, never a bright ambient halo competing with the message.
+- **Don't** put a soft spotlight glow behind a section to fake emphasis; guide attention with spacing, solid surface contrast, and the heading itself.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
 - **Don't** use mono for prose, kickers-as-costume, or decoration;
@@ -358,7 +359,7 @@ standalone single file with this lineage:
    chartreuse `#B8FF3B → #B3122E` red berry, slate-cyan `#38BDF8 →
    #0E7490`, plus `white`/slate scales remapped to warm darks so all
    utilities resolve on white), the custom CSS block (surface vars,
-   ambient glows, button, scrollbar, astro grid), and the canvas JS
+   button, scrollbar, astro grid), and the canvas JS
    constants (edges, pulses, pills, nodes, satellites, particles).
    Verified by exhaustive token audit (zero old-palette leftovers)
    and WCAG contrast computation (berry/white 6.84:1).
