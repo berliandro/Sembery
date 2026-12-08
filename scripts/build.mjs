@@ -114,7 +114,7 @@ const PAGES = [
     main: `
 <section class="wrap hero">
     <div>
-      <span class="eyebrow"><span data-id="Layanan Analisis PLS-SEM">PLS-SEM Analysis Service</span></span>
+      
       <h1><span data-id="Data skripsi kamu, diolah dengan SmartPLS.">Your thesis data, processed with SmartPLS.</span></h1>
       <p class="lede"><span data-id="Kirim dataset dan model strukturalmu. Terima output SmartPLS 4 lengkap, uji diagnostik, dan panduan tertulis agar kamu siap mempertahankan setiap angka saat sidang.">Send your dataset and structural model. Receive complete SmartPLS 4 output, diagnostic checks, and a plain-language walkthrough written so you can defend every number in your defense.</span></p>
       <div class="hero-actions">

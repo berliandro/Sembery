@@ -41,12 +41,6 @@ strong, b { color: var(--ink); font-weight: 600; }
 .lede { font-size: 1.125rem; color: var(--ink-muted); max-width: 62ch; }
 .measure { max-width: 65ch; }
 
-.eyebrow {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600;
-  letter-spacing: 0.05em; text-transform: uppercase;
-  color: var(--accent-deep); margin-bottom: 12px;
-}
 
 .skip {
   position: absolute; left: 16px; top: -64px; z-index: 60;

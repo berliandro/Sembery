@@ -212,7 +212,7 @@ extrabold headlines; mono reserved strictly for measured content
 - **Body** (400, 15.5px/1.65): `max-width` measures 62–66ch for prose.
 - **Label** (500–600, JetBrains Mono 0.75rem, sentence case):
 - **Scale (px):** 10 micro/canvas pills, 12 label, 14 secondary, 15.5 body, 16 base, 18 title, 20 stat, 24 section/stat, 28 price, 30 display-sm, 32 countdown, 36 display-mobile, 48 display; fluid clamps: display 34.4–54.4px, headline 24.8–33.6px. No other sizes are used.
-  chips, eyebrows, metrics, table data.
+  chips, metrics, table data.
 
 ### Named Rules
 
@@ -337,9 +337,10 @@ workbench of measurement and path tables.
   scarcity as if real; hidden sections stay hidden (config flags).
 - **Don't** run `node scripts/build.mjs` expecting it to reproduce
   `index.html` — it will overwrite the standalone index (see below).
+- **Don't** put a kicker label above a heading; work useful words into the heading itself.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
-- **Don't** use mono for prose, eyebrows-as-costume, or decoration;
+- **Don't** use mono for prose, kickers-as-costume, or decoration;
   measured content only.
 
 ## Appendix: How index.html Is Created
