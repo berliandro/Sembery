@@ -38,7 +38,7 @@
               200: '#3E3238',
               300: '#5C4A50',
               400: '#6E5962',
-              500: '#85707A',
+              500: '#75616B',
               600: '#6E5962',
               700: '#55424B',
               800: '#3E3238',
@@ -364,7 +364,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
                     <div class="font-mono text-xs font-semibold text-white">survey_clean_N185.xlsx</div>
                     <div class="text-xs text-slate-400 mt-0.5" data-i18n="pipe.in1Desc">Likert indicator matrix (PII stripped)</div>
                   </div>
-                  <span class="text-xs font-mono px-2 py-0.5 rounded-lg bg-slatecyan/15 text-slatecyan">.XLSX</span>
+                  <span class="text-xs font-mono px-2 py-0.5 rounded-lg bg-slatecyan/[0.07] text-slatecyan">.XLSX</span>
                 </div>
 
                 <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] flex items-center justify-between gap-3">
@@ -372,7 +372,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
                     <div class="font-mono text-xs font-semibold text-white">conceptual_model_H1_H6.pdf</div>
                     <div class="text-xs text-slate-400 mt-0.5" data-i18n="pipe.in2Desc">Path diagram &amp; hypothesis list</div>
                   </div>
-                  <span class="text-xs font-mono px-2 py-0.5 rounded-lg bg-slatecyan/15 text-slatecyan">.PDF</span>
+                  <span class="text-xs font-mono px-2 py-0.5 rounded-lg bg-slatecyan/[0.07] text-slatecyan">.PDF</span>
                 </div>
               </div>
             </div>
@@ -620,7 +620,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
               </div>
 
               <!-- Toggle Non-Significant Path Defense Highlight -->
-              <button type="button" id="toggle-ns-highlight" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold bg-slatecyan/15 text-slatecyan border border-slatecyan/30 hover:bg-slatecyan/25 transition-colors">
+              <button type="button" id="toggle-ns-highlight" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold bg-slatecyan/[0.07] text-slatecyan border border-slatecyan/30 hover:bg-slatecyan/10 transition-colors">
                 <span class="w-2 h-2 rounded-[999px] bg-slatecyan"></span>
                 <span data-i18n="wb.nsToggle">Highlight Non-Significant Path Defense (p = .380)</span>
               </button>
@@ -665,7 +665,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
                     <td class="py-3 px-3 text-right text-slate-300">0.011</td>
                     <td class="py-3 px-3 text-right text-slate-300">1.324</td>
                     <td class="py-3 px-3.5 font-sans">
-                      <span class="px-2 py-0.5 rounded-lg text-xs font-mono font-medium bg-slatecyan/15 text-slatecyan border border-slatecyan/30" data-i18n="badge.notSupported">Not supported</span>
+                      <span class="px-2 py-0.5 rounded-lg text-xs font-mono font-medium bg-slatecyan/[0.07] text-slatecyan border border-slatecyan/30" data-i18n="badge.notSupported">Not supported</span>
                     </td>
                   </tr>
                 </tbody>
@@ -911,7 +911,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
             <div class="glass-panel rounded-xl p-6 sm:p-7 sticky top-24">
               <div class="flex items-center justify-between pb-4 border-b border-white/[0.09]">
                 <h3 class="font-sans font-bold text-xl text-white" data-i18n="cfg.sumTitle">Configuration Summary</h3>
-                <span id="cfg-turnaround" class="px-2.5 py-1 rounded-lg text-xs font-mono bg-slatecyan/15 text-slatecyan tabular-nums">3–5 business days</span>
+                <span id="cfg-turnaround" class="px-2.5 py-1 rounded-lg text-xs font-mono bg-slatecyan/[0.07] text-slatecyan tabular-nums">3–5 business days</span>
               </div>
 
               <dl class="py-4 border-b border-white/[0.09] space-y-3 text-sm tabular-nums">
@@ -1774,7 +1774,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
               statusEl.className = 'px-2 py-0.5 rounded-lg text-xs font-mono font-semibold bg-chartreuse/15 text-chartreuse border border-chartreuse/30';
             } else {
               statusEl.textContent = lang === 'id' ? 'TIDAK DIDUKUNG (ns)' : 'NOT SUPPORTED (ns)';
-              statusEl.className = 'px-2 py-0.5 rounded-lg text-xs font-mono font-semibold bg-slatecyan/15 text-slatecyan border border-slatecyan/30';
+              statusEl.className = 'px-2 py-0.5 rounded-lg text-xs font-mono font-semibold bg-slatecyan/[0.07] text-slatecyan border border-slatecyan/30';
             }
           }
           if (metricsEl) {

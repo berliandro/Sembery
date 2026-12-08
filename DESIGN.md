@@ -19,7 +19,7 @@ colors:
   ink-subtle: "#8B9CA4"
   berry-ink: "#241A1E"
   berry-muted: "#5C4A50"
-  berry-subtle: "#85707A"
+  berry-subtle: "#75616B"
   line: "rgba(255, 255, 255, 0.09)"
   line-strong: "rgba(255, 255, 255, 0.18)"
   danger: "#F87171"
@@ -170,7 +170,7 @@ pages), and a clean-white field with red berry (index).
   **Elevated** #121927 stack upward by lightness.
 - **Paper** (#FEFEFE): index ground. **White** #FFFFFF panels.
 - **Ink** #F1F5F9 / **Ink Muted** #B7C0CA / **Ink Subtle** #8B9CA4 on dark;
-  **Berry Ink** #241A1E / **Berry Muted** #5C4A50 / **Berry Subtle** #85707A
+  **Berry Ink** #241A1E / **Berry Muted** #5C4A50 / **Berry Subtle** #75616B
   on white (warm-neutral ramp tinted by the berry hue).
 - **Hairlines** `rgba(255,255,255,0.09)` / `0.18` on dark;
   `rgba(29,20,23,0.10)` / `0.20` equivalents on index.
