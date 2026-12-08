@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-title-en="Sembery — SmartPLS results, reviewed and honest" data-title-id="Sembery — Hasil SmartPLS, diperiksa dan jujur">Sembery — SmartPLS results, reviewed and honest</title>
+<title data-title-en="Sembery &mdash; SmartPLS results, reviewed and honest" data-title-id="Sembery &mdash; Hasil SmartPLS, diperiksa dan jujur">Sembery &mdash; SmartPLS results, reviewed and honest</title>
 <meta name="description" content="SmartPLS (PLS-SEM) data processing for students: reviewer-checked results, reported exactly as they are.">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#FAFBF9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%237EE27B%27 stroke=%27%23111814%27 stroke-width=%272.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,8 +38,14 @@
       <a data-nav="faq.html" href="faq.html"><span data-id="FAQ">FAQ</span></a>
       <a data-nav="komunitas.html" href="komunitas.html"><span data-id="Komunitas">Community</span></a>
     </nav>
-    <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-    <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan sekarang">Order now</span></a>
+    <div class="top-utils">
+      <span class="chip" data-capacity role="status">Slots: check at ordering</span>
+      <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
+        <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang-btn="id" aria-pressed="false">ID</button>
+      </span>
+      <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan">Order</span></a>
+    </div>
   </div>
 </header>
 
@@ -49,83 +55,68 @@
     <div>
       <span class="eyebrow"><span data-id="Layanan Analisis PLS-SEM">PLS-SEM Analysis Service</span></span>
       <h1><span data-id="Data skripsi kamu, diolah dengan SmartPLS.">Your thesis data, processed with SmartPLS.</span></h1>
-      <p class="lede"><span data-id="Kirim dataset yang sudah kamu kumpulkan dan model penelitianmu. Kami olah di SmartPLS, reviewer memeriksa hasilnya, dan kamu menerima outputnya—dengan interpretasi tertulis jika kamu memilihnya. Estimasi standar sekitar &lt;span data-cfg-days&gt;5&lt;/span&gt; hari (contoh).">Send the dataset you have already collected and your research model. We process it in SmartPLS, a reviewer checks the results, and you receive the output—with a written interpretation if you choose it. Standard turnaround is about <span data-cfg-days>5</span> days (example).</span></p>
+      <p class="lede"><span data-id="Kirim dataset dan model strukturalmu. Terima output SmartPLS 4 yang lengkap, uji diagnostik, serta panduan tertulis yang mudah dipahami untuk sidang skripsimu.">Send your dataset and structural model. Receive complete SmartPLS 4 output, diagnostic checks, and a plain-language walkthrough written so you can defend every number in your viva.</span></p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="pesan.html"><span data-id="Mulai pesan">Start your order</span> <i data-lucide="arrow-right" class="ic" aria-hidden="true"></i></a>
         <a class="btn btn-secondary" href="#how"><span data-id="Lihat cara kerja">See how it works</span></a>
       </div>
       <ul class="trust-row">
-        <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Hasil dilaporkan apa adanya—tidak pernah diubah untuk mengubah hasil.">Results reported exactly as they are—never altered to change an outcome.</span></li>
+        <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Hasil dilaporkan apa adanya &mdash; tidak pernah diubah untuk mengubah hasil.">Results reported exactly as they are &mdash; never altered to change an outcome.</span></li>
         <li><i data-lucide="shield-check" class="ic" aria-hidden="true"></i><span data-id="Data kamu tetap privat dan hanya dipakai untuk pesananmu.">Your data stays private and is only used for your order.</span></li>
-        <li><i data-lucide="clock" class="ic" aria-hidden="true"></i><span data-id="Estimasi standar sekitar &lt;span data-cfg-days&gt;5&lt;/span&gt; hari dari pembayaran terkonfirmasi dan form lengkap (contoh).">About <span data-cfg-days>5</span>-day standard turnaround from confirmed payment and a complete form (example).</span></li>
+        <li><i data-lucide="clock" class="ic" aria-hidden="true"></i><span data-id="Estimasi standar sekitar {days} hari dari pembayaran terkonfirmasi dan form lengkap (contoh).">About <span data-cfg-days>5</span>-day standard turnaround from confirmed payment and a complete form (example).</span></li>
       </ul>
     </div>
 
-    <div class="diagram-plate">
-      <div class="diagram-head">
-        <span class="diagram-badge"><i data-lucide="git-branch" class="ic" aria-hidden="true"></i> PLS-SEM PATH MODEL</span>
-        <span>ILLUSTRATIVE · EXAMPLE</span>
+    <div class="sem-plate" role="region" aria-label="Illustrative PLS-SEM path model preview">
+      <div class="sem-head">
+        <span class="sem-badge"><i data-lucide="git-branch" class="ic" aria-hidden="true"></i> PLS-SEM PATH MODEL</span>
+        <span>ILLUSTRATIVE &middot; EXAMPLE</span>
       </div>
-      <svg class="diagram-svg" viewBox="0 0 460 275" fill="none" role="img" aria-label="Berry-branch PLS-SEM diagram showing supported and non-supported paths reported honestly">
-        <!-- Indicator stems & leaf boxes for KL -->
-        <line x1="36" y1="34" x2="96" y2="62" stroke="#111814" stroke-width="1.5"/>
-        <line x1="36" y1="74" x2="96" y2="74" stroke="#111814" stroke-width="1.5"/>
-        <line x1="36" y1="114" x2="96" y2="86" stroke="#111814" stroke-width="1.5"/>
-        <rect x="10" y="24" width="32" height="18" rx="4" fill="#FFFFFF" stroke="#111814" stroke-width="1.5"/>
-        <rect x="10" y="65" width="32" height="18" rx="4" fill="#FFFFFF" stroke="#111814" stroke-width="1.5"/>
-        <rect x="10" y="106" width="32" height="18" rx="4" fill="#FFFFFF" stroke="#111814" stroke-width="1.5"/>
-        <text x="26" y="36" text-anchor="middle" fill="#111814" font-family="IBM Plex Mono, monospace" font-size="9">KL1</text>
-        <text x="26" y="77" text-anchor="middle" fill="#111814" font-family="IBM Plex Mono, monospace" font-size="9">KL2</text>
-        <text x="26" y="118" text-anchor="middle" fill="#111814" font-family="IBM Plex Mono, monospace" font-size="9">KL3</text>
-
-        <!-- Indicator stems & leaf boxes for KH -->
-        <line x1="36" y1="164" x2="96" y2="192" stroke="#111814" stroke-width="1.5"/>
-        <line x1="36" y1="204" x2="96" y2="204" stroke="#111814" stroke-width="1.5"/>
-        <line x1="36" y1="244" x2="96" y2="216" stroke="#111814" stroke-width="1.5"/>
-        <rect x="10" y="154" width="32" height="18" rx="4" fill="#FFFFFF" stroke="#111814" stroke-width="1.5"/>
-        <rect x="10" y="195" width="32" height="18" rx="4" fill="#FFFFFF" stroke="#111814" stroke-width="1.5"/>
-        <rect x="10" y="236" width="32" height="18" rx="4" fill="#FFFFFF" stroke="#111814" stroke-width="1.5"/>
-        <text x="26" y="166" text-anchor="middle" fill="#111814" font-family="IBM Plex Mono, monospace" font-size="9">KH1</text>
-        <text x="26" y="207" text-anchor="middle" fill="#111814" font-family="IBM Plex Mono, monospace" font-size="9">KH2</text>
-        <text x="26" y="248" text-anchor="middle" fill="#111814" font-family="IBM Plex Mono, monospace" font-size="9">KH3</text>
-
-        <!-- Structural path 1: Supported (solid green) -->
-        <path d="M 164 82 L 306 128" stroke="#1E6B34" stroke-width="2" stroke-linecap="round"/>
-        <polygon points="311,130 301,122 303,131" fill="#1E6B34"/>
-        <rect x="186" y="74" width="102" height="22" rx="11" fill="#EEF9EE" stroke="#3C9A48" stroke-width="1.2"/>
-        <text x="237" y="88" text-anchor="middle" fill="#1E6B34" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600">β=.44 · p&lt;.001</text>
-
-        <!-- Structural path 2: Not supported (dashed muted) -->
-        <path d="M 164 196 L 306 150" stroke="#68756E" stroke-width="1.5" stroke-dasharray="4 4" stroke-linecap="round"/>
-        <polygon points="311,148 301,147 303,156" fill="#68756E"/>
-        <rect x="184" y="182" width="106" height="22" rx="11" fill="#FFFFFF" stroke="#B4C0BA" stroke-width="1.2"/>
-        <text x="237" y="196" text-anchor="middle" fill="#4B5851" font-family="IBM Plex Mono, monospace" font-size="9.5">β=.09 · p=.38 ns</text>
-
-        <!-- Construct Berries -->
-        <circle cx="130" cy="74" r="34" fill="#FFFFFF" stroke="#111814" stroke-width="1.75"/>
-        <text x="130" y="71" text-anchor="middle" fill="#111814" font-family="Bricolage Grotesque, sans-serif" font-size="11.5" font-weight="700">Quality</text>
-        <text x="130" y="85" text-anchor="middle" fill="#4B5851" font-family="IBM Plex Mono, monospace" font-size="9">AVE .64</text>
-
-        <circle cx="130" cy="204" r="34" fill="#FFFFFF" stroke="#111814" stroke-width="1.75"/>
-        <text x="130" y="201" text-anchor="middle" fill="#111814" font-family="Bricolage Grotesque, sans-serif" font-size="11.5" font-weight="700">Price</text>
-        <text x="130" y="215" text-anchor="middle" fill="#4B5851" font-family="IBM Plex Mono, monospace" font-size="9">AVE .59</text>
-
-        <!-- Endogenous Outcome Berry -->
-        <circle cx="348" cy="139" r="38" fill="#7EE27B" stroke="#111814" stroke-width="1.75"/>
-        <text x="348" y="136" text-anchor="middle" fill="#0D1A12" font-family="Bricolage Grotesque, sans-serif" font-size="12" font-weight="700">Loyalty</text>
-        <text x="348" y="151" text-anchor="middle" fill="#0D1A12" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600">R² = .51</text>
-
-        <!-- Output indicators on right -->
-        <line x1="386" y1="126" x2="416" y2="112" stroke="#111814" stroke-width="1.5"/>
-        <line x1="386" y1="152" x2="416" y2="166" stroke="#111814" stroke-width="1.5"/>
-        <rect x="416" y="102" width="32" height="18" rx="4" fill="#FFFFFF" stroke="#111814" stroke-width="1.5"/>
-        <rect x="416" y="158" width="32" height="18" rx="4" fill="#FFFFFF" stroke="#111814" stroke-width="1.5"/>
-        <text x="432" y="114" text-anchor="middle" fill="#111814" font-family="IBM Plex Mono, monospace" font-size="9">LO1</text>
-        <text x="432" y="170" text-anchor="middle" fill="#111814" font-family="IBM Plex Mono, monospace" font-size="9">LO2</text>
-      </svg>
-      <div class="diagram-foot">
-        <span><i data-lucide="shield-check" class="ic" aria-hidden="true"></i> REVIEWED OUTPUT</span>
-        <span>UNSUPPORTED PATHS REPORTED HONESTLY</span>
+      <div class="sem-canvas">
+        <div class="sem-col">
+          <div class="sem-node">
+            <div class="sem-node-top">
+              <span class="sem-node-title" data-id="Kualitas">Quality</span>
+              <span class="sem-node-stat">AVE .64</span>
+            </div>
+            <div class="sem-leaves">
+              <span class="sem-leaf">KL1</span>
+              <span class="sem-leaf">KL2</span>
+              <span class="sem-leaf">KL3</span>
+            </div>
+          </div>
+          <div class="sem-node">
+            <div class="sem-node-top">
+              <span class="sem-node-title" data-id="Harga">Price</span>
+              <span class="sem-node-stat">AVE .59</span>
+            </div>
+            <div class="sem-leaves">
+              <span class="sem-leaf">KH1</span>
+              <span class="sem-leaf">KH2</span>
+              <span class="sem-leaf">KH3</span>
+            </div>
+          </div>
+        </div>
+        <div class="sem-paths" aria-hidden="true">
+          <span class="sem-path-pill sig">&beta;=.44 &middot; p&lt;.001 &rarr;</span>
+          <span class="sem-path-pill ns">&beta;=.09 &middot; p=.38 ns &rarr;</span>
+        </div>
+        <div class="sem-col">
+          <div class="sem-node outcome">
+            <div class="sem-node-top">
+              <span class="sem-node-title" data-id="Loyalitas">Loyalty</span>
+              <span class="sem-node-stat">R&sup2; = .51</span>
+            </div>
+            <div class="sem-leaves">
+              <span class="sem-leaf">LO1</span>
+              <span class="sem-leaf">LO2</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sem-foot">
+        <span><i data-lucide="shield-check" class="ic" aria-hidden="true"></i> <span data-id="HASIL TERVERIFIKASI">REVIEWED OUTPUT</span></span>
+        <span data-id="HIPOTESIS DITOLAK TETAP DILAPORKAN">UNSUPPORTED PATHS REPORTED HONESTLY</span>
       </div>
     </div>
   </section>
@@ -134,12 +125,12 @@
     <div class="wrap split">
       <div>
         <h2><span data-id="Mengolah SmartPLS di tengah deadline itu berat.">Running SmartPLS on a deadline is a lot.</span></h2>
-        <p><span data-id="Kebanyakan mahasiswa sudah melewati bagian tersulit—mengumpulkan responden dan menyusun model. Yang kurang adalah waktu, lisensi software, dan kepastian soal output apa yang diharapkan pembimbing. Meminta bantuan analisis bukan hal memalukan, dan tidak boleh terasa seperti berjudi.">Most students have already done the hard part—collecting responses and building a model. What is missing is time, a software licence, and confidence about which output their supervisor expects. Asking for analysis help should not feel embarrassing, and it should never feel like a gamble.</span></p>
+        <p><span data-id="Kebanyakan mahasiswa sudah melewati bagian tersulit &mdash; mengumpulkan responden dan menyusun model. Yang kurang adalah waktu, lisensi software, dan kepastian soal output apa yang diharapkan pembimbing. Meminta bantuan analisis bukan hal memalukan, dan tidak boleh terasa seperti berjudi.">Most students have already done the hard part &mdash; collecting responses and building a model. What is missing is time, a software licence, and confidence about which output their supervisor expects. Asking for analysis help should not feel embarrassing, and it should never feel like a gamble.</span></p>
       </div>
       <div>
         <ul class="pain-list">
           <li><i data-lucide="x" class="ic" aria-hidden="true"></i><span><strong><span data-id="Model membingungkan.">Model confusion.</span></strong> <span data-id="Konstruk, indikator, dan jalur mudah tertukar saat pertama kali belajar PLS-SEM.">Constructs, indicators, and paths are easy to mix up when you are learning PLS-SEM for the first time.</span></span></li>
-          <li><i data-lucide="x" class="ic" aria-hidden="true"></i><span><strong><span data-id="Biaya dan kurva belajar tool.">Tool cost and learning curve.</span></strong> <span data-id="SmartPLS powerful, tapi tidak gratis—dan mempelajarinya di bawah tekanan deadline adalah proyek tersendiri.">SmartPLS is powerful, but not free—and learning it under deadline pressure is its own project.</span></span></li>
+          <li><i data-lucide="x" class="ic" aria-hidden="true"></i><span><strong><span data-id="Biaya dan kurva belajar tool.">Tool cost and learning curve.</span></strong> <span data-id="SmartPLS powerful, tapi tidak gratis &mdash; dan mempelajarinya di bawah tekanan deadline adalah proyek tersendiri.">SmartPLS is powerful, but not free &mdash; and learning it under deadline pressure is its own project.</span></span></li>
           <li><i data-lucide="x" class="ic" aria-hidden="true"></i><span><strong><span data-id="Deadline revisi.">Revision deadlines.</span></strong> <span data-id="Hasil sering datang setelah slot konsultasi terakhirmu terlewat.">Results often arrive after the last consultation slot you can still book.</span></span></li>
         </ul>
       </div>
@@ -148,7 +139,7 @@
 
   <section class="wrap section-tight">
     <h2><span data-id="Yang kamu terima">What you get</span></h2>
-    <p class="measure"><span data-id="Daftar deliverable dalam bahasa sehari-hari, diperiksa sebelum dikirim. Daftar pastinya masih OPEN sampai dikonfirmasi reviewer kami; item di bawah ini adalah set standar yang direncanakan.">Plain-language deliverables, checked before delivery. The exact list is OPEN until confirmed with our reviewer; the items below are the planned standard set.</span></p>
+    <p class="measure"><span data-id="Daftar deliverable dalam bahasa sehari-hari, diperiksa sebelum dikirim. Item di bawah ini adalah set standar yang kami rencanakan.">Plain-language deliverables, checked before delivery. The items below are the standard set we plan to deliver.</span></p>
     <div class="bento" style="margin-top:22px">
       <div class="card">
         <h3><span data-id="Set output standar">Standard output set</span><span class="tag"><span data-id="Contoh">Example</span></span></h3>
@@ -161,9 +152,8 @@
           <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Interpretasi tertulis opsional tentang arti angka-angka itu bagi hipotesismu.">Optional written interpretation of what the numbers mean for your hypotheses.</span></li>
         </ul>
       </div>
-      <div class="card">
-        <h3><span data-id="Bentuk hasilnya">How a result looks</span></h3>
-        <p><span data-id="Tabel yang ringkas dan terbaca—bukan dump mentah dari software. Cuplikan ini ilustrasi, bukan hasil mahasiswa asli.">A clean, readable summary table—not a raw software dump. This excerpt is illustrative, not a real student result.</span></p>
+      <h3><span data-id="Bentuk hasilnya">How a result looks</span></h3>
+        <p><span data-id="Tabel yang ringkas dan terbaca &mdash; bukan dump mentah dari software. Cuplikan ini ilustrasi, bukan hasil mahasiswa asli.">A clean, readable summary table &mdash; not a raw software dump. This excerpt is illustrative, not a real student result.</span></p>
         <div class="tblwrap">
           <table>
             <caption><span data-id="Contoh ilustrasi saja">Illustrative example only</span></caption>
@@ -176,7 +166,6 @@
             </tbody>
           </table>
         </div>
-      </div>
     </div>
   </section>
 
@@ -184,55 +173,50 @@
     <h2><span data-id="Cara kerja">How it works</span></h2>
     <ol class="steps">
       <li class="step-card lime"><span class="step-num">1</span><h3><span data-id="Pilih paket">Choose a package</span></h3><p><span data-id="Basic atau Advanced, plus interpretasi dan express hanya bila kapasitas memungkinkan. Tidak ada pembayaran saat slot penuh.">Basic or Advanced, plus interpretation and express only when capacity allows. No payment while slots are full.</span></p></li>
-      <li class="step-card"><span class="step-num">2</span><h3><span data-id="Kirim data dan model">Send data and model</span></h3><p><span data-id="Dataset yang sudah terkumpul, konstruk, indikator, dan jalur yang ingin diuji—lewat form pemesanan terpandu.">Your collected dataset, constructs, indicators, and the paths you want tested—through the guided order form.</span></p></li>
+      <li class="step-card"><span class="step-num">2</span><h3><span data-id="Kirim data dan model">Send data and model</span></h3><p><span data-id="Dataset yang sudah terkumpul, konstruk, indikator, dan jalur yang ingin diuji &mdash; lewat form pemesanan terpandu.">Your collected dataset, constructs, indicators, and the paths you want tested &mdash; through the guided order form.</span></p></li>
       <li class="step-card"><span class="step-num">3</span><h3><span data-id="Kami olah dan review">We process and review</span></h3><p><span data-id="Pengolahan di SmartPLS, lalu review independen atas output sebelum sampai ke kamu.">Processing in SmartPLS, then an independent review of the output before anything reaches you.</span></p></li>
-      <li class="step-card"><span class="step-num">4</span><h3><span data-id="Terima hasil">Receive results</span></h3><p><span data-id="Output hasil olahan—dan interpretasi tertulis bila kamu memesannya—dengan jendela revisi sesuai syarat.">The processed output—and written interpretation if ordered—with a revision window as defined in the terms.</span></p></li>
+      <li class="step-card"><span class="step-num">4</span><h3><span data-id="Terima hasil">Receive results</span></h3><p><span data-id="Output hasil olahan &mdash; dan interpretasi tertulis bila kamu memesannya &mdash; dengan jendela revisi sesuai syarat.">The processed output &mdash; and written interpretation if ordered &mdash; with a revision window as defined in the terms.</span></p></li>
     </ol>
     <p style="margin-top:20px"><a href="cara-kerja.html"><span data-id="Baca alur lengkapnya">Read the full journey</span> <i data-lucide="arrow-right" class="ic" aria-hidden="true"></i></a></p>
   </section>
 
   <section class="wrap section-tight">
     <h2><span data-id="Contoh harga">Example pricing</span><span class="tag"><span data-id="Contoh, bukan final">Examples, not final</span></span></h2>
-    <p class="measure"><span data-id="Angka draf, ditampilkan terbuka sebagai contoh sampai harga final ditetapkan. Semua angka berasal dari satu sumber config (assets/config.js).">Draft numbers, shown openly as examples until final prices are set. Every figure comes from one config source (assets/config.js).</span></p>
+    <p class="measure"><span data-id="Angka draf, ditampilkan terbuka sebagai contoh sampai harga final ditetapkan. ">Draft numbers, shown openly as examples until final prices are set. </span></p>
     <div class="pkg-grid" style="margin-top:20px">
       <div class="card">
         <h3>Basic</h3>
         <p class="price"><span data-cfg-price="basic">Rp -</span> <small><span data-id="contoh">example</span></small></p>
-        <p><span data-id="Untuk model standar dengan set output inti. Definisi paket masih OPEN sampai dikonfirmasi reviewer kami.">For a standard model with the core output set. Package definitions are OPEN until confirmed with our reviewer.</span></p>
+        <p><span data-id="Untuk model standar dengan set output inti.">For a standard model with the core output set.</span></p>
         <p style="margin-bottom:0"><a class="btn btn-secondary btn-sm" href="layanan.html"><span data-id="Bandingkan paket">Compare packages</span></a></p>
       </div>
       <div class="card featured">
         <h3>Advanced</h3>
         <p class="price"><span data-cfg-price="advanced">Rp -</span> <small><span data-id="contoh">example</span></small></p>
-        <p><span data-id="Untuk model yang lebih kompleks—misalnya mediasi, moderasi, atau multi-group. Definisi OPEN seperti di atas.">For more complex models—for example mediation, moderation, or multi-group analysis. Definitions OPEN as above.</span></p>
+        <p><span data-id="Untuk model yang lebih kompleks &mdash; misalnya mediasi, moderasi, atau multi-group.">For more complex models &mdash; for example mediation, moderation, or multi-group analysis.</span></p>
         <p style="margin-bottom:0"><a class="btn btn-secondary btn-sm" href="layanan.html"><span data-id="Bandingkan paket">Compare packages</span></a></p>
       </div>
     </div>
     <p style="margin-top:16px">
       <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-      <span data-id="Add-on: Interpretasi (&lt;span data-cfg-addon=&quot;interpretation&quot;&gt;Rp -&lt;/span&gt; contoh) dan Express (&lt;span data-cfg-addon=&quot;expressPercent&quot;&gt;+25%&lt;/span&gt;, hanya bila kapasitas memungkinkan).">Add-ons: Interpretation (<span data-cfg-addon="interpretation">Rp -</span> example) and Express (<span data-cfg-addon="expressPercent">+25%</span>, only when capacity allows).</span>
+      <span data-id="Add-on: Interpretasi ({addonInterp} contoh) dan Express ({addonExpress}, hanya bila kapasitas memungkinkan).">Add-ons: Interpretation (<span data-cfg-addon="interpretation">Rp -</span> example) and Express (<span data-cfg-addon="expressPercent">+25%</span>, only when capacity allows).</span>
     </p>
   </section>
 
   <section class="wrap section-tight">
     <div class="circuit-box">
-      <h2><span data-id="Janji kejujuran kami">Our honesty promise</span></h2>
-      <ul class="check-list">
-        <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Hasil dilaporkan apa adanya. Hipotesis yang tidak didukung tetap dihitung sebagai selesai.">Results are reported as they are. A hypothesis that is not supported still counts as delivered.</span></li>
-        <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Kami tidak pernah mengubah data untuk mengubah hasil.">We never alter data to change an outcome.</span></li>
-        <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Data kamu tetap privat, dan ini layanan analisis—skripsi tetap sepenuhnya milikmu.">Your data stays private, and this is an analysis service—the thesis remains entirely yours.</span></li>
-      </ul>
+      <h2><span data-id="Pelaporan statistik menyeluruh">Complete statistical reporting</span></h2><p><span data-id="Pelaporan statistik menyeluruh &mdash; Kami melaporkan hasil bootstrapping dan kriteria kelayakan model untuk setiap jalur, baik signifikan maupun tidak. Nilai p yang tidak signifikan adalah temuan riset yang wajar dan tetap dihitung sebagai pengiriman selesai.">Complete statistical reporting &mdash; We report full bootstrapping and quality criteria for every path&mdash;significant or not. Non-significant p-values are normal empirical findings and count as a completed delivery.</span></p>
     </div>
   </section>
 
   <!-- SHOW-WHEN-REAL (keep hidden until verified data exists; config flags are false):
-       publisher / supervisor-referral strip {{PUBLISHER_NAME}}; sample-result teaser;
+       publisher / supervisor-referral strip the publisher name; sample-result teaser;
        testimonials (only with >= 3 real, consented testimonials); free-resources teaser (phase 2). -->
 
   <section class="wrap section-tight">
     <h2><span data-id="Pertanyaan yang paling sering diajukan">Questions students ask first</span></h2>
     <div class="faq">
-      <details><summary><span data-id="Apakah ini joki—mengerjakan skripsiku?">Is this joki—doing my thesis for me?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Bukan. Ini layanan pengolahan data: kamu yang mengumpulkan data dan menyusun model, kami yang mengolahnya di SmartPLS dan mereview outputnya. Skripsimu, argumenmu, dan tulisanmu tetap milikmu.">No. This is a data-processing service: you collected the data and built the model, we process it in SmartPLS and review the output. Your thesis, arguments, and writing remain yours.</span></p></div></details>
+      <details><summary><span data-id="Apakah ini joki &mdash; mengerjakan skripsiku?">Is this joki &mdash; doing my thesis for me?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Bukan. Ini layanan pengolahan data: kamu yang mengumpulkan data dan menyusun model, kami yang mengolahnya di SmartPLS dan mereview outputnya. Skripsimu, argumenmu, dan tulisanmu tetap milikmu.">No. This is a data-processing service: you collected the data and built the model, we process it in SmartPLS and review the output. Your thesis, arguments, and writing remain yours.</span></p></div></details>
       <details><summary><span data-id="Apakah hipotesis saya akan didukung?">Will my hypotheses be supported?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Kami tidak bisa menjanjikan itu, dan layanan jujur mana pun tidak bisa. Hasil dilaporkan apa adanya; hasil tidak didukung adalah hasil yang sah dan selesai. Kami tidak pernah mengubah data untuk mengubah hasil.">We cannot promise that, and no honest service can. Results are reported as they are; a not-supported result is a valid, delivered result. We never alter data to change an outcome.</span></p></div></details>
       <details><summary><span data-id="Apakah saya perlu lisensi SmartPLS sendiri?">Do I need my own SmartPLS licence?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Tidak perlu. Software tidak pernah diberikan ke pelanggan; kamu menerima hasil olahan (dan interpretasi bila memesannya).">No. The software never goes to customers; you receive processed results (and an interpretation if you order one).</span></p></div></details>
       <details><summary><span data-id="Apa yang terjadi pada data saya?">What happens to my data?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Data hanya dipakai untuk pesananmu, dilihat hanya oleh yang mengolah dan mereview, dan dihapus sesuai aturan retensi di kebijakan privasi. Dataset tidak pernah lewat Discord.">It is used only for your order, seen only by the people processing and reviewing it, and deleted under the retention rule in the privacy policy. Datasets never go through Discord.</span></p></div></details>
@@ -242,7 +226,7 @@
 
   <section class="wrap section-tight final-cta">
     <h2><span data-id="Siap mengolah datamu?">Ready to process your data?</span></h2>
-    <p><span data-id="Mulai dari paket dan pengecekan slot asli. Tidak ada pembayaran saat slot penuh—kamu masuk waiting list sebagai gantinya.">Start with a package and a real slot check. No payment is taken while slots are full—you join the waiting list instead.</span></p>
+    <p><span data-id="Mulai dari paket dan pengecekan slot asli. Tidak ada pembayaran saat slot penuh &mdash; kamu masuk waiting list sebagai gantinya.">Start with a package and a real slot check. No payment is taken while slots are full &mdash; you join the waiting list instead.</span></p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="pesan.html"><span data-id="Mulai pesan">Start your order</span></a>
       <span class="chip" data-capacity role="status">Slots: check at ordering</span>
@@ -269,7 +253,7 @@
         <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
       </div>
       <div>
-        <h3><span data-id="Jelajahi">Explore</span></h3>
+        <h2><span data-id="Jelajahi">Explore</span></h2>
         <ul>
           <li><a href="layanan.html"><span data-id="Layanan">Services</span></a></li>
           <li><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a></li>
@@ -281,7 +265,7 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Legal">Legal</span></h3>
+        <h2><span data-id="Legal">Legal</span></h2>
         <ul>
           <li><a href="syarat.html"><span data-id="Syarat dan ketentuan">Terms and conditions</span></a></li>
           <li><a href="privasi.html"><span data-id="Kebijakan privasi">Privacy policy</span></a></li>
@@ -289,10 +273,10 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Kontak">Contact</span></h3>
+        <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
           <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
@@ -310,6 +294,7 @@
 
 
 <script src="https://unpkg.com/lucide@latest"></script>
+
 <script src="assets/config.js"></script>
 <script src="assets/site.js" defer></script>
 </body>

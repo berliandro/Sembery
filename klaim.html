@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-title-en="Claim your slot - Sembery" data-title-id="Klaim slotmu - Sembery">Claim your slot - Sembery</title>
 <meta name="description" content="Confirm a waiting-list slot offer before your claim window expires.">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#FAFBF9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%237EE27B%27 stroke=%27%23111814%27 stroke-width=%272.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,25 +38,31 @@
       <a data-nav="faq.html" href="faq.html"><span data-id="FAQ">FAQ</span></a>
       <a data-nav="komunitas.html" href="komunitas.html"><span data-id="Komunitas">Community</span></a>
     </nav>
-    <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-    <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan sekarang">Order now</span></a>
+    <div class="top-utils">
+      <span class="chip" data-capacity role="status">Slots: check at ordering</span>
+      <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
+        <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang-btn="id" aria-pressed="false">ID</button>
+      </span>
+      <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan">Order</span></a>
+    </div>
   </div>
 </header>
 
 <main id="main">
 
 <section class="wrap section-tight">
-<h1 data-reveal><span data-id="Klaim slotmu">Claim your slot</span></h1>
+<h1><span data-id="Klaim slotmu">Claim your slot</span></h1>
 <div data-state-panel="waiting">
-<div class="notice notice-accent" data-reveal><p><span data-id="Slot sedang ditahan untukmu lewat link ini. Konfirmasi dalam jendela klaimmu untuk mempertahankannya - kami kabari orang berikutnya setelah berakhir. Demo prototipe: pratinjau status memakai ?state=expired atau ?state=invalid.">A slot is being held for you under this link. Confirm within your claim window to keep it - we notify the next person after it expires. Prototype demo: state previews use ?state=expired or ?state=invalid.</span></p></div>
-<div class="card" data-reveal style="max-width:640px; transition-delay: 0ms"><h2 data-reveal><span data-id="Penawaran yang direservasi untukmu">Your reserved offer</span></h2>
+<div class="notice notice-accent"><p><span data-id="Slot sedang ditahan untukmu lewat link ini. Konfirmasi dalam jendela klaimmu untuk mempertahankannya - kami kabari orang berikutnya setelah berakhir. Demo prototipe: pratinjau status memakai ?state=expired atau ?state=invalid.">A slot is being held for you under this link. Confirm within your claim window to keep it - we notify the next person after it expires. Prototype demo: state previews use ?state=expired or ?state=invalid.</span></p></div>
+<div class="card" style="max-width:640px"><h2><span data-id="Penawaran yang direservasi untukmu">Your reserved offer</span></h2>
 <p><span data-id="Paket: ">Package: </span><strong>Basic</strong> (<span data-id="contoh">example</span>) · <span data-cfg-price="basic">Rp -</span></p>
 <p><span data-id="Sisa waktu klaim:">Time left to claim:</span></p><p class="countdown" id="claim-countdown" aria-live="polite">--:--</p>
 <p><a class="btn btn-primary" href="pesan.html"><span data-id="Lanjut: unggah data dan tinjau">Continue: upload data and review</span></a></p>
 <p><span data-id="Melanjutkan membawamu ke unggah data dan tinjau, lalu pembayaran. Slotmu baru terkonfirmasi setelah pembayaran - membagikan link ini berarti membagikan klaimmu.">Continuing takes you through data upload and review, then payment. Your slot is only confirmed after payment - sharing this link shares your claim.</span></p></div>
 </div>
-<div class="notice" data-reveal data-state-panel="expired" hidden><h2 data-reveal><span data-id="Waktu klaim habis">Claim time expired</span></h2><p><span data-id="Penahanan link ini sudah berakhir dan slot ditawarkan ke orang berikutnya - tidak ada biaya apa pun. Kamu bisa masuk lagi di urutan belakang waiting list.">The hold on this link has ended and the slot was offered to the next person - nothing was charged. You can rejoin the waiting list at the back of the queue.</span></p><p><a class="btn btn-secondary" href="waiting-list.html"><span data-id="Masuk lagi waiting list">Rejoin the waiting list</span></a></p></div>
-<div class="notice" data-reveal data-state-panel="invalid" hidden><h2 data-reveal><span data-id="Link ini tidak valid">This link is not valid</span></h2><p><span data-id="Link klaim mungkin tersalin salah atau sudah dipakai. Periksa pesan asli dari kami, atau hubungi kami dengan email dan nomor WhatsApp-mu.">The claim link may have been copied incorrectly or already used. Check the original message from us, or contact us with your email and WhatsApp number.</span></p><p><a class="btn btn-secondary" href="kontak.html"><span data-id="Hubungi kami">Contact us</span></a></p></div>
+<div class="notice" data-state-panel="expired" hidden><h2><span data-id="Waktu klaim habis">Claim time expired</span></h2><p><span data-id="Penahanan link ini sudah berakhir dan slot ditawarkan ke orang berikutnya - tidak ada biaya apa pun. Kamu bisa masuk lagi di urutan belakang waiting list.">The hold on this link has ended and the slot was offered to the next person - nothing was charged. You can rejoin the waiting list at the back of the queue.</span></p><p><a class="btn btn-secondary" href="waiting-list.html"><span data-id="Masuk lagi waiting list">Rejoin the waiting list</span></a></p></div>
+<div class="notice" data-state-panel="invalid" hidden><h2><span data-id="Link ini tidak valid">This link is not valid</span></h2><p><span data-id="Link klaim mungkin tersalin salah atau sudah dipakai. Periksa pesan asli dari kami, atau hubungi kami dengan email dan nomor WhatsApp-mu.">The claim link may have been copied incorrectly or already used. Check the original message from us, or contact us with your email and WhatsApp number.</span></p><p><a class="btn btn-secondary" href="kontak.html"><span data-id="Hubungi kami">Contact us</span></a></p></div>
 </section>
 
 </main>
@@ -79,7 +85,7 @@
         <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
       </div>
       <div>
-        <h3><span data-id="Jelajahi">Explore</span></h3>
+        <h2><span data-id="Jelajahi">Explore</span></h2>
         <ul>
           <li><a href="layanan.html"><span data-id="Layanan">Services</span></a></li>
           <li><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a></li>
@@ -91,7 +97,7 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Legal">Legal</span></h3>
+        <h2><span data-id="Legal">Legal</span></h2>
         <ul>
           <li><a href="syarat.html"><span data-id="Syarat dan ketentuan">Terms and conditions</span></a></li>
           <li><a href="privasi.html"><span data-id="Kebijakan privasi">Privacy policy</span></a></li>
@@ -99,10 +105,10 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Kontak">Contact</span></h3>
+        <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
           <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
@@ -119,7 +125,7 @@
 </footer>
 
 
-<script src="https://unpkg.com/lucide@latest"></script>
+
 <script src="assets/config.js"></script>
 <script src="assets/site.js" defer></script>
 </body>

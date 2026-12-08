@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-title-en="Free resources and data template - Sembery" data-title-id="Sumber daya gratis dan template data - Sembery">Free resources and data template - Sembery</title>
 <meta name="description" content="The Sembery data template for orders, plus phase-2 learning resources when they are ready.">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#FAFBF9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%237EE27B%27 stroke=%27%23111814%27 stroke-width=%272.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,23 +38,29 @@
       <a data-nav="faq.html" href="faq.html"><span data-id="FAQ">FAQ</span></a>
       <a data-nav="komunitas.html" href="komunitas.html"><span data-id="Komunitas">Community</span></a>
     </nav>
-    <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-    <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan sekarang">Order now</span></a>
+    <div class="top-utils">
+      <span class="chip" data-capacity role="status">Slots: check at ordering</span>
+      <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
+        <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang-btn="id" aria-pressed="false">ID</button>
+      </span>
+      <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan">Order</span></a>
+    </div>
   </div>
 </header>
 
 <main id="main">
 
 <section class="wrap section-tight">
-<h1 data-reveal><span data-id="Sumber daya gratis">Free resources</span></h1>
+<h1><span data-id="Sumber daya gratis">Free resources</span></h1>
 <p class="lede measure"><span data-id="Fase 1 adalah satu hal yang benar-benar dibutuhkan pesananmu: template data Sembery. Perpustakaan yang lebih luas - panduan membaca PLS-SEM, kalkulator ukuran sampel, dan dataset latihan - adalah fase 2 dan sengaja tidak didaftarkan sampai benar-benar ada.">Phase 1 is the one thing your order actually needs: the Sembery data template. The wider library - a PLS-SEM reading guide, a sample-size calculator and a practice dataset - is phase 2 and is intentionally not listed until it exists.</span></p>
-<div class="card" data-reveal id="template" style="max-width:720px; transition-delay: 0ms">
-<h2 data-reveal><span data-id="Template data Sembery (struktur Excel/CSV)">Sembery data template (Excel/CSV structure)</span></h2>
+<div class="card" id="template" style="max-width:720px">
+<h2><span data-id="Template data Sembery (struktur Excel/CSV)">Sembery data template (Excel/CSV structure)</span></h2>
 <p><span data-id="Satu baris per responden, satu kolom per indikator, baris header di atas, dan tanpa nama atau identitas di mana pun di sheet. Ganti nama kolom sesuai konstrukmu: KL = kualitas layanan, KP = kepuasan, LO = loyalitas pada contoh awal ini - hapus baris EXAMPLE sebelum kamu mengumpulkan data.">One row per respondent, one column per indicator, a header row on top, and no names or identities anywhere in the sheet. Rename the columns to your own constructs: KL = service quality, KP = satisfaction, LO = loyalty in this starter example - delete the EXAMPLE rows before you collect.</span></p>
 <p><a class="btn btn-primary" href="assets/data-template.csv" download><i data-lucide="download" class="ic " aria-hidden="true"></i> <span data-id="Unduh template (.csv)">Download template (.csv)</span></a></p>
-<p><span data-id="Format pesanan yang diterima adalah .xlsx dan .csv (format lain OPEN). Langkah unggah menampilkan batas ukuran saat ini dari config.">Accepted order formats are .xlsx and .csv (other formats OPEN). The upload step shows the current size limit from config.</span></p>
+<p><span data-id="Format pesanan yang diterima adalah .xlsx dan .csv. Langkah unggah menampilkan batas ukuran file saat ini.">Accepted order formats are .xlsx and .csv. The upload step shows the current file size limit.</span></p>
 </div>
-<div class="empty" data-reveal style="margin-top:26px;max-width:720px"><div class="doodle-art" role="img" aria-label=""><i data-lucide="grape" class="ic" aria-hidden="true"></i></div><h2 data-reveal><span data-id="Segera di fase 2">Coming in phase 2</span></h2>
+<div class="empty" style="margin-top:26px;max-width:720px"><h2><span data-id="Segera di fase 2">Coming in phase 2</span></h2>
 <p><span data-id="Panduan membaca, kalkulator ukuran sampel, dan dataset latihan - materi asli Sembery, diterbitkan hanya bila selesai. Tidak akan pernah ada konten soal mengakali cek plagiarisme di sini.">Reading guide, sample-size calculator and practice dataset - original Sembery materials, published only when finished. Nothing about evading plagiarism checks will ever appear here.</span></p></div>
 <!-- SHOW-WHEN-READY: resource grid (title, description, format, size, download) with clear hierarchy, one entry per finished original resource. -->
 </section>
@@ -79,7 +85,7 @@
         <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
       </div>
       <div>
-        <h3><span data-id="Jelajahi">Explore</span></h3>
+        <h2><span data-id="Jelajahi">Explore</span></h2>
         <ul>
           <li><a href="layanan.html"><span data-id="Layanan">Services</span></a></li>
           <li><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a></li>
@@ -91,7 +97,7 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Legal">Legal</span></h3>
+        <h2><span data-id="Legal">Legal</span></h2>
         <ul>
           <li><a href="syarat.html"><span data-id="Syarat dan ketentuan">Terms and conditions</span></a></li>
           <li><a href="privasi.html"><span data-id="Kebijakan privasi">Privacy policy</span></a></li>
@@ -99,10 +105,10 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Kontak">Contact</span></h3>
+        <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
           <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
@@ -120,6 +126,7 @@
 
 
 <script src="https://unpkg.com/lucide@latest"></script>
+
 <script src="assets/config.js"></script>
 <script src="assets/site.js" defer></script>
 </body>

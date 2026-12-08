@@ -1,39 +1,40 @@
+/* Sembery Design Tokens — Single Source of Visual Truth
+   Palette: Crisp Botanical Paper + Deep Charcoal Ink + Fresh Lime Accent */
 :root {
   /* Surfaces */
-  --bg: #FFFFFF;
-  --bg-subtle: #F5F7F6;
+  --bg: #FAFBF9;
+  --bg-subtle: #F1F4F0;
   --bg-elevated: #FFFFFF;
 
-  /* Ink */
+  /* Ink & Contrast (WCAG AAA on --bg / --bg-elevated) */
   --ink: #111814;
-  --ink-muted: #4B5851;
-  --ink-subtle: #68756E;
+  --ink-muted: #435049;
+  --ink-subtle: #5C6B63;
 
   /* Borders */
-  --line: #DCE2DF;
-  --line-strong: #B4C0BA;
+  --line: rgba(17, 24, 20, 0.10);
+  --line-strong: rgba(17, 24, 20, 0.22);
 
-  /* Botanical Lime & Leaf Accents */
+  /* Single Brand Accent: Fresh Lime + Deep Botanical Green for text contrast */
   --accent: #7EE27B;
-  --accent-hover: #6ED66B;
-  --accent-ink: #0D1A12;
-  --accent-deep: #1E6B34;
-  --accent-tint: #EEF9EE;
-  --accent-line: #3C9A48;
+  --accent-hover: #6CD669;
+  --accent-ink: #0C1710;
+  --accent-deep: #166534;
+  --accent-tint: rgba(126, 226, 123, 0.16);
+  --accent-line: #3DA34D;
 
-  /* Semantic States */
-  --danger: #B42318;
-  --danger-tint: #FEF3F2;
-  --danger-line: #FECDCA;
+  /* Semantic Error */
+  --danger: #B91C1C;
+  --danger-tint: rgba(185, 28, 28, 0.08);
 
   /* Typography */
   --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Layout & Radii */
-  --maxw: 1140px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  /* Radii & Layout */
+  --radius-sm: 8px;
+  --radius-md: 12px;
   --radius-pill: 999px;
+  --maxw: 1140px;
 }

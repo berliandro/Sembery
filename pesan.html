@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-title-en="Start your order - Sembery" data-title-id="Mulai pesan - Sembery">Start your order - Sembery</title>
 <meta name="description" content="Five-step SmartPLS order form: package, details, research brief, data upload and review.">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#FAFBF9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%237EE27B%27 stroke=%27%23111814%27 stroke-width=%272.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,15 +38,21 @@
       <a data-nav="faq.html" href="faq.html"><span data-id="FAQ">FAQ</span></a>
       <a data-nav="komunitas.html" href="komunitas.html"><span data-id="Komunitas">Community</span></a>
     </nav>
-    <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-    <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan sekarang">Order now</span></a>
+    <div class="top-utils">
+      <span class="chip" data-capacity role="status">Slots: check at ordering</span>
+      <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
+        <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang-btn="id" aria-pressed="false">ID</button>
+      </span>
+      <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan">Order</span></a>
+    </div>
   </div>
 </header>
 
 <main id="main">
 
 <section class="wrap section-tight">
-<h1 data-reveal><span data-id="Mulai pesan">Start your order</span></h1>
+<h1><span data-id="Mulai pesan">Start your order</span></h1>
 <p class="lede measure"><span data-id="Lima langkah singkat. Drafmu tersimpan otomatis di browser ini (prototipe - belum ada backend). Kapasitas diperiksa di Langkah 1 dan lagi sebelum pembayaran; bila slot terisi di antaranya, kamu pindah ke waiting list tanpa biaya.">Five short steps. Your draft autosaves in this browser (prototype - no backend yet). Capacity is checked at Step 1 and again before payment; if slots fill meanwhile, you move to the waiting list with no charge.</span></p>
 <div data-calculator><div class="order-layout">
 <div>
@@ -57,10 +63,10 @@
 <li><button type="button" class="step-dot" data-step-to="4"><span class="n">4</span><span data-id="Unggah data">Data upload</span></button></li>
 <li><button type="button" class="step-dot" data-step-to="5"><span class="n">5</span><span data-id="Tinjau">Review</span></button></li>
 </ol>
-<div class="notice notice-error" data-reveal id="step-error" role="alert" hidden></div>
+<div class="notice notice-error" id="step-error" role="alert" hidden></div>
 <form id="order-form" novalidate>
 <div class="step-panel" data-step="1">
-<h2 data-reveal><span data-id="Langkah 1 - Paket dan kapasitas">Step 1 - Package and capacity</span></h2>
+<h2><span data-id="Langkah 1 - Paket dan kapasitas">Step 1 - Package and capacity</span></h2>
 <p><span class="chip" data-capacity role="status">Slots: check at ordering</span></p>
 <p><span data-id="Bila slot penuh saat kamu mencapai langkah terakhir, aksi utama berubah menjadi masuk waiting list - hanya kontak dan minat paket, tanpa data dan tanpa pembayaran. Angka di bawah adalah contoh berlabel pada prototipe ini.">If slots are full when you reach the final step, the primary action becomes joining the waiting list instead - contact details and package interest only, no data and no payment. The figures below are labelled examples in this prototype.</span></p>
 <div class="choice-stack">
@@ -72,25 +78,39 @@
 <div class="step-actions"><span></span><button type="button" class="btn btn-primary" data-go="next"><span data-id="Berikutnya">Next</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></button></div>
 </div>
 <div class="step-panel" data-step="2" hidden>
-<h2 data-reveal><span data-id="Langkah 2 - Data dirimu">Step 2 - Your details</span></h2>
+<h2><span data-id="Langkah 2 - Data dirimu">Step 2 - Your details</span></h2>
 <div class="form-grid">
 <div class="field"><label for="fullname"><span data-id="Nama lengkap">Full name</span></label><input type="text" id="fullname" name="fullname" required autocomplete="name"></div>
 <div class="field"><label for="email"><span data-id="Email">Email</span></label><input type="email" id="email" name="email" required autocomplete="email"></div>
 <div class="field"><label for="whatsapp"><span data-id="Nomor WhatsApp (aktif)">WhatsApp number (active)</span></label><input type="tel" id="whatsapp" name="whatsapp" required autocomplete="tel"><span class="hint"><span data-id="Semua update pesanan dikirim ke nomor dan email ini - kami akan mengkonfirmasinya kepadamu.">All order updates go to this number and email - we will confirm both with you.</span></span></div>
-<div class="field"><label for="university"><span data-id="Universitas">University</span></label><select id="university" name="university"><option value="UPH" selected>UPH</option><option value="other"><span data-id="Universitas lain">Another university</span></option></select></div>
-<div class="field"><label for="study"><span data-id="Program studi">Study programme</span></label><input type="text" id="study" name="study" ></div>
-<div class="field"><label for="heard"><span data-id="Dari mana kamu tahu kami?">How did you hear about us?</span></label><select id="heard" name="heard"><option><span data-id="Direkomendasikan pembimbing">Referred by my supervisor</span></option><option><span data-id="Teman atau teman sekelas">Friend or classmate</span></option><option>Social media</option><option><span data-id="Pencarian">Search</span></option><option><span data-id="Lainnya">Other</span></option></select></div>
+<div class="field"><label for="university"><span data-id="Universitas">University</span></label><select id="university" name="university"><option value="UPH" selected>UPH</option><option value="other" data-id="Universitas lain">Another university</option></select></div>
+<div class="field"><label for="study"><span data-id="Program studi">Study programme</span></label><input type="text" id="study" name="study"></div>
+<div class="field"><label for="heard"><span data-id="Dari mana kamu tahu kami?">How did you hear about us?</span></label><select id="heard" name="heard"><option data-id="Direkomendasikan pembimbing">Referred by my supervisor</option><option data-id="Teman atau teman sekelas">Friend or classmate</option><option data-id="Media sosial">Social media</option><option data-id="Pencarian">Search</option><option data-id="Lainnya">Other</option></select></div>
 </div>
 <div class="step-actions"><button type="button" class="btn btn-secondary" data-go="back"><span data-id="Kembali">Back</span></button><button type="button" class="btn btn-primary" data-go="next"><span data-id="Berikutnya">Next</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></button></div>
 </div>
 <div class="step-panel" data-step="3" hidden>
-<h2 data-reveal><span data-id="Langkah 3 - Brief penelitian dan model">Step 3 - Research brief and model</span></h2>
+<h2><span data-id="Langkah 3 - Brief penelitian dan model">Step 3 - Research brief and model</span></h2>
 <div class="field"><label for="title"><span data-id="Judul penelitian">Research title</span></label><input type="text" id="title" name="title" required></div>
 <div class="field"><label for="objective"><span data-id="Tujuan (satu paragraf)">Objective (one paragraph)</span></label><textarea id="objective" name="objective" required></textarea></div>
 <h3><span data-id="Hipotesis (wajib)">Hypotheses (required)</span></h3>
-<div id="hypothesis-list"><div class="hyp-row"><div class="field"><label for="hyp-from"><span data-id="Dari konstruk">From construct</span></label><input type="text" name="hyp-from"></div><div class="field"><label for="hyp-to"><span data-id="Ke konstruk">To construct</span></label><input type="text" name="hyp-to"></div><div class="field"><label>Direction</label><select name="hyp-dir"><option>Positive</option><option>Negative</option><option>Two-tailed</option></select></div></div></div>
-<p><button type="button" class="btn btn-secondary btn-sm" id="add-hypothesis">+ <span data-id="Tambah hipotesis">Add hypothesis</span></button></p>
-<template id="hypothesis-template"><div class="hyp-row"><div class="field"><label for="hyp-from"><span data-id="Dari konstruk">From construct</span></label><input type="text" name="hyp-from"></div><div class="field"><label for="hyp-to"><span data-id="Ke konstruk">To construct</span></label><input type="text" name="hyp-to"></div><div class="field"><label>Direction</label><select name="hyp-dir"><option>Positive</option><option>Negative</option><option>Two-tailed</option></select></div></div></template>
+<div id="hypothesis-list">
+     <div class="hyp-row">
+       <div class="field"><label for="hyp-from-1"><span data-id="Dari konstruk">From construct</span></label><input type="text" id="hyp-from-1" name="hyp-from"></div>
+       <div class="field"><label for="hyp-to-1"><span data-id="Ke konstruk">To construct</span></label><input type="text" id="hyp-to-1" name="hyp-to"></div>
+       <div class="field"><label for="hyp-dir-1"><span data-id="Arah">Direction</span></label><select id="hyp-dir-1" name="hyp-dir"><option value="Positive" data-id="Positif">Positive</option><option value="Negative" data-id="Negatif">Negative</option><option value="Two-tailed" data-id="Dua arah">Two-tailed</option></select></div>
+       <span></span>
+     </div>
+   </div>
+   <p><button type="button" class="btn btn-secondary btn-sm" id="add-hypothesis">+ <span data-id="Tambah hipotesis">Add hypothesis</span></button></p>
+   <template id="hypothesis-template">
+     <div class="hyp-row">
+       <div class="field"><label><span data-id="Dari konstruk">From construct</span></label><input type="text" name="hyp-from"></div>
+       <div class="field"><label><span data-id="Ke konstruk">To construct</span></label><input type="text" name="hyp-to"></div>
+       <div class="field"><label><span data-id="Arah">Direction</span></label><select name="hyp-dir"><option value="Positive" data-id="Positif">Positive</option><option value="Negative" data-id="Negatif">Negative</option><option value="Two-tailed" data-id="Dua arah">Two-tailed</option></select></div>
+       <button type="button" class="btn btn-secondary btn-sm hyp-remove" hidden><span data-id="Hapus">Remove</span></button>
+     </div>
+   </template>
 <div class="field"><label for="model"><span data-id="Struktur model: konstruk dan indikator per konstruk">Model structure: constructs and indicators per construct</span></label><textarea id="model" name="model" required></textarea><span class="hint"><span data-id="Sertakan mediator dan moderator bila modelmu punya.">Include mediators and moderators if your model has them.</span></span></div>
 <div class="field"><label for="model-diagram"><span data-id="Diagram model (gambar opsional)">Model diagram (optional image)</span></label><input type="file" id="model-diagram" name="model-diagram" accept="image/*"></div>
 <div class="field"><label for="theory"><span data-id="Referensi teori (opsional)">Theory references (optional)</span></label><textarea id="theory" name="theory"></textarea></div>
@@ -103,31 +123,34 @@
 <label class="check-line"><input type="checkbox" name="outputs" value="1"><span><span data-id="Analisis mediasi">Mediation analysis</span></span></label>
 <label class="check-line"><input type="checkbox" name="outputs" value="1"><span><span data-id="Analisis moderasi">Moderation analysis</span></span></label>
 <label class="check-line"><input type="checkbox" name="outputs" value="1"><span><span data-id="Analisis multi-group">Multi-group analysis</span></span></label></fieldset>
-<div class="field"><label for="data-status"><span data-id="Status data dan ukuran sampel">Data status and sample size</span></label><select id="data-status" name="data-status" required><option value=""><span data-id="Pilih...">Choose...</span></option><option value="collected"><span data-id="Data sudah terkumpul">Data already collected</span></option><option value="not-collected"><span data-id="Belum terkumpul">Not yet collected</span></option></select><label for="sample-size" style="margin-top:12px"><span data-id="Ukuran sampel (responden terkumpul)">Sample size (respondents collected)</span></label><input type="number" id="sample-size" name="sample-size" min="0"></div>
-<div class="notice notice-accent" data-reveal id="not-collected-note" hidden><p><span data-id="Belum terkumpul? Pesanan butuh data yang sudah terkumpul - tidak ada yang bisa diolah secara jujur sebelum itu. Siapkan data instrumenmu dulu, lalu kembali lagi; template data di halaman resources membantu.">Not collected yet? Orders need collected data - there is nothing honest to process before that. Prepare your instrument data first, then come back; the data template on the resources page helps.</span></p><p><a href="resources.html"><span data-id="Unduh template data">Get the data template</span></a></p></div>
+<div class="form-grid">
+     <div class="field"><label for="data-status"><span data-id="Status data">Data status</span></label><select id="data-status" name="data-status" required><option value="" data-id="Pilih...">Choose...</option><option value="collected" data-id="Data sudah terkumpul">Data already collected</option><option value="not-collected" data-id="Belum terkumpul">Not yet collected</option></select></div>
+     <div class="field"><label for="sample-size"><span data-id="Ukuran sampel (responden terkumpul)">Sample size (respondents collected)</span></label><input type="number" id="sample-size" name="sample-size" min="1"></div>
+   </div>
+<div class="notice notice-accent" id="not-collected-note" hidden><p><span data-id="Belum terkumpul? Pesanan butuh data yang sudah terkumpul - tidak ada yang bisa diolah secara jujur sebelum itu. Siapkan data instrumenmu dulu, lalu kembali lagi; template data di halaman resources membantu.">Not collected yet? Orders need collected data - there is nothing honest to process before that. Prepare your instrument data first, then come back; the data template on the resources page helps.</span></p><p><a href="resources.html"><span data-id="Unduh template data">Get the data template</span></a></p></div>
 <div class="step-actions"><button type="button" class="btn btn-secondary" data-go="back"><span data-id="Kembali">Back</span></button><button type="button" class="btn btn-primary" data-go="next"><span data-id="Berikutnya">Next</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></button></div>
 </div>
 <div class="step-panel" data-step="4" hidden>
-<h2 data-reveal><span data-id="Langkah 4 - Unggah datamu">Step 4 - Upload your data</span></h2>
+<h2><span data-id="Langkah 4 - Unggah datamu">Step 4 - Upload your data</span></h2>
 <p><a class="btn btn-secondary btn-sm" href="resources.html#template"><i data-lucide="download" class="ic " aria-hidden="true"></i> <span data-id="Unduh template data Sembery">Download the Sembery data template</span></a></p>
 <div class="dropzone">
 <p><strong><span data-id="Jatuhkan file .xlsx atau .csv di sini, atau pilih file">Drop your .xlsx or .csv here, or choose a file</span></strong></p>
-<input type="file" id="data-file" name="data-file" required>
+<input type="file" id="data-file" name="data-file" accept=".xlsx,.csv" required>
 <p id="file-info" aria-live="polite"></p>
-<p><span data-id="Maks &lt;span data-cfg-filemb&gt;10&lt;/span&gt; MB (contoh, dari config).">Max <span data-cfg-filemb>10</span> MB (example, from config).</span></p>
+<p><span data-id="Maks {filemb} MB (contoh).">Max <span data-cfg-filemb>10</span> MB (example).</span></p>
 </div>
 <h3><span data-id="Pemeriksaan saat diterima">Checks that run on receipt</span></h3>
 <ul class="check-list">
 <li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Baris header ada; tidak ada kolom kosong; jumlah baris tercatat.">Header row present; no empty columns; row count recorded.</span></li>
 <li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Tidak ada identifier pribadi yang jelas di sheet.">No obvious personal identifiers in the sheet.</span></li>
-<li><i data-lucide="shield-check" class="ic " aria-hidden="true"></i><span data-id="Catatan jujur prototipe: pada demo browser ini filemu tidak pernah meninggalkan perangkatmu. Pemeriksaan penerimaan (baris header, kolom kosong, identifier) menunggu backend tersedia; di sini hanya format dan ukuran yang ditegakkan, di browsermu.">Prototype honesty note: in this browser demo your file never leaves your device. Receipt checks (header row, empty columns, identifiers) are pending until a backend exists; here only format and size are enforced, in your browser.</span></li>
+<li><i data-lucide="shield-check" class="ic " aria-hidden="true"></i><span data-id="Sebelum analisis dimulai, kami memeriksa baris header, kolom kosong, dan penanda identitas responden agar data sensitif tidak ikut diproses.">Before analysis begins, we check your file for a clean header row, missing values, and respondent identifiers so sensitive columns stay out of the model.</span></li>
 </ul>
 <label class="check-line"><input type="checkbox" id="anon-confirm" required><span><span data-id="Data ini tidak berisi nama atau identitas responden.">This data contains no respondent names or identities.</span></span></label>
-<div class="notice" data-reveal><p><span data-id="Privasi: filemu hanya dipakai untuk pesanan ini dan dihapus setelah ">Privacy: your file is used only for this order and deleted after </span><span data-cfg="retention">{{RETENTION_PERIOD}}</span><span data-id=" (periode OPEN sampai diterbitkan di kebijakan privasi)."> (period OPEN until published in the privacy policy).</span></p></div>
+<div class="notice"><p><span data-id="Privasi: filemu hanya dipakai untuk pesanan ini dan dihapus setelah ">Privacy: your file is used only for this order and deleted after </span><span data-cfg="retention">Deleted 30 days after final delivery, or immediately upon request</span><span data-id=" (lihat kebijakan privasi)."> (see the privacy policy).</span></p></div>
 <div class="step-actions"><button type="button" class="btn btn-secondary" data-go="back"><span data-id="Kembali">Back</span></button><button type="button" class="btn btn-primary" data-go="next"><span data-id="Berikutnya">Next</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></button></div>
 </div>
 <div class="step-panel" data-step="5" hidden>
-<h2 data-reveal><span data-id="Langkah 5 - Tinjau dan setujui">Step 5 - Review and agree</span></h2>
+<h2><span data-id="Langkah 5 - Tinjau dan setujui">Step 5 - Review and agree</span></h2>
 <dl class="review-dl">
 <dt><strong><span data-id="Paket">Package</span></strong></dt><dd><span id="summary-package">-</span> <button type="button" class="btn btn-secondary btn-sm" data-jump="1"><span data-id="Ubah">Edit</span></button></dd>
 <dt><strong><span data-id="Nama">Name</span></strong></dt><dd><span id="summary-name">-</span> <button type="button" class="btn btn-secondary btn-sm" data-jump="2"><span data-id="Ubah">Edit</span></button></dd>
@@ -140,7 +163,7 @@
 <dt><strong><span data-id="Output yang diharapkan">Expected outputs</span></strong></dt><dd><span id="summary-outputs">-</span> <button type="button" class="btn btn-secondary btn-sm" data-jump="3"><span data-id="Ubah">Edit</span></button></dd>
 <dt><strong><span data-id="File data yang diunggah">Uploaded data file</span></strong></dt><dd><span id="summary-file">-</span> <button type="button" class="btn btn-secondary btn-sm" data-jump="4"><span data-id="Ubah">Edit</span></button></dd>
 <dt><strong><span data-id="Estimasi mulai">Estimated start</span></strong></dt><dd><span id="est-start">-</span></dd>
-<dt><strong><span data-id="Estimasi selesai">Estimated delivery</span></strong></dt><dd><span id="est-due">-</span> (<span data-id="sekitar ">about </span><span data-cfg-days>5</span> <span data-id="hari dari mulai (contoh; dasar OPEN)">days from start (example; basis OPEN)</span>)</dd>
+<dt><strong><span data-id="Estimasi selesai">Estimated delivery</span></strong></dt><dd><span id="est-due">-</span> (<span data-id="sekitar ">about </span><span data-cfg-days>5</span> <span data-id="hari dari mulai (contoh)">days from start (example)</span>)</dd>
 <dt><strong><span data-id="Total (contoh)">Total (example)</span></strong></dt><dd><span data-summary-total>Rp -</span></dd>
 <dt><strong><span data-id="Kapasitas">Capacity</span></strong></dt><dd><span class="chip" data-capacity role="status">Slots: check at ordering</span></dd>
 </dl>
@@ -152,14 +175,14 @@
 </form>
 </div>
 <aside class="order-side">
-<div class="summary-box" data-reveal><span data-total-label><span data-id="Total contoh">Example total</span></span><div class="total" data-total>Rp -</div>
+<div class="summary-box"><span data-total-label><span data-id="Total contoh">Example total</span></span><div class="total" data-total>Rp -</div>
 <ul class="summary-lines">
 <li><span><span data-id="Paket">Package</span></span><span data-line-package>Rp -</span></li>
 <li><span><span data-id="Interpretasi">Interpretation</span></span><span data-line-interpretation>Rp -</span></li>
 <li><span><span data-id="Express">Express</span></span><span data-line-express>+0%</span></li>
 </ul></div>
-<div class="card" data-reveal style="transition-delay: 0ms"><h3><span data-id="Butuh bantuan?">Need help?</span></h3><p><span data-id="WhatsApp kami di ">WhatsApp us at </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span><span data-id=" - pertanyaan pesanan tercepat dengan ID pesananmu, yang muncul setelah Langkah 5."> - order questions are fastest with your order ID, which appears after Step 5.</span></p><p><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></p></div>
-<div class="notice" data-reveal><p><span data-id="Demo prototipe: mengirim membuat ID pesanan demo di browser ini dan lanjut ke halaman pembayaran demo. Tidak ada pembayaran yang diproses dan tidak ada data yang meninggalkan perangkatmu.">Prototype demo: submitting creates a demo order ID in this browser and continues to a demo payment page. No payment is processed and no data leaves your device.</span></p></div>
+<div class="card"><h3><span data-id="Butuh bantuan?">Need help?</span></h3><p><span data-id="WhatsApp kami di ">WhatsApp us at </span><span data-cfg="whatsapp">To be announced at launch</span><span data-id=" - pertanyaan pesanan tercepat dengan ID pesananmu, yang muncul setelah Langkah 5."> - order questions are fastest with your order ID, which appears after Step 5.</span></p><p><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></p></div>
+<div class="notice"><p><span data-id="Demo prototipe: mengirim membuat ID pesanan demo di browser ini dan lanjut ke halaman pembayaran demo. Tidak ada pembayaran yang diproses dan tidak ada data yang meninggalkan perangkatmu.">Prototype demo: submitting creates a demo order ID in this browser and continues to a demo payment page. No payment is processed and no data leaves your device.</span></p></div>
 </aside>
 </div></div>
 </section>
@@ -184,7 +207,7 @@
         <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
       </div>
       <div>
-        <h3><span data-id="Jelajahi">Explore</span></h3>
+        <h2><span data-id="Jelajahi">Explore</span></h2>
         <ul>
           <li><a href="layanan.html"><span data-id="Layanan">Services</span></a></li>
           <li><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a></li>
@@ -196,7 +219,7 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Legal">Legal</span></h3>
+        <h2><span data-id="Legal">Legal</span></h2>
         <ul>
           <li><a href="syarat.html"><span data-id="Syarat dan ketentuan">Terms and conditions</span></a></li>
           <li><a href="privasi.html"><span data-id="Kebijakan privasi">Privacy policy</span></a></li>
@@ -204,10 +227,10 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Kontak">Contact</span></h3>
+        <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
           <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
@@ -225,6 +248,7 @@
 
 
 <script src="https://unpkg.com/lucide@latest"></script>
+
 <script src="assets/config.js"></script>
 <script src="assets/site.js" defer></script>
 </body>

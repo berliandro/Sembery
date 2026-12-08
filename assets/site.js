@@ -1,5 +1,5 @@
 /* Sembery shared behaviour: config rendering, EN/ID toggle, menu,
-   price calculator, order stepper, countdowns, demo state panels.
+   price calculator, 5-step order wizard, countdowns, demo state panels.
    All visitor numbers come from assets/config.js (single source). */
 (function () {
   "use strict";
@@ -54,13 +54,13 @@
       if (k === "expressPercent") el.textContent = "+" + ((CFG.addons || {}).expressPercent || 0) + "% \u00B7 " + ex();
     });
     document.querySelectorAll("[data-cfg-days]").forEach(function (el) {
-      el.textContent = String(((CFG.turnaround || {}).standardDays) || "{{turnaround}}");
+      el.textContent = String(((CFG.turnaround || {}).standardDays) || "5");
     });
     document.querySelectorAll("[data-cfg-claim]").forEach(function (el) {
-      el.textContent = String(((CFG.capacity || {}).claimWindowHours) || "{{claim_window}}");
+      el.textContent = String(((CFG.capacity || {}).claimWindowHours) || "48");
     });
     document.querySelectorAll("[data-cfg-filemb]").forEach(function (el) {
-      el.textContent = String(CFG.fileSizeLimitMb || "{{file_limit}}");
+      el.textContent = String(CFG.fileSizeLimitMb || "10");
     });
     document.querySelectorAll("[data-flag]").forEach(function (el) {
       var k = el.getAttribute("data-flag");
@@ -110,17 +110,26 @@
     if (titleEl) document.title = next === "id" ? titleEl.getAttribute("data-title-id") : titleEl.getAttribute("data-title-en");
     document.querySelectorAll("[data-id]").forEach(function (el) {
       if (el.dataset.orig === undefined) el.dataset.orig = el.innerHTML;
-      el.innerHTML = next === "id" ? el.getAttribute("data-id") : el.dataset.orig;
+      var html = next === "id" ? el.getAttribute("data-id") : el.dataset.orig;
+      html = html
+        .replace(/\{days\}/g, '<span data-cfg-days>5</span>')
+        .replace(/\{claim\}/g, '<span data-cfg-claim>48</span>')
+        .replace(/\{filemb\}/g, '<span data-cfg-filemb>10</span>')
+        .replace(/\{addonInterp\}/g, '<span data-cfg-addon="interpretation">Rp -</span>')
+        .replace(/\{addonExpress\}/g, '<span data-cfg-addon="expressPercent">+25%</span>');
+      el.innerHTML = html;
     });
     document.querySelectorAll("[data-id-aria]").forEach(function (el) {
       if (el.dataset.origAria === undefined) el.dataset.origAria = el.getAttribute("aria-label") || "";
       var v = next === "id" ? el.getAttribute("data-id-aria") : el.dataset.origAria;
       if (v) el.setAttribute("aria-label", v);
     });
-    var ben = document.getElementById("lang-en");
-    var bid = document.getElementById("lang-id");
-    if (ben) ben.setAttribute("aria-pressed", next === "en" ? "true" : "false");
-    if (bid) bid.setAttribute("aria-pressed", next === "id" ? "true" : "false");
+    document.querySelectorAll('[data-lang-btn="en"], #lang-en').forEach(function (b) {
+      b.setAttribute("aria-pressed", next === "en" ? "true" : "false");
+    });
+    document.querySelectorAll('[data-lang-btn="id"], #lang-id').forEach(function (b) {
+      b.setAttribute("aria-pressed", next === "id" ? "true" : "false");
+    });
     try { window.localStorage.setItem("sembery-lang", next); } catch (e) {}
     renderConfigTexts();
   }
@@ -137,16 +146,32 @@
   }
 
   function initLangButtons() {
-    var ben = document.getElementById("lang-en");
-    var bid = document.getElementById("lang-id");
-    if (ben) ben.addEventListener("click", function () { applyLang("en"); });
-    if (bid) bid.addEventListener("click", function () { applyLang("id"); });
+    document.querySelectorAll('[data-lang-btn="en"], #lang-en').forEach(function (b) {
+      b.addEventListener("click", function () { applyLang("en"); });
+    });
+    document.querySelectorAll('[data-lang-btn="id"], #lang-id').forEach(function (b) {
+      b.addEventListener("click", function () { applyLang("id"); });
+    });
   }
 
   function initCalculator() {
     var wrap = document.querySelector("[data-calculator]");
     if (!wrap) return;
     wrap.addEventListener("change", updateTotals);
+  }
+
+  function formatDateOffset(days) {
+    var d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.toLocaleDateString(lang === "id" ? "id-ID" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function populateEstimateDates() {
+    var days = Number((CFG.turnaround || {}).standardDays || 5);
+    var sEl = document.getElementById("est-start");
+    var dEl = document.getElementById("est-due");
+    if (sEl) sEl.textContent = formatDateOffset(0) + " (" + t("upon confirmed payment", "setelah bayar terkonfirmasi") + ")";
+    if (dEl) dEl.textContent = formatDateOffset(days);
   }
 
   function fillSummary() {
@@ -183,34 +208,132 @@
     var fileTxt = "";
     if (fi && fi.files && fi.files[0]) fileTxt = fi.files[0].name + " (" + (fi.files[0].size / 1048576).toFixed(2) + " MB)";
     set("summary-file", fileTxt);
+    populateEstimateDates();
     updateTotals();
+  }
+
+  function initHypotheses() {
+    var list = document.getElementById("hypothesis-list");
+    var addBtn = document.getElementById("add-hypothesis");
+    var tpl = document.getElementById("hypothesis-template");
+    if (!list || !addBtn || !tpl) return;
+    var counter = 1;
+    addBtn.addEventListener("click", function () {
+      counter++;
+      var frag = tpl.content.cloneNode(true);
+      var row = frag.querySelector(".hyp-row");
+      var fIn = row.querySelector('input[name="hyp-from"]');
+      var tIn = row.querySelector('input[name="hyp-to"]');
+      var dSel = row.querySelector('select[name="hyp-dir"]');
+      var labels = row.querySelectorAll("label");
+      if (fIn && labels[0]) { fIn.id = "hyp-from-" + counter; labels[0].setAttribute("for", fIn.id); }
+      if (tIn && labels[1]) { tIn.id = "hyp-to-" + counter; labels[1].setAttribute("for", tIn.id); }
+      if (dSel && labels[2]) { dSel.id = "hyp-dir-" + counter; labels[2].setAttribute("for", dSel.id); }
+      var rm = row.querySelector(".hyp-remove");
+      if (rm) {
+        rm.hidden = false;
+        rm.addEventListener("click", function () { row.remove(); });
+      }
+      list.appendChild(frag);
+      if (lang === "id") applyLang("id");
+    });
+  }
+
+  function initFileUpload() {
+    var fi = document.getElementById("data-file");
+    var info = document.getElementById("file-info");
+    if (!fi || !info) return;
+    fi.addEventListener("change", function () {
+      fi.removeAttribute("aria-invalid");
+      if (!fi.files || !fi.files[0]) { info.textContent = ""; return; }
+      var f = fi.files[0];
+      var mb = f.size / 1048576;
+      var maxMb = Number(CFG.fileSizeLimitMb || 10);
+      var extOk = /\.(xlsx|csv)$/i.test(f.name);
+      if (!extOk) {
+        fi.value = "";
+        fi.setAttribute("aria-invalid", "true");
+        info.textContent = t("Unsupported file type. Please choose .xlsx or .csv.", "Format tidak didukung. Pilih file .xlsx atau .csv.");
+        return;
+      }
+      if (mb > maxMb) {
+        fi.value = "";
+        fi.setAttribute("aria-invalid", "true");
+        info.textContent = t("File exceeds " + maxMb + " MB limit.", "Ukuran file melebihi batas " + maxMb + " MB.");
+        return;
+      }
+      info.textContent = f.name + " (" + mb.toFixed(2) + " MB)";
+    });
   }
 
   function initStepper() {
     var form = document.getElementById("order-form");
     if (!form) return;
     var panels = Array.prototype.slice.call(form.querySelectorAll(".step-panel"));
+    var dots = Array.prototype.slice.call(document.querySelectorAll(".step-dot"));
     var current = 1;
     var errBox = document.getElementById("step-error");
+
     function showError(msg) {
       if (!errBox) return;
       errBox.hidden = false;
       errBox.textContent = msg;
+      errBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     function hideError() { if (errBox) errBox.hidden = true; }
+
+    function clearInvalid(panel) {
+      panel.querySelectorAll('[aria-invalid="true"]').forEach(function (el) { el.removeAttribute("aria-invalid"); });
+    }
+
     function validate(panel) {
+      clearInvalid(panel);
       var fields = panel.querySelectorAll("input[required], textarea[required], select[required]");
       for (var i = 0; i < fields.length; i++) {
         var f = fields[i];
-        if (f.type === "checkbox") { if (!f.checked) { f.focus(); return false; } continue; }
-        if (!f.checkValidity() || !String(f.value || "").trim()) { f.focus(); return false; }
+        if (f.type === "checkbox") {
+          if (!f.checked) {
+            f.setAttribute("aria-invalid", "true");
+            f.focus();
+            showError(t("Please tick all required confirmations before continuing.", "Centang semua konfirmasi wajib sebelum melanjutkan."));
+            return false;
+          }
+          continue;
+        }
+        if (f.type === "file") {
+          if (!f.files || !f.files.length) {
+            f.setAttribute("aria-invalid", "true");
+            f.focus();
+            showError(t("Please select your .xlsx or .csv dataset file.", "Pilih file dataset .xlsx atau .csv terlebih dahulu."));
+            return false;
+          }
+          continue;
+        }
+        if (!f.checkValidity() || !String(f.value || "").trim()) {
+          f.setAttribute("aria-invalid", "true");
+          f.focus();
+          showError(t("Please complete all required fields highlighted below.", "Lengkapi semua kolom wajib yang ditandai di bawah."));
+          return false;
+        }
       }
-            var groups = panel.querySelectorAll('[data-require-one]');
+      var dataStatus = panel.querySelector("#data-status");
+      if (dataStatus && dataStatus.value === "not-collected") {
+        dataStatus.setAttribute("aria-invalid", "true");
+        dataStatus.focus();
+        showError(t("Orders require already-collected survey data.", "Pesanan membutuhkan data survei yang sudah terkumpul."));
+        return false;
+      }
+      var groups = panel.querySelectorAll("[data-require-one]");
       for (var g = 0; g < groups.length; g++) {
-        var gn = groups[g].getAttribute('data-require-one');
-        if (!panel.querySelector('input[name="' + gn + '"]:checked')) { var gf = panel.querySelector('input[name="' + gn + '"]'); if (gf) gf.focus(); return false; }
+        var gn = groups[g].getAttribute("data-require-one");
+        if (!panel.querySelector('input[name="' + gn + '"]:checked')) {
+          var gf = panel.querySelector('input[name="' + gn + '"]');
+          if (gf) gf.focus();
+          showError(t("Select at least one expected output.", "Pilih minimal satu output yang diharapkan."));
+          return false;
+        }
       }
-            var hypRows = panel.querySelectorAll(".hyp-row");
+      var hypRows = panel.querySelectorAll(".hyp-row");
       if (hypRows.length) {
         var complete = 0;
         for (var r = 0; r < hypRows.length; r++) {
@@ -222,325 +345,205 @@
           else if (hasFrom || hasTo) {
             var bad = hasFrom ? toF : fromF;
             if (bad) { bad.setAttribute("aria-invalid", "true"); bad.focus(); }
-            showError(t("One hypothesis row is incomplete - fill in both the from and to constructs, or remove the extra row.", "Satu baris hipotesis belum lengkap - isi konstruk asal dan tujuan keduanya, atau hapus baris tambahannya."));
+            showError(t("Complete both From and To constructs for each hypothesis.", "Lengkapi konstruk Dari dan Ke untuk setiap hipotesis."));
             return false;
           }
         }
-        if (!complete) {
-          var firstFrom = panel.querySelector('input[name^="hyp-from"]');
-          if (firstFrom) { firstFrom.setAttribute("aria-invalid", "true"); firstFrom.focus(); }
-          showError(t("Add at least one complete hypothesis (from construct, to construct, direction).", "Tambahkan minimal satu hipotesis lengkap (konstruk asal, konstruk tujuan, arah)."));
+        if (complete === 0) {
+          var firstHyp = hypRows[0].querySelector('input[name^="hyp-from"]');
+          if (firstHyp) { firstHyp.setAttribute("aria-invalid", "true"); firstHyp.focus(); }
+          showError(t("Enter at least one hypothesis path (From -> To).", "Masukkan minimal satu jalur hipotesis (Dari -> Ke)."));
           return false;
         }
       }
-      var fileInputV = panel.querySelector("#data-file");
-      if (fileInputV && fileInputV.files && fileInputV.files.length && fileInputV.dataset.ok !== "true") {
-        fileInputV.setAttribute("aria-invalid", "true");
-        fileInputV.focus();
-        showError(t("Please choose a valid data file: accepted formats and size limit are shown above.", "Mohon pilih file data yang valid: format dan batas ukuran ada di atas."));
-        return false;
-      }
       return true;
     }
-    function show(n) {
-      current = n;
-      panels.forEach(function (p) {
-        var on = Number(p.getAttribute("data-step")) === n;
-        p.hidden = !on;
-      });
-      document.querySelectorAll(".step-dot").forEach(function (d) {
-        var dn = Number(d.getAttribute("data-step-to"));
-        d.classList.toggle("current", dn === n);
-        if (dn === n) d.setAttribute("aria-current", "step"); else d.removeAttribute("aria-current");
-      });
+
+    function goTo(step) {
       hideError();
-      if (n === 5) fillSummary();
-      var first = form.querySelector('.step-panel[data-step="' + n + '"] input:not([type=hidden]), .step-panel[data-step="' + n + '"] textarea, .step-panel[data-step="' + n + '"] select');
-      if (first) first.focus({ preventScroll: true });
-    }
-    form.addEventListener("click", function (ev) {
-      var btn = ev.target.closest ? ev.target.closest("[data-go]") : null;
-      if (!btn) return;
-      var go = btn.getAttribute("data-go");
-      if (go === "next") {
-        var panel = form.querySelector('.step-panel[data-step="' + current + '"]');
-        if (panel && !validate(panel)) {
-          showError(t("Please complete the highlighted field and try again.", "Mohon lengkapi kolom yang ditandai, lalu coba lagi."));
-          return;
-        }
-        if (current < 5) show(current + 1);
-      }
-      if (go === "back" && current > 1) show(current - 1);
-    });
-    document.querySelectorAll(".step-dot").forEach(function (d) {
-      d.addEventListener("click", function () {
+      current = Math.max(1, Math.min(panels.length, step));
+      panels.forEach(function (p) {
+        p.hidden = Number(p.getAttribute("data-step")) !== current;
+      });
+      dots.forEach(function (d) {
         var n = Number(d.getAttribute("data-step-to"));
-        if (n < current) show(n);
+        d.classList.toggle("current", n === current);
+        d.setAttribute("aria-current", n === current ? "step" : "false");
       });
-    });
-    document.querySelectorAll('[data-jump]').forEach(function (b) { b.addEventListener('click', function () { show(Number(b.getAttribute('data-jump'))); }); });
-    // hypothesis repeater
-    var addBtn = document.getElementById("add-hypothesis");
-    var list = document.getElementById("hypothesis-list");
-    if (addBtn && list) {
-      var hypCount = 1;
-      addBtn.addEventListener("click", function () {
-        var tpl = document.getElementById("hypothesis-template");
-        if (!tpl || !tpl.content) return;
-        hypCount++;
-        list.appendChild(tpl.content.cloneNode(true));
-        var row = list.lastElementChild;
-        if (!row) return;
-        row.querySelectorAll("input, select, textarea").forEach(function (f) {
-          var base = (f.getAttribute("name") || f.id || "hyp").replace(/-\d+$/, "");
-          f.name = base + "-" + hypCount;
-          f.id = base + "-" + hypCount;
-          f.removeAttribute("aria-invalid");
-        });
-        row.querySelectorAll("label[for]").forEach(function (lb) {
-          var base2 = (lb.getAttribute("for") || "").replace(/-\d+$/, "");
-          lb.setAttribute("for", base2 + "-" + hypCount);
-        });
-        var firstNew = row.querySelector("input");
-        if (firstNew) firstNew.focus();
-      });
+      if (current === 5) fillSummary();
     }
-    // file info
-    var fileInput = document.getElementById("data-file");
-    var fileInfo = document.getElementById("file-info");
-    if (fileInput) {
-      fileInput.setAttribute("accept", (CFG.acceptedFormats || []).join(","));
-      fileInput.addEventListener("change", function () {
-        if (!fileInfo) return;
-        var f = fileInput.files && fileInput.files[0];
-        if (!f) { fileInfo.textContent = ""; fileInput.dataset.ok = ""; return; }
-        var mb = f.size / 1048576;
-        var ext = (f.name.split(".").pop() || "").toLowerCase();
-        var fmts = (CFG.acceptedFormats || []);
-        var extOk = fmts.some(function (x) { return String(x).replace(".", "").toLowerCase() === ext; });
-        var sizeOk = mb <= (CFG.fileSizeLimitMb || 10);
-        if (!extOk || !sizeOk) {
-          fileInput.dataset.ok = "false";
-          fileInput.setAttribute("aria-invalid", "true");
-          fileInfo.textContent = !extOk
-            ? t("Format not accepted: please use " + fmts.join(" or ") + " (example config).", "Format tidak diterima: pakai " + fmts.join(" atau ") + " (config contoh).")
-            : t("File too large: maximum " + (CFG.fileSizeLimitMb || 10) + " MB (example config).", "File terlalu besar: maksimal " + (CFG.fileSizeLimitMb || 10) + " MB (config contoh).");
-          return;
-        }
-        fileInput.dataset.ok = "true";
-        fileInput.removeAttribute("aria-invalid");
-        fileInfo.textContent = f.name + " \u00B7 " + mb.toFixed(2) + " MB \u00B7 " + t("format and size OK (checked in your browser)", "format dan ukuran OK (dicek di browsermu)");
-      });
-    }
-    // draft autosave (browser only; prototype has no backend)
-    function saveDraft() {
-      try {
-        var data = {};
-        form.querySelectorAll("input, textarea, select").forEach(function (f) {
-          if (!f.name) return;
-          if (f.type === "checkbox" || f.type === "radio") { if (f.checked) data[f.name] = f.value; }
-          else if (f.type !== "file") data[f.name] = f.value;
-        });
-        window.localStorage.setItem("sembery-draft", JSON.stringify(data));
-      } catch (e) {}
-    }
-    function loadDraft() {
-      try {
-        var raw = window.localStorage.getItem("sembery-draft");
-        if (!raw) return;
-        var data = JSON.parse(raw);
-        form.querySelectorAll("input, textarea, select").forEach(function (f) {
-          if (!f.name || !(f.name in data)) return;
-          if (f.type === "checkbox" || f.type === "radio") { f.checked = f.value === data[f.name]; }
-          else if (f.type !== "file") f.value = data[f.name];
-        });
-      } catch (e) {}
-    }
-    form.addEventListener("input", saveDraft);
-    form.addEventListener("change", saveDraft);
-    loadDraft();
-    form.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      var last = form.querySelector('.step-panel[data-step="5"]');
-      if (last && !validate(last)) {
-        showError(t("Please tick the required confirmations in Step 5.", "Mohon centang konfirmasi wajib di Langkah 5."));
+
+    form.addEventListener("click", function (e) {
+      var nextBtn = e.target.closest('[data-go="next"]');
+      if (nextBtn) {
+        var activePanel = panels[current - 1];
+        if (validate(activePanel)) goTo(current + 1);
         return;
       }
-      var id = "SMB-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-      try {
-        window.localStorage.setItem("sembery-last-order", id);
-        window.localStorage.removeItem("sembery-draft");
-      } catch (e) {}
-      window.location.href = "bayar.html?id=" + encodeURIComponent(id);
+      var backBtn = e.target.closest('[data-go="back"]');
+      if (backBtn) { goTo(current - 1); return; }
+      var jumpBtn = e.target.closest("[data-jump]");
+      if (jumpBtn) { goTo(Number(jumpBtn.getAttribute("data-jump"))); }
     });
-    show(1);
+
+    dots.forEach(function (d) {
+      d.addEventListener("click", function () {
+        var target = Number(d.getAttribute("data-step-to"));
+        if (target <= current) goTo(target);
+      });
+    });
+
+    var ds = document.getElementById("data-status");
+    var note = document.getElementById("not-collected-note");
+    if (ds && note) {
+      ds.addEventListener("change", function () {
+        note.hidden = ds.value !== "not-collected";
+      });
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!validate(panels[current - 1])) return;
+      var demoId = "SMB-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { window.localStorage.setItem("sembery-demo-order", demoId); } catch (err) {}
+      window.location.href = "bayar.html?order=" + encodeURIComponent(demoId);
+    });
+
+    goTo(1);
   }
 
-  function countdown(el, key, minutes) {
+  function initStatePanels() {
+    var params = new URLSearchParams(window.location.search);
+    var state = params.get("state");
+    var orderId = params.get("order");
+    if (!orderId) {
+      try { orderId = window.localStorage.getItem("sembery-demo-order") || "SMB-DEMO"; } catch (e) { orderId = "SMB-DEMO"; }
+    }
+    document.querySelectorAll("[data-order-id]").forEach(function (el) { el.textContent = orderId; });
+
+    var statePanels = document.querySelectorAll("[data-state-panel]");
+    if (statePanels.length) {
+      var target = state || "waiting";
+      var found = false;
+      statePanels.forEach(function (p) {
+        var match = p.getAttribute("data-state-panel") === target;
+        p.hidden = !match;
+        if (match) found = true;
+      });
+      if (!found) statePanels[0].hidden = false;
+    }
+
+    var statusPanels = document.querySelectorAll("[data-status-panel]");
+    if (statusPanels.length && state) {
+      var res = document.getElementById("status-result");
+      if (res) res.hidden = false;
+      statusPanels.forEach(function (p) {
+        p.hidden = p.getAttribute("data-status-panel") !== state;
+      });
+    }
+  }
+
+  function startCountdown(el, totalSeconds) {
     if (!el) return;
-    var target = 0;
-    try {
-      target = Number(window.localStorage.getItem(key) || 0);
-      if (!target || target < Date.now()) {
-        target = Date.now() + minutes * 60000;
-        window.localStorage.setItem(key, String(target));
-      }
-    } catch (e) { target = Date.now() + minutes * 60000; }
+    var rem = totalSeconds;
     function tick() {
-      var left = Math.max(0, target - Date.now());
-      var h = Math.floor(left / 3600000);
-      var m = Math.floor((left % 3600000) / 60000);
-      var s = Math.floor((left % 60000) / 1000);
-      function pad(x) { return (x < 10 ? "0" : "") + x; }
-      el.textContent = (h > 0 ? h + ":" : "") + pad(m) + ":" + pad(s);
+      var h = Math.floor(rem / 3600);
+      var m = Math.floor((rem % 3600) / 60);
+      var s = rem % 60;
+      var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+      el.textContent = h > 0 ? pad(h) + ":" + pad(m) + ":" + pad(s) : pad(m) + ":" + pad(s);
+      if (rem > 0) rem--;
     }
     tick();
     window.setInterval(tick, 1000);
   }
 
-  function initStatePanels() {
-    var params = new URLSearchParams(window.location.search);
-    var state = params.get("state") || "waiting";
-    document.querySelectorAll("[data-state-panel]").forEach(function (p) {
-      p.hidden = p.getAttribute("data-state-panel") !== state;
-    });
-    var id = params.get("id") || "";
-    if (id) {
-      document.querySelectorAll("[data-order-id]").forEach(function (el) { el.textContent = id; });
-    }
-    var hold = document.getElementById("hold-countdown");
-    if (hold) countdown(hold, "sembery-hold-" + (id || "demo"), (CFG.softHoldMinutes || 15) * 1);
-    var claim = document.getElementById("claim-countdown");
-    if (claim) countdown(claim, "sembery-claim", ((CFG.capacity || {}).claimWindowHours || 48) * 60);
-    var last = null;
-    try { last = window.localStorage.getItem("sembery-last-order"); } catch (e) {}
-    if (last && !id) {
-      document.querySelectorAll("[data-order-id]").forEach(function (el) { el.textContent = last; });
-    }
-    var startEl = document.getElementById("est-start");
-    var dueEl = document.getElementById("est-due");
-    if (startEl && dueEl) {
-      var now = new Date();
-      var due = new Date(now.getTime() + (((CFG.turnaround || {}).standardDays) || 5) * 86400000);
-      var fmtD = function (d) { return d.toISOString().slice(0, 10); };
-      startEl.textContent = fmtD(now);
-      dueEl.textContent = fmtD(due);
-    }
-  }
+  function initSimpleForms() {
+    var holdEl = document.getElementById("hold-countdown");
+    if (holdEl) startCountdown(holdEl, Number(CFG.softHoldMinutes || 15) * 60);
 
-  function initDemoForms() {
-    var wl = document.getElementById("waiting-form");
-    if (wl) wl.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      var box = document.getElementById("waiting-done");
-      if (box) box.hidden = false;
-      wl.querySelectorAll("input,button").forEach(function (f) { f.disabled = true; });
-    });
-    var st = document.getElementById("status-form");
-    if (st) st.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      var box = document.getElementById("status-result");
-      var err = document.getElementById("status-error");
-      var idF = document.getElementById("status-id");
-      var emF = document.getElementById("status-email");
-      var ok = idF && emF && /^\S+@\S+\.\S+$/.test(emF.value) && idF.value.trim().length >= 4;
-      if (err) err.hidden = ok;
-      if (box) box.hidden = !ok;
-      if (ok) {
-        document.querySelectorAll("[data-order-id]").forEach(function (el) { el.textContent = idF.value.trim().toUpperCase(); });
-        var params = new URLSearchParams(window.location.search);
-        var state = params.get("state") || "progress";
-        document.querySelectorAll("[data-status-panel]").forEach(function (p) {
-          p.hidden = p.getAttribute("data-status-panel") !== state;
-        });
-      }
-    });
-    var ct = document.getElementById("contact-form");
-    if (ct) ct.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      var box = document.getElementById("contact-done");
-      if (box) box.hidden = false;
-    });
-    var kb = document.getElementById("kabari-form");
-    if (kb) kb.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      var box = document.getElementById("kabari-done");
-      if (box) { box.hidden = false; box.textContent = t("Noted. We will email you when the list reopens.", "Tercatat. Kami akan email saat daftar dibuka lagi."); }
-    });
-  }
+    var claimEl = document.getElementById("claim-countdown");
+    if (claimEl) startCountdown(claimEl, Number((CFG.capacity || {}).claimWindowHours || 48) * 3600);
 
-  function initExtras() {
-    var ds = document.getElementById("data-status");
-    var note = document.getElementById("not-collected-note");
-    if (ds && note) ds.addEventListener("change", function () { note.hidden = ds.value !== "not-collected"; });
     var copyBtn = document.getElementById("copy-order");
-    if (copyBtn) copyBtn.addEventListener("click", function () {
-      var target = document.querySelector("[data-order-id]");
-      var text = target ? target.textContent : "";
-      if (navigator.clipboard) navigator.clipboard.writeText(text);
-      copyBtn.textContent = t("Copied", "Tersalin");
-    });
-    var rev = document.getElementById("revision-form");
-    if (rev) rev.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      var box = document.getElementById("revision-done");
-      if (box) box.hidden = false;
-    });
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        var idEl = document.querySelector("[data-order-id]");
+        if (idEl && navigator.clipboard) navigator.clipboard.writeText(idEl.textContent.trim());
+        copyBtn.textContent = t("Copied", "Tersalin");
+      });
+    }
+
+    var statusForm = document.getElementById("status-form");
+    if (statusForm) {
+      statusForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var idVal = (document.getElementById("status-id").value || "").trim().toUpperCase();
+        var emVal = (document.getElementById("status-email").value || "").trim();
+        var err = document.getElementById("status-error");
+        var res = document.getElementById("status-result");
+        if (idVal.length < 4 || emVal.indexOf("@") < 1) {
+          if (err) err.hidden = false;
+          if (res) res.hidden = true;
+          return;
+        }
+        if (err) err.hidden = true;
+        if (res) res.hidden = false;
+        document.querySelectorAll("[data-order-id]").forEach(function (el) { el.textContent = idVal; });
+      });
+    }
+
+    var revForm = document.getElementById("revision-form");
+    if (revForm) {
+      revForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var done = document.getElementById("revision-done");
+        if (done) done.hidden = false;
+      });
+    }
+
+    var waitForm = document.getElementById("waiting-form");
+    if (waitForm) {
+      waitForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var done = document.getElementById("waiting-done");
+        if (done) done.hidden = false;
+      });
+    }
+
+    var kabariForm = document.getElementById("kabari-form");
+    if (kabariForm) {
+      kabariForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var done = document.getElementById("kabari-done");
+        if (done) {
+          done.hidden = false;
+          done.textContent = t("Saved (prototype demo). You will be notified when the list reopens.", "Tersimpan (demo prototipe). Kamu akan dikabari saat daftar dibuka kembali.");
+        }
+      });
+    }
+
+    var contactForm = document.getElementById("contact-form");
+    if (contactForm) {
+      contactForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var done = document.getElementById("contact-done");
+        if (done) done.hidden = false;
+      });
+    }
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    initMenu();
-    initLangButtons();
-    if (window.lucide) window.lucide.createIcons();
-    initCalculator();
-    initStepper();
-    initStatePanels();
-    initDemoForms();
-    initExtras();
-    applyLang(lang);
-  });
-})();
-/* Ambient hero field: deterministic constellation, accent at 15%. */
-(function () {
-  var canvas = document.getElementById("ambient-field");
-  if (!canvas || !canvas.getContext) return;
-  var ctx = canvas.getContext("2d");
-  var accent = (getComputedStyle(document.documentElement).getPropertyValue("--accent-primary") || "#e2ff54").trim();
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var pts = [], w = 0, h = 0, seed = 42;
-  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-  function reset() {
-    w = canvas.clientWidth; h = canvas.clientHeight;
-    if (!w || !h) return;
-    canvas.width = w; canvas.height = h;
-    var n = Math.max(14, Math.min(42, Math.floor(w * h / 26000)));
-    pts = [];
-    for (var i = 0; i < n; i++) pts.push({
-      x: rnd() * w, y: rnd() * h,
-      vx: (rnd() - 0.5) * 0.22, vy: (rnd() - 0.5) * 0.22,
-      r: rnd() * 1.5 + 0.7
-    });
+  initMenu();
+  initLangButtons();
+  initCalculator();
+  initHypotheses();
+  initFileUpload();
+  initStepper();
+  initStatePanels();
+  populateEstimateDates();
+  initSimpleForms();
+  applyLang(lang);
+  if (window.lucide && typeof window.lucide.createIcons === "function") {
+    window.lucide.createIcons();
   }
-  function draw() {
-    ctx.clearRect(0, 0, w, h);
-    ctx.globalAlpha = 0.15;
-    ctx.fillStyle = accent; ctx.strokeStyle = accent; ctx.lineWidth = 1;
-    pts.forEach(function (p) {
-      p.x += p.vx; p.y += p.vy;
-      if (p.x < 0 || p.x > w) p.vx *= -1;
-      if (p.y < 0 || p.y > h) p.vy *= -1;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-    });
-    for (var i = 0; i < pts.length; i++) for (var j = i + 1; j < pts.length; j++) {
-      var dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y;
-      if (dx * dx + dy * dy < 11000) {
-        ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke();
-      }
-    }
-    ctx.globalAlpha = 1;
-  }
-  function loop() { draw(); requestAnimationFrame(loop); }
-  reset();
-  if (reduced) draw(); else loop();
-  window.addEventListener("resize", function () { reset(); if (reduced) draw(); });
 })();

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-title-en="Page not found - Sembery" data-title-id="Halaman tidak ditemukan - Sembery">Page not found - Sembery</title>
 <meta name="description" content="That page does not exist. Head home, check your order status, or contact us on WhatsApp.">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#FAFBF9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%237EE27B%27 stroke=%27%23111814%27 stroke-width=%272.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,24 +38,31 @@
       <a data-nav="faq.html" href="faq.html"><span data-id="FAQ">FAQ</span></a>
       <a data-nav="komunitas.html" href="komunitas.html"><span data-id="Komunitas">Community</span></a>
     </nav>
-    <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-    <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan sekarang">Order now</span></a>
+    <div class="top-utils">
+      <span class="chip" data-capacity role="status">Slots: check at ordering</span>
+      <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
+        <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang-btn="id" aria-pressed="false">ID</button>
+      </span>
+      <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan">Order</span></a>
+    </div>
   </div>
 </header>
 
 <main id="main">
 
 <section class="wrap section-tight"><div style="max-width:640px">
-<div style="max-width:260px;margin-bottom:18px"><div class="doodle-art" role="img" aria-label=""><i data-lucide="grape" class="ic" aria-hidden="true"></i></div></div>
-<div data-state-panel="waiting"><h1 data-reveal><span data-id="Halaman ini tersesat">This page wandered off</span></h1><p class="measure"><span data-id="Alamatnya tidak cocok dengan apa pun yang kami terbitkan. Periksa linknya, atau pulang ke beranda - status pesanan dan halaman kontak satu klik saja.">The address does not match anything we publish. Check the link, or head home - your order status and the contact page are one click away.</span></p></div>
-<div data-state-panel="order" hidden><h1 data-reveal><span data-id="Pesanan tidak ditemukan">Order not found</span></h1><p class="measure"><span data-id="Kami tidak menemukan pesanan untuk ID itu. Periksa ID di pesan konfirmasimu (diawali SMB-), atau hubungi kami dengan email saat memesan.">We could not find an order for that ID. Check the ID in your confirmation message (it starts with SMB-), or contact us with your checkout email.</span></p></div>
-<div data-state-panel="expired" hidden><h1 data-reveal><span data-id="Link ini sudah kedaluwarsa">This link has expired</span></h1><p class="measure"><span data-id="Link aman (unduhan, klaim) memang kedaluwarsa. Minta yang baru dari halaman status pesananmu atau chat kami dengan ID pesananmu.">Secure links (downloads, claims) expire by design. Request a fresh one from your order status page or message us with your order ID.</span></p></div>
-<div data-state-panel="invalid" hidden><h1 data-reveal><span data-id="Link ini tidak valid">This link is not valid</span></h1><p class="measure"><span data-id="Link mungkin tersalin salah atau sudah dipakai. Buka pesan asli dari kami, atau hubungi kami dan kami kirim ulang yang benar.">The link may have been copied incorrectly or already used. Open the original message from us, or contact us and we will re-send the right one.</span></p></div>
-<div data-state-panel="maintenance" hidden><h1 data-reveal><span data-id="Pemeliharaan terjadwal">Scheduled maintenance</span></h1><p class="measure"><span data-id="Sembery sedang offline sebentar untuk pemeliharaan. Pesanan dan slot tidak terpengaruh - tidak ada biaya atau kehilangan. Silakan coba lagi sebentar lagi.">Sembery is briefly offline for maintenance. Orders and slots are unaffected - nothing is charged or lost. Please try again shortly.</span></p></div>
-<div data-state-panel="error" hidden><h1 data-reveal><span data-id="Ada kesalahan di sisi kami">Something went wrong on our side</span></h1><p class="measure"><span data-id="Maaf - itu kesalahan kami. Coba lagi sebentar, atau chat kami tentang yang sedang kamu lakukan dan ID pesananmu bila ada.">Sorry - that one is on us. Try again in a moment, or message us with what you were doing and your order ID if you have one.</span></p></div>
+
+<div data-state-panel="waiting"><h1><span data-id="Halaman ini tersesat">This page wandered off</span></h1><p class="measure"><span data-id="Alamatnya tidak cocok dengan apa pun yang kami terbitkan. Periksa linknya, atau pulang ke beranda - status pesanan dan halaman kontak satu klik saja.">The address does not match anything we publish. Check the link, or head home - your order status and the contact page are one click away.</span></p></div>
+<div data-state-panel="order" hidden><h2 class="h1"><span data-id="Pesanan tidak ditemukan">Order not found</span></h2><p class="measure"><span data-id="Kami tidak menemukan pesanan untuk ID itu. Periksa ID di pesan konfirmasimu (diawali SMB-), atau hubungi kami dengan email saat memesan.">We could not find an order for that ID. Check the ID in your confirmation message (it starts with SMB-), or contact us with your checkout email.</span></p></div>
+<div data-state-panel="expired" hidden><h2 class="h1"><span data-id="Link ini sudah kedaluwarsa">This link has expired</span></h2><p class="measure"><span data-id="Link aman (unduhan, klaim) memang kedaluwarsa. Minta yang baru dari halaman status pesananmu atau chat kami dengan ID pesananmu.">Secure links (downloads, claims) expire by design. Request a fresh one from your order status page or message us with your order ID.</span></p></div>
+<div data-state-panel="invalid" hidden><h2 class="h1"><span data-id="Link ini tidak valid">This link is not valid</span></h2><p class="measure"><span data-id="Link mungkin tersalin salah atau sudah dipakai. Buka pesan asli dari kami, atau hubungi kami dan kami kirim ulang yang benar.">The link may have been copied incorrectly or already used. Open the original message from us, or contact us and we will re-send the right one.</span></p></div>
+<div data-state-panel="maintenance" hidden><h2 class="h1"><span data-id="Pemeliharaan terjadwal">Scheduled maintenance</span></h2><p class="measure"><span data-id="Sembery sedang offline sebentar untuk pemeliharaan. Pesanan dan slot tidak terpengaruh - tidak ada biaya atau kehilangan. Silakan coba lagi sebentar lagi.">Sembery is briefly offline for maintenance. Orders and slots are unaffected - nothing is charged or lost. Please try again shortly.</span></p></div>
+<div data-state-panel="error" hidden><h2 class="h1"><span data-id="Ada kesalahan di sisi kami">Something went wrong on our side</span></h2><p class="measure"><span data-id="Maaf - itu kesalahan kami. Coba lagi sebentar, atau chat kami tentang yang sedang kamu lakukan dan ID pesananmu bila ada.">Sorry - that one is on us. Try again in a moment, or message us with what you were doing and your order ID if you have one.</span></p></div>
 <p style="margin-top:20px"><a class="btn btn-primary" href="index.html"><span data-id="Ke beranda">Go home</span></a> <a class="btn btn-secondary" href="status.html"><span data-id="Cek status pesanan">Check order status</span></a> <a class="btn btn-secondary" href="kontak.html">WhatsApp</a></p>
-<p><span data-id="Pratinjau prototipe: ">Prototype previews: </span><a href="404.html">404</a> · <a href="404.html?state=order">order</a> · <a href="404.html?state=expired">expired</a> · <a href="404.html?state=invalid">invalid</a> · <a href="404.html?state=maintenance">maintenance</a> · <a href="404.html?state=error">error</a></p>
+
 </div></section>
+<aside class="proto-bar"><p><span data-id="Pratinjau prototipe: ">Prototype previews: </span><a href="404.html">404</a> · <a href="404.html?state=order">order</a> · <a href="404.html?state=expired">expired</a> · <a href="404.html?state=invalid">invalid</a> · <a href="404.html?state=maintenance">maintenance</a> · <a href="404.html?state=error">error</a></p></aside>
 
 </main>
 
@@ -77,7 +84,7 @@
         <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
       </div>
       <div>
-        <h3><span data-id="Jelajahi">Explore</span></h3>
+        <h2><span data-id="Jelajahi">Explore</span></h2>
         <ul>
           <li><a href="layanan.html"><span data-id="Layanan">Services</span></a></li>
           <li><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a></li>
@@ -89,7 +96,7 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Legal">Legal</span></h3>
+        <h2><span data-id="Legal">Legal</span></h2>
         <ul>
           <li><a href="syarat.html"><span data-id="Syarat dan ketentuan">Terms and conditions</span></a></li>
           <li><a href="privasi.html"><span data-id="Kebijakan privasi">Privacy policy</span></a></li>
@@ -97,10 +104,10 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Kontak">Contact</span></h3>
+        <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
           <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
@@ -117,7 +124,7 @@
 </footer>
 
 
-<script src="https://unpkg.com/lucide@latest"></script>
+
 <script src="assets/config.js"></script>
 <script src="assets/site.js" defer></script>
 </body>

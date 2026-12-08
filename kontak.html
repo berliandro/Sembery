@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-title-en="Contact - Sembery" data-title-id="Kontak - Sembery">Contact - Sembery</title>
 <meta name="description" content="WhatsApp, email and response hours, plus a simple contact form.">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#FAFBF9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%237EE27B%27 stroke=%27%23111814%27 stroke-width=%272.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,29 +38,40 @@
       <a data-nav="faq.html" href="faq.html"><span data-id="FAQ">FAQ</span></a>
       <a data-nav="komunitas.html" href="komunitas.html"><span data-id="Komunitas">Community</span></a>
     </nav>
-    <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-    <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan sekarang">Order now</span></a>
+    <div class="top-utils">
+      <span class="chip" data-capacity role="status">Slots: check at ordering</span>
+      <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
+        <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang-btn="id" aria-pressed="false">ID</button>
+      </span>
+      <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan">Order</span></a>
+    </div>
   </div>
 </header>
 
 <main id="main">
 
 <section class="wrap section-tight">
-<h1 data-reveal><span data-id="Hubungi kami">Contact us</span></h1>
-<h2 data-reveal><span data-id="Saluran langsung">Direct channels</span></h2>
+<h1><span data-id="Hubungi kami">Contact us</span></h1>
+<h2><span data-id="Saluran langsung">Direct channels</span></h2>
 <div class="grid-3">
-<div class="card" data-reveal style="transition-delay: 0ms"><h3>WhatsApp</h3><p><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></p><p><span data-id="Tercepat untuk pertanyaan pesanan - sertakan ID pesananmu.">Fastest for order questions - include your order ID.</span></p></div>
-<div class="card" data-reveal style="transition-delay: 90ms"><h3>Email</h3><p><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></p><p><span data-id="Untuk dokumen dan hal-hal formal.">For documents and anything formal.</span></p></div>
-<div class="card" data-reveal style="transition-delay: 180ms"><h3><span data-id="Jam respon">Response hours</span></h3><p><span data-cfg="responseHours">{{RESPONSE_HOURS}}</span></p><p><span data-id="Diterbitkan terbuka sebelum pemesanan dibuka.">Published openly before orders open.</span></p></div>
+<div class="card"><h3>WhatsApp</h3><p><span data-cfg="whatsapp">To be announced at launch</span></p><p><span data-id="Tercepat untuk pertanyaan pesanan - sertakan ID pesananmu.">Fastest for order questions - include your order ID.</span></p></div>
+<div class="card"><h3>Email</h3><p><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></p><p><span data-id="Untuk dokumen dan hal-hal formal.">For documents and anything formal.</span></p></div>
+<div class="card"><h3><span data-id="Jam respon">Response hours</span></h3><p><span data-cfg="responseHours">Within 1 business day (Mon-Sat, 09:00-18:00 WIB)</span></p><p><span data-id="Diterbitkan terbuka sebelum pemesanan dibuka.">Published openly before orders open.</span></p></div>
 </div>
 <form id="contact-form" style="margin-top:34px;max-width:640px" novalidate>
-<h2 data-reveal><span data-id="Kirim pesan">Send a message</span></h2>
+<h2><span data-id="Kirim pesan">Send a message</span></h2>
 <div class="field"><label for="ct-name"><span data-id="Namamu">Your name</span></label><input type="text" id="ct-name" name="name" required autocomplete="name"></div>
 <div class="field"><label for="ct-contact"><span data-id="Email atau WhatsApp">Email or WhatsApp</span></label><input type="text" id="ct-contact" name="contact" required></div>
-<div class="field"><label for="ct-topic"><span data-id="Topik">Topic</span></label><select id="ct-topic" name="topic"><option><span data-id="Pertanyaan pesanan (sertakan ID pesanan)">Order question (include your order ID)</span></option><option><span data-id="Waiting list">Waiting list</span></option><option><span data-id="Kemitraan atau pilot">Partnership or pilot</span></option><option><span data-id="Lainnya">Something else</span></option></select></div>
+<div class="field"><label for="ct-topic"><span data-id="Topik">Topic</span></label><select id="ct-topic" name="topic">
+  <option data-id="Pertanyaan pesanan (sertakan ID pesanan)">Order question (include your order ID)</option>
+  <option data-id="Waiting list">Waiting list</option>
+  <option data-id="Kemitraan atau pilot">Partnership or pilot</option>
+  <option data-id="Lainnya">Something else</option>
+</select></div>
 <div class="field"><label for="ct-msg"><span data-id="Pesan">Message</span></label><textarea id="ct-msg" name="message" required></textarea></div>
 <button class="btn btn-primary" type="submit"><span data-id="Kirim pesan">Send message</span></button>
-<div class="notice notice-accent" data-reveal id="contact-done" hidden style="margin-top:18px"><p><span data-id="Demo prototipe: form ini belum mengirim (belum ada backend). Di produksi konfirmasi ini berarti pesanmu diterima; nomor dan kanal dari satu config sampai saat itu.">Prototype demo: this form does not send yet (no backend configured). In production this confirmation means your message was received; numbers and channels come from the single config until then.</span></p></div>
+<div class="notice notice-accent" id="contact-done" hidden style="margin-top:18px"><p><span data-id="Demo prototipe: form ini belum mengirim (belum ada backend). Di produksi konfirmasi ini berarti pesanmu diterima; nomor dan kanal dari satu config sampai saat itu.">Prototype demo: this form does not send yet (no backend configured). In production this confirmation means your message was received; numbers and channels come from the single config until then.</span></p></div>
 </form>
 </section>
 
@@ -84,7 +95,7 @@
         <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
       </div>
       <div>
-        <h3><span data-id="Jelajahi">Explore</span></h3>
+        <h2><span data-id="Jelajahi">Explore</span></h2>
         <ul>
           <li><a href="layanan.html"><span data-id="Layanan">Services</span></a></li>
           <li><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a></li>
@@ -96,7 +107,7 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Legal">Legal</span></h3>
+        <h2><span data-id="Legal">Legal</span></h2>
         <ul>
           <li><a href="syarat.html"><span data-id="Syarat dan ketentuan">Terms and conditions</span></a></li>
           <li><a href="privasi.html"><span data-id="Kebijakan privasi">Privacy policy</span></a></li>
@@ -104,10 +115,10 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Kontak">Contact</span></h3>
+        <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
           <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
@@ -124,7 +135,7 @@
 </footer>
 
 
-<script src="https://unpkg.com/lucide@latest"></script>
+
 <script src="assets/config.js"></script>
 <script src="assets/site.js" defer></script>
 </body>

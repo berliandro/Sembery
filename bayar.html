@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-title-en="Payment - Sembery" data-title-id="Pembayaran - Sembery">Payment - Sembery</title>
 <meta name="description" content="Pay for a reserved Sembery slot with live status and clear method instructions.">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#FAFBF9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%237EE27B%27 stroke=%27%23111814%27 stroke-width=%272.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,34 +38,40 @@
       <a data-nav="faq.html" href="faq.html"><span data-id="FAQ">FAQ</span></a>
       <a data-nav="komunitas.html" href="komunitas.html"><span data-id="Komunitas">Community</span></a>
     </nav>
-    <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-    <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan sekarang">Order now</span></a>
+    <div class="top-utils">
+      <span class="chip" data-capacity role="status">Slots: check at ordering</span>
+      <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
+        <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang-btn="id" aria-pressed="false">ID</button>
+      </span>
+      <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan">Order</span></a>
+    </div>
   </div>
 </header>
 
 <main id="main">
 
 <section class="wrap section-tight">
-<h1 data-reveal><span data-id="Pembayaran">Payment</span></h1>
+<h1><span data-id="Pembayaran">Payment</span></h1>
 <div data-state-panel="waiting"><div class="split">
-<div><div class="card" data-reveal style="transition-delay: 0ms"><h2 data-reveal><span data-id="Ringkasan pesanan">Order summary</span></h2>
+<div><div class="card"><h2><span data-id="Ringkasan pesanan">Order summary</span></h2>
 <p><span data-id="ID pesanan: ">Order ID: </span><strong data-order-id>SMB-DEMO</strong></p>
 <p><span data-id="Paket: ">Package: </span><strong>Basic</strong> · <span data-cfg-price="basic">Rp -</span> (<span data-id="contoh">example</span>)</p>
-<p><span data-id="Demo prototipe: tidak ada pembayaran asli yang diproses di halaman ini. Di produksi hanya metode yang benar-benar aktif yang muncul di sini (keputusan penyedia masih OPEN - Midtrans kandidat utama, transfer manual atau virtual account sebagai cadangan).">Prototype demo: no real payment is processed on this page. In production only actually-enabled methods appear here (the provider decision is OPEN - Midtrans is the leading candidate, manual transfer or virtual account as fallbacks).</span></p></div>
-<div class="circuit-box" data-reveal style="margin-top:18px"><h3><span data-id="Cara pembayaran nanti">How payment will work</span></h3>
+<p><span data-id="Demo prototipe: tidak ada pembayaran nyata yang diproses di halaman ini. Kanal pembayaran (Virtual Account / QRIS) akan aktif saat peluncuran. Slotmu ditahan sementara selama proses pembayaran berlangsung.">Prototype demo: no real payment is processed on this page. Supported payment channels (Virtual Account / QRIS) will be active at launch. Your slot is reserved temporarily while payment clears.</span></p></div>
+<div class="circuit-box" style="margin-top:18px"><h3><span data-id="Cara pembayaran nanti">How payment will work</span></h3>
 <ul class="check-list">
 <li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Pilih metode aktif dan ikuti instruksinya; untuk transfer manual kamu mendapat nominal unik atau kode referensi dan mengunggah bukti.">Choose an enabled method and follow its instructions; for manual transfer you get a unique amount or reference code and upload proof.</span></li>
 <li><i data-lucide="lock" class="ic " aria-hidden="true"></i><span data-id="Pembayaran ditangani penyedia - kami tidak pernah melihat detail kartumu.">Payment is handled by the provider - we never see your card details.</span></li>
-<li><i data-lucide="clock" class="ic " aria-hidden="true"></i><span data-id="Slotmu terkonfirmasi hanya setelah pembayaran terkonfirmasi; penahanan singkat mencegah penjualan ganda (waktu tahan OPEN, dikonfirmasi dengan Jeremy).">Your slot is confirmed only after payment is confirmed; a short soft hold prevents double-selling (hold timing OPEN, to confirm with Jeremy).</span></li>
+<li><i data-lucide="clock" class="ic " aria-hidden="true"></i><span data-id="Slotmu terkonfirmasi hanya setelah pembayaran terkonfirmasi; penahanan singkat mencegah penjualan ganda sementara pembayaran berlangsung.">Your slot is confirmed only after payment is confirmed; a short soft hold prevents double-selling while payment clears.</span></li>
 </ul></div></div>
 <div><p><span data-id="Timer penahanan (demo):">Soft-hold timer (demo):</span></p><p class="countdown" id="hold-countdown" aria-live="polite">--:--</p>
-<p><span data-id="Status diperbarui otomatis di produksi. Waktu konfirmasi transfer manual masih OPEN.">Status refreshes automatically in production. Manual transfer confirmation time is OPEN.</span></p>
-<div class="notice" data-reveal><p><strong><span data-id="Pratinjau status prototipe:">Prototype state previews:</span></strong> <span data-id="paid, expired, failed (link di bawah).">paid, expired, failed (links below).</span><br><a href="bayar.html?state=paid">paid</a> · <a href="bayar.html?state=expired">expired</a> · <a href="bayar.html?state=failed">failed</a></p></div>
+<p><span data-id="Status diperbarui otomatis di produksi. Waktu konfirmasi transfer manual akan ditampilkan sebelum kamu membayar.">Status refreshes automatically in production. Manual transfer confirmation times will be shown before you pay.</span></p>
+<div class="notice"><p><strong><span data-id="Pratinjau status prototipe:">Prototype state previews:</span></strong> <span data-id="paid, expired, failed (link di bawah).">paid, expired, failed (links below).</span><br><a href="bayar.html?state=paid">paid</a> · <a href="bayar.html?state=expired">expired</a> · <a href="bayar.html?state=failed">failed</a></p></div>
 </div></div></div>
-<div data-state-panel="paid" hidden><div class="notice notice-accent" data-reveal><h2 data-reveal><span data-id="Pembayaran diterima">Payment received</span></h2><p><span data-id="Status demo prototipe - di produksi halaman ini beralih otomatis ke sini setelah pembayaran terkonfirmasi. ID pesanan: ">Prototype demo state - in production this page redirects here automatically once payment confirms. Order ID: </span><strong data-order-id>SMB-DEMO</strong></p><p><a class="btn btn-primary" href="pesanan.html"><span data-id="Lihat konfirmasimu">See your confirmation</span></a></p></div></div>
-<div data-state-panel="expired" hidden><div class="notice" data-reveal><h2 data-reveal><span data-id="Waktu pembayaran habis">Payment time expired</span></h2><p><span data-id="Penahanan pesanan ini berakhir sebelum pembayaran selesai, jadi tidak ada slot yang direservasi dan tidak ada biaya. Kamu bisa mulai lagi dari waiting list - di depan bila slot tidak terjual, tanpa biaya dalam hal apa pun.">The hold on this order ended before payment completed, so no slot is reserved and nothing was charged. You can start again from the waiting list - at the front if the slot could not be sold, with no charge either way.</span></p><p><a class="btn btn-secondary" href="waiting-list.html"><span data-id="Masuk waiting list">Join the waiting list</span></a></p></div></div>
-<div data-state-panel="failed" hidden><div class="notice notice-error" data-reveal><h2 data-reveal><span data-id="Pembayaran gagal">Payment did not go through</span></h2><p><span data-id="Penyedia melaporkan kegagalan dan tidak ada slot yang direservasi. Coba lagi, atau chat kami di WhatsApp dan kita selesaikan bersama - siapkan ID pesananmu.">The provider reported a failure and no slot is reserved. Try again, or message us on WhatsApp and we will sort it out together - keep your order ID handy.</span></p><p><a class="btn btn-secondary" href="bayar.html"><span data-id="Coba lagi">Try again</span></a> · <a href="kontak.html"><span data-id="Hubungi kami">Contact us</span></a></p></div></div>
-<p style="margin-top:20px"><span data-id="Pertanyaan soal pembayaran ini? WhatsApp ">Questions about this payment? WhatsApp </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span><span data-id=" dengan ID pesananmu, atau pakai "> with your order ID, or use </span><a href="kontak.html"><span data-id="halaman kontak">the contact page</span></a>.</p>
+<div data-state-panel="paid" hidden><div class="notice notice-accent"><h2><span data-id="Pembayaran diterima">Payment received</span></h2><p><span data-id="Status demo prototipe - di produksi halaman ini beralih otomatis ke sini setelah pembayaran terkonfirmasi. ID pesanan: ">Prototype demo state - in production this page redirects here automatically once payment confirms. Order ID: </span><strong data-order-id>SMB-DEMO</strong></p><p><a class="btn btn-primary" href="pesanan.html"><span data-id="Lihat konfirmasimu">See your confirmation</span></a></p></div></div>
+<div data-state-panel="expired" hidden><div class="notice"><h2><span data-id="Waktu pembayaran habis">Payment time expired</span></h2><p><span data-id="Penahanan pesanan ini berakhir sebelum pembayaran selesai, jadi tidak ada slot yang direservasi dan tidak ada biaya. Kamu bisa mulai lagi dari waiting list - di depan bila slot tidak terjual, tanpa biaya dalam hal apa pun.">The hold on this order ended before payment completed, so no slot is reserved and nothing was charged. You can start again from the waiting list - at the front if the slot could not be sold, with no charge either way.</span></p><p><a class="btn btn-secondary" href="waiting-list.html"><span data-id="Masuk waiting list">Join the waiting list</span></a></p></div></div>
+<div data-state-panel="failed" hidden><div class="notice notice-error"><h2><span data-id="Pembayaran gagal">Payment did not go through</span></h2><p><span data-id="Penyedia melaporkan kegagalan dan tidak ada slot yang direservasi. Coba lagi, atau chat kami di WhatsApp dan kita selesaikan bersama - siapkan ID pesananmu.">The provider reported a failure and no slot is reserved. Try again, or message us on WhatsApp and we will sort it out together - keep your order ID handy.</span></p><p><a class="btn btn-secondary" href="bayar.html"><span data-id="Coba lagi">Try again</span></a> · <a href="kontak.html"><span data-id="Hubungi kami">Contact us</span></a></p></div></div>
+<p style="margin-top:20px"><span data-id="Pertanyaan soal pembayaran ini? WhatsApp ">Questions about this payment? WhatsApp </span><span data-cfg="whatsapp">To be announced at launch</span><span data-id=" dengan ID pesananmu, atau pakai "> with your order ID, or use </span><a href="kontak.html"><span data-id="halaman kontak">the contact page</span></a>.</p>
 </section>
 
 </main>
@@ -88,7 +94,7 @@
         <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
       </div>
       <div>
-        <h3><span data-id="Jelajahi">Explore</span></h3>
+        <h2><span data-id="Jelajahi">Explore</span></h2>
         <ul>
           <li><a href="layanan.html"><span data-id="Layanan">Services</span></a></li>
           <li><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a></li>
@@ -100,7 +106,7 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Legal">Legal</span></h3>
+        <h2><span data-id="Legal">Legal</span></h2>
         <ul>
           <li><a href="syarat.html"><span data-id="Syarat dan ketentuan">Terms and conditions</span></a></li>
           <li><a href="privasi.html"><span data-id="Kebijakan privasi">Privacy policy</span></a></li>
@@ -108,10 +114,10 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Kontak">Contact</span></h3>
+        <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
           <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
@@ -129,6 +135,7 @@
 
 
 <script src="https://unpkg.com/lucide@latest"></script>
+
 <script src="assets/config.js"></script>
 <script src="assets/site.js" defer></script>
 </body>

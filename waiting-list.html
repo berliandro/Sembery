@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-title-en="Waiting list - Sembery" data-title-id="Waiting list - Sembery">Waiting list - Sembery</title>
 <meta name="description" content="Join the waiting list free when slots are full. No payment until a slot opens for you.">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#FAFBF9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%237EE27B%27 stroke=%27%23111814%27 stroke-width=%272.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,18 +38,24 @@
       <a data-nav="faq.html" href="faq.html"><span data-id="FAQ">FAQ</span></a>
       <a data-nav="komunitas.html" href="komunitas.html"><span data-id="Komunitas">Community</span></a>
     </nav>
-    <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-    <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan sekarang">Order now</span></a>
+    <div class="top-utils">
+      <span class="chip" data-capacity role="status">Slots: check at ordering</span>
+      <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
+        <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang-btn="id" aria-pressed="false">ID</button>
+      </span>
+      <a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan">Order</span></a>
+    </div>
   </div>
 </header>
 
 <main id="main">
 
 <section class="wrap section-tight">
-<h1 data-reveal><span data-id="Waiting list">Waiting list</span></h1>
+<h1><span data-id="Waiting list">Waiting list</span></h1>
 <div class="split">
 <div>
-<p class="measure"><span data-id="Slot sedang penuh, jadi kami tidak mengambil pembayaran - siapa pun bisa masuk daftar secara gratis. Saat slot terbuka kami kabari lewat WhatsApp dan email; jendela klaimmu &lt;span data-cfg-claim&gt;48&lt;/span&gt; jam (usulan, OPEN) sebelum slot ditawarkan ke orang berikutnya.">Slots are full right now, so we are not taking payment - anyone can join the list free. When a slot opens we message you on WhatsApp and email; your claim window is <span data-cfg-claim>48</span> hours (proposed, OPEN) before we offer the slot to the next person.</span></p>
+<p class="measure"><span data-id="Slot sedang penuh, jadi kami tidak mengambil pembayaran - siapa pun bisa masuk daftar secara gratis. Saat slot terbuka kami kabari lewat WhatsApp dan email; jendela klaimmu {claim} jam sebelum slot ditawarkan ke orang berikutnya.">Slots are full right now, so we are not taking payment - anyone can join the list free. When a slot opens we message you on WhatsApp and email; your claim window is <span data-cfg-claim>48</span> hours before we offer the slot to the next person.</span></p>
 <form id="waiting-form">
 <div class="form-grid">
 <div class="field"><label for="wl-name"><span data-id="Nama lengkap">Full name</span></label><input type="text" id="wl-name" name="wl-name" required autocomplete="name"></div>
@@ -59,12 +65,17 @@
 </div>
 <button class="btn btn-primary" type="submit"><span data-id="Masuk waiting list">Join the waiting list</span></button>
 </form>
-<div class="notice notice-accent" data-reveal id="waiting-done" hidden style="margin-top:18px"><p><span data-id="Kamu sudah masuk daftar (demo prototipe - tidak ada nomor antrean live karena demo ini tidak punya antrean asli). Di produksi konfirmasimu menyatakan posisi asli dan estimasi mulai paling awal yang asli. Tidak ada pembayaran yang diambil. Untuk keluar daftar, balas pesan konfirmasimu.">You are on the list (prototype demo - no live queue number is shown because this demo has no real queue). In production your confirmation states your real position and the real earliest start estimate. No payment was taken. To leave the list, reply to your confirmation message.</span></p></div>
+<div class="notice notice-accent" id="waiting-done" hidden style="margin-top:18px"><p><span data-id="Kamu sudah masuk daftar (demo prototipe - tidak ada nomor antrean live karena demo ini tidak punya antrean asli). Di produksi konfirmasimu menyatakan posisi asli dan estimasi mulai paling awal yang asli. Tidak ada pembayaran yang diambil. Untuk keluar daftar, balas pesan konfirmasimu.">You are on the list (prototype demo - no live queue number is shown because this demo has no real queue). In production your confirmation states your real position and the real earliest start estimate. No payment was taken. To leave the list, reply to your confirmation message.</span></p></div>
 </div>
-<div><div class="clock-art" role="img" aria-label="Waiting list clock above a small queue"><span class="circuit-medallion clock-medallion"><i data-lucide="clock" class="ic"></i></span><div class="queue-row" aria-hidden="true"><i data-lucide="user" class="ic ic-lg queue-first"></i><i data-lucide="user" class="ic ic-lg"></i><i data-lucide="user" class="ic ic-lg"></i><i data-lucide="user" class="ic ic-lg"></i></div></div></div>
+<div><div class="artifact-card">
+     <div class="artifact-head"><span data-id="Alur antrean adil">Fair queue mechanics</span></div>
+     <div class="artifact-row"><span><strong>1.</strong> <span data-id="Masuk daftar gratis">Join list free</span></span><span class="artifact-mono">Rp 0</span></div>
+     <div class="artifact-row"><span><strong>2.</strong> <span data-id="Slot terbuka &rarr; notifikasi">Slot opens &rarr; alert</span></span><span class="artifact-mono">WA + Email</span></div>
+     <div class="artifact-row"><span><strong>3.</strong> <span data-id="Jendela klaim">Claim window</span></span><span class="artifact-mono"><span data-cfg-claim>48</span>h</span></div>
+   </div></div>
 </div>
-<div class="card" data-reveal style="margin-top:30px;max-width:680px; transition-delay: 0ms"><h2 data-reveal><span data-id="Saat daftarnya sendiri penuh">When the list itself is full</span></h2>
-<p><span data-id="Daftar dibuka lagi pada tanggal yang diterbitkan, dan penangkapan email dibuka bersamanya. Tinggalkan emailmu dan kami kabari saat itu tiba.">The list reopens on a published date, and an email capture reopens with it. Leave your email and we will tell you the moment it does.</span></p>
+<div class="card" style="margin-top:30px;max-width:680px"><h2><span data-id="Saat daftarnya sendiri penuh">When the list itself is full</span></h2>
+<p><span data-id="Daftar dibuka lagi pada tanggal yang diterbitkan, dan kolom pendaftaran email dibuka bersamanya. Tinggalkan emailmu dan kami kabari saat itu tiba.">The list reopens on a published date, and an email capture reopens with it. Leave your email and we will tell you the moment it does.</span></p>
 <form id="kabari-form"><div class="field"><label for="kabari-email">Email</label><input type="email" id="kabari-email" required placeholder="you@example.com"></div>
 <button class="btn btn-secondary" type="submit"><span data-id="Kabari saya">Notify me</span></button>
 <p id="kabari-done" hidden style="margin-top:12px"></p></form></div>
@@ -90,7 +101,7 @@
         <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
       </div>
       <div>
-        <h3><span data-id="Jelajahi">Explore</span></h3>
+        <h2><span data-id="Jelajahi">Explore</span></h2>
         <ul>
           <li><a href="layanan.html"><span data-id="Layanan">Services</span></a></li>
           <li><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a></li>
@@ -102,7 +113,7 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Legal">Legal</span></h3>
+        <h2><span data-id="Legal">Legal</span></h2>
         <ul>
           <li><a href="syarat.html"><span data-id="Syarat dan ketentuan">Terms and conditions</span></a></li>
           <li><a href="privasi.html"><span data-id="Kebijakan privasi">Privacy policy</span></a></li>
@@ -110,10 +121,10 @@
         </ul>
       </div>
       <div>
-        <h3><span data-id="Kontak">Contact</span></h3>
+        <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
           <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
@@ -130,7 +141,7 @@
 </footer>
 
 
-<script src="https://unpkg.com/lucide@latest"></script>
+
 <script src="assets/config.js"></script>
 <script src="assets/site.js" defer></script>
 </body>
