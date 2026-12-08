@@ -530,3 +530,4 @@ select, textarea { background: rgba(6, 8, 12, 0.55); }
 /* Grid blowout guard */
 .order-layout > *, .split > *, .bento > *, .pkg-grid > *, .grid-2 > *, .grid-3 > *, .form-grid > *, .hyp-row > * { min-width: 0; }
 .choice-row .grow, .timeline li > div { min-width: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } html { scroll-behavior: auto !important; } }

@@ -151,6 +151,7 @@
   html { scroll-padding-top: 88px; }
 p, li { text-wrap: pretty; }
 h1, h2, h3, h4 { text-wrap: balance; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } html { scroll-behavior: auto !important; } }
 </style>
 </head>
 <body class="bg-obsidian text-slate-100 selection:bg-chartreuse selection:text-obsidian">
@@ -187,7 +188,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
       <!-- Right Controls: Live Slot Indicator, EN | ID Pill, Start Order Drawer Trigger -->
       <div class="flex items-center gap-2.5 sm:gap-3">
         <div class="hidden xl:flex items-center gap-2 px-3 py-1 rounded-[999px] bg-white/[0.03] border border-white/[0.08] text-xs font-mono text-slate-300 tabular-nums">
-          <span class="w-1.5 h-1.5 rounded-[999px] bg-chartreuse animate-pulse"></span>
+          <span class="w-1.5 h-1.5 rounded-[999px] bg-chartreuse"></span>
           <span data-i18n="nav.slotStatus">3 review slots open</span>
         </div>
 
@@ -1711,6 +1712,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
       let dragOffset = { x: 0, y: 0 };
       let hoveredTarget = null;
       let animTime = 0;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       function resizeCanvas() {
         if (!canvas || !ctx) return;
@@ -1804,11 +1806,11 @@ h1, h2, h3, h4 { text-wrap: balance; }
           requestAnimationFrame(renderObservatoryFrame);
           return;
         }
-        animTime = now * 0.001;
+        animTime = reducedMotion ? 0 : now * 0.001;
 
         // Smooth camera parallax interpolation
-        pointer.x += (pointer.targetX - pointer.x) * 0.07;
-        pointer.y += (pointer.targetY - pointer.y) * 0.07;
+        pointer.x += (pointer.targetX - pointer.x) * (reducedMotion ? 1 : 0.07);
+        pointer.y += (pointer.targetY - pointer.y) * (reducedMotion ? 1 : 0.07);
 
         ctx.clearRect(0, 0, width, height);
 
