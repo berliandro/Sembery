@@ -242,7 +242,7 @@ Radius scale: `sm` 8px (buttons, inputs, chips' small elements),
 `md` 12px (cards, plates, panels), `pill` 999px (capacity chip,
 step dots, status badges). Borders are 1px hairlines everywhere;
 1.5px ink borders are reserved for the featured pricing card and the
-order summary box. The index diagram plate clips to `md` radius with
+order summary box. 50% radius is reserved for true circles only (status dots, step numerals) and is not a scale step; every other radius in code must be 8px, 12px, or 999px (pill). The index diagram plate clips to `md` radius with
 an internal 40px coordinate grid.
 
 ## Components

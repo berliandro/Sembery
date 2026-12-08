@@ -163,7 +163,7 @@
     }
     ::-webkit-scrollbar-thumb {
       background: rgba(29, 20, 23, 0.20);
-      border-radius: 9999px;
+      border-radius: 999px;
     }
     ::-webkit-scrollbar-thumb:hover {
       background: rgba(29, 20, 23, 0.32);
@@ -203,15 +203,15 @@
 
       <!-- Right Controls: Live Slot Indicator, EN | ID Pill, Start Order Drawer Trigger -->
       <div class="flex items-center gap-2.5 sm:gap-3">
-        <div class="hidden xl:flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.08] text-[11px] font-mono text-slate-300 tabular-nums">
-          <span class="w-1.5 h-1.5 rounded-full bg-chartreuse animate-pulse"></span>
+        <div class="hidden xl:flex items-center gap-2 px-3 py-1 rounded-[999px] bg-white/[0.03] border border-white/[0.08] text-[11px] font-mono text-slate-300 tabular-nums">
+          <span class="w-1.5 h-1.5 rounded-[999px] bg-chartreuse animate-pulse"></span>
           <span data-i18n="nav.slotStatus">3 review slots open</span>
         </div>
 
         <!-- EN | ID Segmented Language Pill -->
         <div class="inline-flex items-center p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.09]" role="group" aria-label="Language switcher">
-          <button type="button" data-lang="en" class="lang-btn px-2.5 py-1 text-xs font-mono font-semibold rounded-md transition-all bg-white/[0.12] text-white">EN</button>
-          <button type="button" data-lang="id" class="lang-btn px-2.5 py-1 text-xs font-mono font-semibold rounded-md transition-all text-slate-400 hover:text-white">ID</button>
+          <button type="button" data-lang="en" class="lang-btn px-2.5 py-1 text-xs font-mono font-semibold rounded-lg transition-all bg-white/[0.12] text-white">EN</button>
+          <button type="button" data-lang="id" class="lang-btn px-2.5 py-1 text-xs font-mono font-semibold rounded-lg transition-all text-slate-400 hover:text-white">ID</button>
         </div>
 
         <!-- Primary Drawer Trigger -->
@@ -250,8 +250,8 @@
 
           <!-- Left Editorial Column (5 cols) -->
           <div class="lg:col-span-5 space-y-6">
-            <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.09] text-[11px] font-mono tracking-wider text-slatecyan uppercase">
-              <span class="w-1.5 h-1.5 rounded-full bg-chartreuse"></span>
+            <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[999px] bg-white/[0.03] border border-white/[0.09] text-[11px] font-mono tracking-wider text-slatecyan uppercase">
+              <span class="w-1.5 h-1.5 rounded-[999px] bg-chartreuse"></span>
               <span data-i18n="hero.eyebrow">PLS-SEM ANALYTICAL STUDIO · SMARTPLS 4</span>
             </div>
 
@@ -294,7 +294,7 @@
 
           <!-- Right Interactive 3D-Projected SEM Latent-Space Observatory (7 cols) -->
           <div class="lg:col-span-7">
-            <div class="glass-panel rounded-2xl overflow-hidden shadow-sm">
+            <div class="glass-panel rounded-xl overflow-hidden shadow-sm">
               <!-- Observatory Top HUD: Model Switcher Pills -->
               <div class="px-4 sm:px-5 py-3.5 border-b border-white/[0.09] flex flex-wrap items-center justify-between gap-3 bg-white/[0.02]">
                 <div class="flex items-center gap-1.5 flex-wrap" role="tablist" aria-label="Empirical Thesis Models">
@@ -316,13 +316,13 @@
                 <canvas id="sem-observatory-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
 
                 <!-- Floating Top-Left Model Type Badge -->
-                <div class="pointer-events-none absolute top-3.5 left-4 flex items-center gap-2 px-2.5 py-1 rounded-md bg-obsidian/75 border border-white/[0.09] backdrop-blur-md">
-                  <span class="w-1.5 h-1.5 rounded-full bg-slatecyan"></span>
+                <div class="pointer-events-none absolute top-3.5 left-4 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-obsidian/75 border border-white/[0.09] backdrop-blur-md">
+                  <span class="w-1.5 h-1.5 rounded-[999px] bg-slatecyan"></span>
                   <span id="obs-model-badge" class="text-[11px] font-mono text-slate-300 tabular-nums">DIRECT EFFECTS · 3 LATENT CONSTRUCTS</span>
                 </div>
 
                 <!-- Floating Bottom-Right Legend -->
-                <div class="pointer-events-none absolute bottom-3.5 right-4 flex items-center gap-3 px-3 py-1 rounded-md bg-obsidian/75 border border-white/[0.09] backdrop-blur-md text-[10px] font-mono">
+                <div class="pointer-events-none absolute bottom-3.5 right-4 flex items-center gap-3 px-3 py-1 rounded-lg bg-obsidian/75 border border-white/[0.09] backdrop-blur-md text-[10px] font-mono">
                   <span class="flex items-center gap-1.5 text-chartreuse">
                     <span class="w-2 h-0.5 bg-chartreuse inline-block"></span> p &lt; 0.05
                   </span>
@@ -337,7 +337,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <div class="flex items-center gap-2">
                     <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-chartreuse" data-i18n="obs.telemetryLabel">VIVA DEFENSE TELEMETRY</span>
-                    <span id="obs-telemetry-status" class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-chartreuse/15 text-chartreuse border border-chartreuse/30">SUPPORTED</span>
+                    <span id="obs-telemetry-status" class="px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-chartreuse/15 text-chartreuse border border-chartreuse/30">SUPPORTED</span>
                   </div>
                   <span id="obs-telemetry-metrics" class="text-xs font-mono text-slatecyan tabular-nums">β = 0.442 · t = 5.816 · p &lt; 0.001 · f² = 0.241</span>
                 </div>
@@ -373,7 +373,7 @@
         <!-- Architectural 12-Column Split (No nested cards) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           <!-- Input Source (4 cols) -->
-          <div class="lg:col-span-4 glass-panel rounded-2xl p-6 flex flex-col justify-between">
+          <div class="lg:col-span-4 glass-panel rounded-xl p-6 flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-4">
                 <span>INTAKE ARTIFACTS</span>
@@ -385,7 +385,7 @@
                     <div class="font-mono text-xs font-semibold text-white">survey_clean_N185.xlsx</div>
                     <div class="text-xs text-slate-400 mt-0.5" data-i18n="pipe.in1Desc">Likert indicator matrix (PII stripped)</div>
                   </div>
-                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slatecyan/15 text-slatecyan">.XLSX</span>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-slatecyan/15 text-slatecyan">.XLSX</span>
                 </div>
 
                 <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] flex items-center justify-between gap-3">
@@ -393,7 +393,7 @@
                     <div class="font-mono text-xs font-semibold text-white">conceptual_model_H1_H6.pdf</div>
                     <div class="text-xs text-slate-400 mt-0.5" data-i18n="pipe.in2Desc">Path diagram &amp; hypothesis list</div>
                   </div>
-                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slatecyan/15 text-slatecyan">.PDF</span>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-slatecyan/15 text-slatecyan">.PDF</span>
                 </div>
               </div>
             </div>
@@ -405,7 +405,7 @@
           </div>
 
           <!-- Output Deliverables Grid (8 cols) -->
-          <div class="lg:col-span-8 glass-panel rounded-2xl p-6 flex flex-col justify-between">
+          <div class="lg:col-span-8 glass-panel rounded-xl p-6 flex flex-col justify-between">
             <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-4">
               <span data-i18n="pipe.outHeader">DELIVERED CHAPTER 4 ARCHIVE</span>
               <span class="text-chartreuse">4 STRUCTURED FILES</span>
@@ -472,7 +472,7 @@
           </p>
         </div>
 
-        <div class="glass-panel rounded-2xl overflow-hidden">
+        <div class="glass-panel rounded-xl overflow-hidden">
           <!-- Workbench Tab Bar -->
           <div class="border-b border-white/[0.09] px-3 sm:px-6 pt-3.5 flex flex-wrap items-center justify-between gap-3 bg-white/[0.02]">
             <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="SmartPLS 4 Output Tabs">
@@ -570,7 +570,7 @@
               <div class="xl:col-span-5 space-y-4">
                 <div class="flex items-center justify-between">
                   <h3 class="font-sans font-bold text-sm sm:text-base text-white" data-i18n="wb.htmtTitle">HTMT Discriminant Validity Matrix</h3>
-                  <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-chartreuse/15 text-chartreuse border border-chartreuse/30">All &lt; 0.85</span>
+                  <span class="px-2 py-0.5 rounded-lg text-[11px] font-mono bg-chartreuse/15 text-chartreuse border border-chartreuse/30">All &lt; 0.85</span>
                 </div>
 
                 <div class="overflow-x-auto border border-white/[0.09] rounded-xl">
@@ -593,7 +593,7 @@
                       <tr class="bg-white/[0.015]">
                         <td class="py-3 px-3.5 font-sans font-semibold text-white" data-i18n="model.price">Price</td>
                         <td class="py-3 px-3.5 text-right">
-                          <button type="button" data-htmt-pair="price-loyalty" class="htmt-cell px-2 py-1 rounded bg-chartreuse/10 hover:bg-chartreuse/20 text-chartreuse font-semibold transition-colors">0.412</button>
+                          <button type="button" data-htmt-pair="price-loyalty" class="htmt-cell px-2 py-1 rounded-lg bg-chartreuse/10 hover:bg-chartreuse/20 text-chartreuse font-semibold transition-colors">0.412</button>
                         </td>
                         <td class="py-3 px-3.5 text-right text-slate-500">—</td>
                         <td class="py-3 px-3.5 text-right text-slate-500">—</td>
@@ -601,10 +601,10 @@
                       <tr>
                         <td class="py-3 px-3.5 font-sans font-semibold text-white" data-i18n="model.quality">Quality</td>
                         <td class="py-3 px-3.5 text-right">
-                          <button type="button" data-htmt-pair="quality-loyalty" class="htmt-cell px-2 py-1 rounded bg-chartreuse/10 hover:bg-chartreuse/20 text-chartreuse font-semibold transition-colors">0.684</button>
+                          <button type="button" data-htmt-pair="quality-loyalty" class="htmt-cell px-2 py-1 rounded-lg bg-chartreuse/10 hover:bg-chartreuse/20 text-chartreuse font-semibold transition-colors">0.684</button>
                         </td>
                         <td class="py-3 px-3.5 text-right">
-                          <button type="button" data-htmt-pair="quality-price" class="htmt-cell px-2 py-1 rounded bg-chartreuse/10 hover:bg-chartreuse/20 text-chartreuse font-semibold transition-colors">0.495</button>
+                          <button type="button" data-htmt-pair="quality-price" class="htmt-cell px-2 py-1 rounded-lg bg-chartreuse/10 hover:bg-chartreuse/20 text-chartreuse font-semibold transition-colors">0.495</button>
                         </td>
                         <td class="py-3 px-3.5 text-right text-slate-500">—</td>
                       </tr>
@@ -642,7 +642,7 @@
 
               <!-- Toggle Non-Significant Path Defense Highlight -->
               <button type="button" id="toggle-ns-highlight" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold bg-slatecyan/15 text-slatecyan border border-slatecyan/30 hover:bg-slatecyan/25 transition-colors">
-                <span class="w-2 h-2 rounded-full bg-slatecyan"></span>
+                <span class="w-2 h-2 rounded-[999px] bg-slatecyan"></span>
                 <span data-i18n="wb.nsToggle">Highlight Non-Significant Path Defense (p = .380)</span>
               </button>
             </div>
@@ -673,7 +673,7 @@
                     <td class="py-3 px-3 text-right text-slate-300">0.241</td>
                     <td class="py-3 px-3 text-right text-slate-300">1.324</td>
                     <td class="py-3 px-3.5 font-sans">
-                      <span class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-chartreuse/15 text-chartreuse border border-chartreuse/30" data-i18n="badge.supported">Supported</span>
+                      <span class="px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold bg-chartreuse/15 text-chartreuse border border-chartreuse/30" data-i18n="badge.supported">Supported</span>
                     </td>
                   </tr>
                   <tr id="ns-path-row" class="bg-white/[0.015] transition-colors">
@@ -686,7 +686,7 @@
                     <td class="py-3 px-3 text-right text-slate-300">0.011</td>
                     <td class="py-3 px-3 text-right text-slate-300">1.324</td>
                     <td class="py-3 px-3.5 font-sans">
-                      <span class="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-slatecyan/15 text-slatecyan border border-slatecyan/30" data-i18n="badge.notSupported">Not supported</span>
+                      <span class="px-2 py-0.5 rounded-lg text-[11px] font-mono font-medium bg-slatecyan/15 text-slatecyan border border-slatecyan/30" data-i18n="badge.notSupported">Not supported</span>
                     </td>
                   </tr>
                 </tbody>
@@ -773,7 +773,7 @@
 
         <!-- 4-Step Horizontal Timeline -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
-          <div class="glass-panel rounded-2xl p-6">
+          <div class="glass-panel rounded-xl p-6">
             <div class="flex items-center justify-between mb-4">
               <span class="font-mono font-bold text-sm text-chartreuse tabular-nums">01</span>
               <span class="text-[10px] font-mono text-slate-400">STEP ONE</span>
@@ -784,7 +784,7 @@
             </p>
           </div>
 
-          <div class="glass-panel rounded-2xl p-6">
+          <div class="glass-panel rounded-xl p-6">
             <div class="flex items-center justify-between mb-4">
               <span class="font-mono font-bold text-sm text-chartreuse tabular-nums">02</span>
               <span class="text-[10px] font-mono text-slate-400">STEP TWO</span>
@@ -795,7 +795,7 @@
             </p>
           </div>
 
-          <div class="glass-panel rounded-2xl p-6">
+          <div class="glass-panel rounded-xl p-6">
             <div class="flex items-center justify-between mb-4">
               <span class="font-mono font-bold text-sm text-chartreuse tabular-nums">03</span>
               <span class="text-[10px] font-mono text-slate-400">STEP THREE</span>
@@ -806,7 +806,7 @@
             </p>
           </div>
 
-          <div class="glass-panel rounded-2xl p-6">
+          <div class="glass-panel rounded-xl p-6">
             <div class="flex items-center justify-between mb-4">
               <span class="font-mono font-bold text-sm text-chartreuse tabular-nums">04</span>
               <span class="text-[10px] font-mono text-slate-400">STEP FOUR</span>
@@ -819,7 +819,7 @@
         </div>
 
         <!-- 5-Point Technical Verification Bar -->
-        <div class="glass-panel rounded-2xl p-5 sm:p-6">
+        <div class="glass-panel rounded-xl p-5 sm:p-6">
           <div class="text-[11px] font-mono uppercase tracking-widest text-slate-400 mb-4" data-i18n="proc.auditHeader">
             MANDATORY 5-POINT STATISTICAL VERIFICATION PROTOCOL
           </div>
@@ -870,10 +870,10 @@
             <div>
               <div class="text-xs font-mono uppercase tracking-wider text-slate-400 mb-3" data-i18n="cfg.step1">01 · Select Structural Model Tier</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button type="button" data-cfg-tier="basic" class="cfg-tier-btn text-left p-5 rounded-2xl glass-panel border-chartreuse ring-1 ring-chartreuse/40 transition-all cursor-pointer">
+                <button type="button" data-cfg-tier="basic" class="cfg-tier-btn text-left p-5 rounded-xl glass-panel border-chartreuse ring-1 ring-chartreuse/40 transition-all cursor-pointer">
                   <div class="flex items-center justify-between mb-2">
                     <span class="font-sans font-bold text-lg text-white">Basic</span>
-                    <span class="cfg-active-pill text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-chartreuse text-obsidian" data-i18n="cfg.activeTag">ACTIVE</span>
+                    <span class="cfg-active-pill text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg bg-chartreuse text-obsidian" data-i18n="cfg.activeTag">ACTIVE</span>
                   </div>
                   <div class="font-mono font-bold text-xl text-white tabular-nums mb-2">Rp 1.000.000</div>
                   <p class="text-xs text-slate-300 leading-relaxed" data-i18n="cfg.basicDesc">
@@ -881,10 +881,10 @@
                   </p>
                 </button>
 
-                <button type="button" data-cfg-tier="advanced" class="cfg-tier-btn text-left p-5 rounded-2xl glass-panel hover:border-white/20 transition-all cursor-pointer">
+                <button type="button" data-cfg-tier="advanced" class="cfg-tier-btn text-left p-5 rounded-xl glass-panel hover:border-white/20 transition-all cursor-pointer">
                   <div class="flex items-center justify-between mb-2">
                     <span class="font-sans font-bold text-lg text-white">Advanced</span>
-                    <span class="cfg-active-pill hidden text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-chartreuse text-obsidian" data-i18n="cfg.activeTag">ACTIVE</span>
+                    <span class="cfg-active-pill hidden text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg bg-chartreuse text-obsidian" data-i18n="cfg.activeTag">ACTIVE</span>
                   </div>
                   <div class="font-mono font-bold text-xl text-white tabular-nums mb-2">Rp 1.500.000</div>
                   <p class="text-xs text-slate-300 leading-relaxed" data-i18n="cfg.advDesc">
@@ -898,9 +898,9 @@
             <div>
               <div class="text-xs font-mono uppercase tracking-wider text-slate-400 mb-3" data-i18n="cfg.step2">02 · Optional Defense &amp; Priority Add-Ons</div>
               <div class="space-y-3">
-                <label for="cfg-walkthrough" class="flex items-start justify-between gap-4 p-5 rounded-2xl glass-panel hover:border-white/20 cursor-pointer transition-colors">
+                <label for="cfg-walkthrough" class="flex items-start justify-between gap-4 p-5 rounded-xl glass-panel hover:border-white/20 cursor-pointer transition-colors">
                   <div class="flex items-start gap-3.5">
-                    <input id="cfg-walkthrough" type="checkbox" class="mt-1 w-4 h-4 rounded accent-[#B3122E]" />
+                    <input id="cfg-walkthrough" type="checkbox" class="mt-1 w-4 h-4 rounded-lg accent-[#B3122E]" />
                     <div>
                       <div class="font-sans font-bold text-sm sm:text-base text-white" data-i18n="cfg.addon1Title">Written Defense Walkthrough</div>
                       <p class="text-xs text-slate-300 leading-relaxed mt-1" data-i18n="cfg.addon1Desc">
@@ -911,9 +911,9 @@
                   <span class="font-mono font-semibold text-sm text-chartreuse tabular-nums shrink-0">+Rp 500.000</span>
                 </label>
 
-                <label for="cfg-express" class="flex items-start justify-between gap-4 p-5 rounded-2xl glass-panel hover:border-white/20 cursor-pointer transition-colors">
+                <label for="cfg-express" class="flex items-start justify-between gap-4 p-5 rounded-xl glass-panel hover:border-white/20 cursor-pointer transition-colors">
                   <div class="flex items-start gap-3.5">
-                    <input id="cfg-express" type="checkbox" class="mt-1 w-4 h-4 rounded accent-[#B3122E]" />
+                    <input id="cfg-express" type="checkbox" class="mt-1 w-4 h-4 rounded-lg accent-[#B3122E]" />
                     <div>
                       <div class="font-sans font-bold text-sm sm:text-base text-white" data-i18n="cfg.addon2Title">48-Hour Priority Express</div>
                       <p class="text-xs text-slate-300 leading-relaxed mt-1" data-i18n="cfg.addon2Desc">
@@ -929,10 +929,10 @@
 
           <!-- Right Live Summary Panel (5 cols) -->
           <div class="lg:col-span-5">
-            <div class="glass-panel rounded-2xl p-6 sm:p-7 sticky top-24">
+            <div class="glass-panel rounded-xl p-6 sm:p-7 sticky top-24">
               <div class="flex items-center justify-between pb-4 border-b border-white/[0.09]">
                 <h3 class="font-sans font-bold text-lg text-white" data-i18n="cfg.sumTitle">Configuration Summary</h3>
-                <span id="cfg-turnaround" class="px-2.5 py-1 rounded-md text-xs font-mono bg-slatecyan/15 text-slatecyan tabular-nums">3–5 business days</span>
+                <span id="cfg-turnaround" class="px-2.5 py-1 rounded-lg text-xs font-mono bg-slatecyan/15 text-slatecyan tabular-nums">3–5 business days</span>
               </div>
 
               <dl class="py-4 border-b border-white/[0.09] space-y-3 text-sm tabular-nums">
@@ -1820,10 +1820,10 @@
           if (statusEl) {
             if (edge.sig) {
               statusEl.textContent = lang === 'id' ? 'DIDUKUNG (p < 0.05)' : 'SUPPORTED (p < 0.05)';
-              statusEl.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-chartreuse/15 text-chartreuse border border-chartreuse/30';
+              statusEl.className = 'px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-chartreuse/15 text-chartreuse border border-chartreuse/30';
             } else {
               statusEl.textContent = lang === 'id' ? 'TIDAK DIDUKUNG (ns)' : 'NOT SUPPORTED (ns)';
-              statusEl.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-slatecyan/15 text-slatecyan border border-slatecyan/30';
+              statusEl.className = 'px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-slatecyan/15 text-slatecyan border border-slatecyan/30';
             }
           }
           if (metricsEl) {
@@ -1843,7 +1843,7 @@
             statusEl.textContent = node.r2
               ? (lang === 'id' ? 'KONSTRUK ENDOGEN' : 'ENDOGENOUS CONSTRUCT')
               : (lang === 'id' ? 'KONSTRUK LATEN' : 'LATENT CONSTRUCT');
-            statusEl.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-white/[0.08] text-white border border-white/15';
+            statusEl.className = 'px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-white/[0.08] text-white border border-white/15';
           }
           if (metricsEl) {
             metricsEl.textContent = node.r2
@@ -1973,7 +1973,7 @@
             : 'rgba(29, 20, 23, 0.18)';
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.roundRect(midX - pillW / 2, midY - pillH / 2, pillW, pillH, 6);
+          ctx.roundRect(midX - pillW / 2, midY - pillH / 2, pillW, pillH, 8);
           ctx.fill();
           ctx.stroke();
 
@@ -2018,7 +2018,7 @@
             ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
             ctx.strokeStyle = 'rgba(29, 20, 23, 0.16)';
             ctx.beginPath();
-            ctx.roundRect(sx - sw / 2, sy - sh / 2, sw, sh, 5);
+            ctx.roundRect(sx - sw / 2, sy - sh / 2, sw, sh, 8);
             ctx.fill();
             ctx.stroke();
 

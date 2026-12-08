@@ -16,7 +16,7 @@ input, textarea, select { caret-color: var(--ink); }
 
 a { color: var(--ink); text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 a:hover { color: var(--accent-deep); text-decoration-color: var(--accent-deep); }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 8px; }
 
 h1, h2, h3, h4 {
   color: var(--ink);
@@ -213,7 +213,7 @@ strong, b { color: var(--ink); font-weight: 600; }
 .sem-leaf {
   font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-muted);
   background: var(--bg-subtle); border: 1px solid var(--line-strong);
-  border-radius: 4px; padding: 2px 6px;
+  border-radius: 8px; padding: 2px 6px;
 }
 .sem-paths { display: grid; gap: 18px; justify-items: center; }
 .sem-path-pill {
