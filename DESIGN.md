@@ -198,8 +198,7 @@ extrabold headlines; mono reserved strictly for measured content
 ### Hierarchy
 
 - **Display** (700, `clamp(2.15rem, 4.4vw, 3.4rem)`, 1.08, -0.025em, `text-wrap: balance`):
-  page h1. On index, the final clause is set in the accent color, same sans
-  italic at 1.08em in the accent color — the single authored moment.
+  page h1. On index, the final clause is set in the accent color, same sans.
 - **Headline** (700, `clamp(1.55rem, 2.9vw, 2.1rem)`, 1.14): section h2.
 - **Title** (700, 1.25rem): card/step headings (h3). **Subheading** (600, 1.125rem): h4. Headings must clear body text by a visible step — never body size or smaller.
 - **Body** (400, 15.5px/1.65): `max-width` measures 62–66ch for prose. Paragraphs/list items use `text-wrap: pretty` so no block ends on a single word.
@@ -336,6 +335,7 @@ workbench of measurement and path tables.
 - **Don't** set a long headline at screen-filling display size; h1s cap at 54px (generated `clamp(2.15rem, 4.4vw, 3.4rem)`, index 48px) and stay short, so supporting copy and the CTA share the first screen.
 - **Don't** crush letter-spacing: tracking never goes below -0.025em and negative tracking appears only on heading/display text (≥18px); small UI text (buttons, labels under 16px) uses normal tracking.
 - **Don't** default to overused SaaS faces (Inter, Geist, system sans stacks); the brand faces are Plus Jakarta Sans — an Indonesian geometric sans that fits the student audience — and JetBrains Mono for data/measurement, kept because they fit the product's character.
+- **Don't** flatten type to a single voice: JetBrains Mono carries every measured string (prices, β/t/p values, counts, IDs) and Plus Jakarta Sans varies by size (12–54px), weight (400–800), and tracking by role — fix flat spots by widening the step, never by bolting on a decorative display family.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
 - **Don't** use mono for prose, kickers-as-costume, or decoration;
