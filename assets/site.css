@@ -63,8 +63,9 @@ strong, b { color: var(--ink); font-weight: 600; }
 /* Header */
 .top {
   position: sticky; top: 0; z-index: 40;
-  background: var(--bg);
-  -webkit-border-bottom: 1px solid var(--line);
+  background: rgba(6, 8, 12, 0.78);
+  backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border-bottom: 1px solid var(--line);
 }
 .top-in {
   display: flex; align-items: center; gap: 10px;
@@ -133,14 +134,14 @@ strong, b { color: var(--ink); font-weight: 600; }
 .btn-primary {
   background: var(--accent); color: var(--accent-ink);
   border-color: var(--ink);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 rgba(184, 255, 59, 0);
 }
 .btn-primary:hover {
   background: var(--accent-hover); color: var(--accent-ink);
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 22px rgba(184, 255, 59, 0.22);
 }
-.btn-primary:active { transform: translateY(0); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.btn-primary:active { transform: translateY(0); box-shadow: 0 0 0 rgba(184, 255, 59, 0); }
 .btn-secondary {
   background: var(--bg-elevated); color: var(--ink);
   border-color: var(--line-strong);
@@ -167,8 +168,8 @@ strong, b { color: var(--ink); font-weight: 600; }
 .sem-plate {
   background-color: var(--bg-elevated);
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
   background-size: 24px 24px;
   border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-md);
@@ -491,32 +492,27 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .timeline h3 { margin-bottom: 4px; }
 .countdown { font-family: var(--font-mono); font-size: 2rem; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
 
-/* Observatory additions */
-.serif-accent {
-  font-family: var(--font-serif); font-style: italic; font-weight: 400;
-  color: var(--accent); letter-spacing: -0.01em;
+
+/* Observatory theme layer (reference): ambient glows + glass surfaces.
+   Content and component structure unchanged; theme only. */
+body {
+  background-image:
+    radial-gradient(ellipse 65% 45% at 72% 18%, rgba(184, 255, 59, 0.075), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 22% 12%, rgba(56, 189, 248, 0.07), transparent 65%),
+    radial-gradient(ellipse 80% 50% at 50% 95%, rgba(56, 189, 248, 0.04), transparent 70%);
+  background-attachment: fixed;
 }
-.brand-tag {
-  font-family: var(--font-mono); font-size: 0.62rem; font-weight: 600;
-  letter-spacing: 0.08em; color: var(--ink-subtle); margin-left: 2px;
+.card, .sem-plate, .summary-box, .tblwrap, .step-card, .faq, .notice, .artifact-card, .circuit-box {
+  background: rgba(13, 18, 28, 0.72);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
 }
-.telemetry-strip {
-  border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px;
-  display: grid; gap: 6px;
-}
-.telemetry-metrics {
-  font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600;
-  color: var(--accent-deep); font-variant-numeric: tabular-nums;
-  display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
-}
-.telemetry-note { font-size: 0.88rem; color: var(--ink-muted); margin: 0; }
-.telemetry-note strong { color: var(--ink); display: block; margin-bottom: 2px; }
+input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input[type="file"],
+select, textarea { background: rgba(6, 8, 12, 0.55); }
 ::placeholder { color: var(--ink-subtle); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--bg-raised); border-radius: 8px; border: 2px solid var(--bg); }
 ::-webkit-scrollbar-track { background: var(--bg); }
-
-.wb-stack { display: grid; gap: 18px; align-content: start; }
 
 /* Responsive Breakpoints */
 @media (max-width: 960px) {

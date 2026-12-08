@@ -15,12 +15,12 @@ const HEADER = `
   <div class="wrap top-in">
     <a class="brand" href="index.html" aria-label="Sembery home">
       <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-        <path d="M7 21C11 16 15 12 21 7" stroke="#F4F7F5" stroke-width="1.75" stroke-linecap="round"/>
-        <circle cx="8" cy="20" r="3.5" fill="#0D121C" stroke="#F4F7F5" stroke-width="1.75"/>
-        <circle cx="14" cy="14" r="3.5" fill="#0D121C" stroke="#F4F7F5" stroke-width="1.75"/>
-        <circle cx="20" cy="8" r="4.2" fill="#B8FF3B" stroke="#F4F7F5" stroke-width="1.75"/>
+        <path d="M7 21C11 16 15 12 21 7" stroke="#F1F5F9" stroke-width="1.75" stroke-linecap="round"/>
+        <circle cx="8" cy="20" r="3.5" fill="#0D121C" stroke="#F1F5F9" stroke-width="1.75"/>
+        <circle cx="14" cy="14" r="3.5" fill="#0D121C" stroke="#F1F5F9" stroke-width="1.75"/>
+        <circle cx="20" cy="8" r="4.2" fill="#B8FF3B" stroke="#F1F5F9" stroke-width="1.75"/>
       </svg>
-      <span>Sembery</span><span class="brand-tag">PLS-SEM</span>
+      <span>Sembery</span>
     </a>
     <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav">
       <span data-id="Menu">Menu</span>
@@ -54,12 +54,12 @@ const FOOTER = `\n<footer class="footer">
       <div>
         <a class="brand" href="index.html" style="margin-bottom:12px">
           <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <path d="M7 21C11 16 15 12 21 7" stroke="#F4F7F5" stroke-width="1.75" stroke-linecap="round"/>
-            <circle cx="8" cy="20" r="3.5" fill="#0D121C" stroke="#F4F7F5" stroke-width="1.75"/>
-            <circle cx="14" cy="14" r="3.5" fill="#0D121C" stroke="#F4F7F5" stroke-width="1.75"/>
-            <circle cx="20" cy="8" r="4.2" fill="#B8FF3B" stroke="#F4F7F5" stroke-width="1.75"/>
+            <path d="M7 21C11 16 15 12 21 7" stroke="#F1F5F9" stroke-width="1.75" stroke-linecap="round"/>
+            <circle cx="8" cy="20" r="3.5" fill="#0D121C" stroke="#F1F5F9" stroke-width="1.75"/>
+            <circle cx="14" cy="14" r="3.5" fill="#0D121C" stroke="#F1F5F9" stroke-width="1.75"/>
+            <circle cx="20" cy="8" r="4.2" fill="#B8FF3B" stroke="#F1F5F9" stroke-width="1.75"/>
           </svg>
-          <span>Sembery</span><span class="brand-tag">PLS-SEM</span>
+          <span>Sembery</span>
         </a>
         <p><span data-id="Pengolahan SmartPLS (PLS-SEM) untuk mahasiswa: data kamu, hasil yang direview, dilaporkan apa adanya.">SmartPLS (PLS-SEM) processing for students: your data, reviewed results, reported exactly as they are.</span></p>
         <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">While you focus on writing, we process your data.</span></em></p>
@@ -114,7 +114,8 @@ const PAGES = [
     main: `
 <section class="wrap hero">
     <div>
-      <h1><span data-id="Data skripsimu, dimodelkan dengan SmartPLS 4 dan">Your thesis data, modeled with SmartPLS 4 and</span> <span class="serif-accent" data-id="siap dipertahankan dengan jernih.">defended with clarity.</span></h1>
+      <span class="eyebrow"><span data-id="Layanan Analisis PLS-SEM">PLS-SEM Analysis Service</span></span>
+      <h1><span data-id="Data skripsi kamu, diolah dengan SmartPLS.">Your thesis data, processed with SmartPLS.</span></h1>
       <p class="lede"><span data-id="Kirim dataset dan model strukturalmu. Terima output SmartPLS 4 lengkap, uji diagnostik, dan panduan tertulis agar kamu siap mempertahankan setiap angka saat sidang.">Send your dataset and structural model. Receive complete SmartPLS 4 output, diagnostic checks, and a plain-language walkthrough written so you can defend every number in your defense.</span></p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="pesan.html"><span data-id="Mulai pesan">Start your order</span> <i data-lucide="arrow-right" class="ic" aria-hidden="true"></i></a>
@@ -178,10 +179,6 @@ const PAGES = [
         <span><i data-lucide="shield-check" class="ic" aria-hidden="true"></i> <span data-id="HASIL TERVERIFIKASI">REVIEWED OUTPUT</span></span>
         <span data-id="SEMUA JALUR DILAPORKAN LENGKAP">UNSUPPORTED PATHS REPORTED HONESTLY</span>
       </div>
-          <div class="telemetry-strip">
-        <div class="telemetry-metrics"><span><span data-id="Contoh ilustrasi">ILLUSTRATIVE EXAMPLE</span></span><span>&beta; = .44</span><span>t = 5.31</span><span>p &lt; .001</span><span>f&sup2; = .241</span></div>
-        <p class="telemetry-note"><strong><span data-id="H1: Kualitas yang Dirasakan &rarr; Loyalitas">H1: Perceived Quality &rarr; Loyalty</span></strong> <span data-id="Jalur ini melampaui nilai kritis t 1,96 dengan effect size sedang (f&sup2; = .241), dilaporkan bersama loadings dan R&sup2; Loyalty = .512 &mdash; contoh ilustrasi, bukan hasil mahasiswa asli.">This path exceeds the 1.96 critical t-value with a medium effect size (f&sup2; = .241), reported alongside outer loadings and Loyalty R&sup2; = .512 &mdash; an illustrative example, not a real student result.</span></p>
-      </div>
     </div>
   </section>
 
@@ -201,7 +198,7 @@ const PAGES = [
     </div>
   </section>
 
-  <section class="wrap section-tight" id="deliverables">
+  <section class="wrap section-tight">
     <h2><span data-id="Yang kamu terima">What you get</span></h2>
     <p class="measure"><span data-id="Daftar deliverable dalam bahasa sehari-hari, diperiksa sebelum dikirim. Item di bawah ini adalah set standar yang kami rencanakan.">Plain-language deliverables, checked before delivery. The items below are the standard set we plan to deliver.</span></p>
     <div class="bento" style="margin-top:22px">
@@ -216,22 +213,8 @@ const PAGES = [
           <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Interpretasi tertulis opsional tentang arti angka-angka itu bagi hipotesismu.">Optional written interpretation of what the numbers mean for your hypotheses.</span></li>
         </ul>
       </div>
-      <div class="wb-stack">
-        <div>
-          <h3><span data-id="Bentuk hasilnya">How a result looks</span></h3>
-          <p><span data-id="Tabel yang ringkas dan terbaca &mdash; bukan dump mentah dari software. Cuplikan ini ilustrasi, bukan hasil mahasiswa asli.">A clean, readable summary table &mdash; not a raw software dump. This excerpt is illustrative, not a real student result.</span></p>
-        </div>
-        <div class="tblwrap">
-          <table>
-            <caption><span data-id="Contoh ilustrasi saja">Illustrative example only</span> &mdash; <span data-id="model pengukuran">measurement model</span></caption>
-            <thead><tr><th><span data-id="Konstruk">Construct</span></th><th>AVE</th><th>CR</th><th>HTMT &lt; .85</th></tr></thead>
-            <tbody>
-              <tr><th><span data-id="Kualitas">Quality</span></th><td>.64</td><td>.86</td><td class="sig">.71</td></tr>
-              <tr><th><span data-id="Harga">Price</span></th><td>.59</td><td>.82</td><td class="sig">.68</td></tr>
-              <tr><th><span data-id="Loyalitas">Loyalty</span></th><td>.58</td><td>.87</td><td class="sig">.74</td></tr>
-            </tbody>
-          </table>
-        </div>
+      <h3><span data-id="Bentuk hasilnya">How a result looks</span></h3>
+        <p><span data-id="Tabel yang ringkas dan terbaca &mdash; bukan dump mentah dari software. Cuplikan ini ilustrasi, bukan hasil mahasiswa asli.">A clean, readable summary table &mdash; not a raw software dump. This excerpt is illustrative, not a real student result.</span></p>
         <div class="tblwrap">
           <table>
             <caption><span data-id="Contoh ilustrasi saja">Illustrative example only</span></caption>
@@ -244,7 +227,6 @@ const PAGES = [
             </tbody>
           </table>
         </div>
-      </div>
     </div>
   </section>
 
@@ -1002,7 +984,7 @@ function renderPage(p) {
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23B8FF3B%27 stroke=%27%2306080C%27 stroke-width=%272.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/tokens.css">
 <link rel="stylesheet" href="assets/site.css">
 </head>

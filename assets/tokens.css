@@ -1,45 +1,43 @@
-/* Sembery Design Tokens — Observatory
-   Palette: Obsidian ground + off-white ink + single chartreuse accent.
-   Measured from the approved observatory comp (spec palette). */
+/* Sembery Design Tokens — Observatory theme (content unchanged) */
 :root {
   color-scheme: dark;
 
-  /* Surfaces */
+  /* Surfaces (reference observatory) */
   --bg: #06080C;
   --bg-subtle: #0A0F16;
   --bg-elevated: #0D121C;
   --bg-raised: #121927;
 
-  /* Ink & Contrast (light ink on obsidian) */
-  --ink: #F4F7F5;
-  --ink-muted: #A8B8C0;
+  /* Ink */
+  --ink: #F1F5F9;
+  --ink-muted: #B7C0CA;
   --ink-subtle: #8B9CA4;
 
   /* Borders */
   --line: rgba(255, 255, 255, 0.09);
   --line-strong: rgba(255, 255, 255, 0.18);
 
-  /* Single Brand Accent: Chartreuse + dim chartreuse for lines */
+  /* Accent: chartreuse (reference) */
   --accent: #B8FF3B;
   --accent-hover: #A8EC2E;
   --accent-ink: #0C1403;
   --accent-deep: #B8FF3B;
-  --accent-tint: rgba(184, 255, 59, 0.13);
+  --accent-tint: rgba(184, 255, 59, 0.16);
   --accent-line: #8AC91E;
 
-  /* Secondary data ink (diagram only) */
+  /* Secondary data ink (reference slatecyan) */
   --cyan: #38BDF8;
-  --cyan-tint: rgba(56, 189, 248, 0.12);
+  --cyan-tint: rgba(56, 189, 248, 0.14);
 
   /* Semantic Error */
   --danger: #F87171;
   --danger-tint: rgba(248, 113, 113, 0.12);
 
-  /* Typography */
-  --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  /* Typography (reference stack) */
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
-  --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Radii & Layout */
   --radius-sm: 8px;

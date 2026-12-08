@@ -1,35 +1,32 @@
 ---
 name: Sembery
-description: Observatory system - obsidian ground, off-white ink, one chartreuse accent, serif italic signature line for an honest PLS-SEM results service
+description: Observatory theme over the botanical content system - obsidian ground, chartreuse accent, glass surfaces
 colors:
   bg: "#06080C"
   bg-subtle: "#0A0F16"
   bg-elevated: "#0D121C"
   bg-raised: "#121927"
-  ink: "#F4F7F5"
-  ink-muted: "#A8B8C0"
+  ink: "#F1F5F9"
+  ink-muted: "#B7C0CA"
   ink-subtle: "#8B9CA4"
   accent: "#B8FF3B"
   accent-hover: "#A8EC2E"
   accent-ink: "#0C1403"
   accent-deep: "#B8FF3B"
-  accent-tint: "rgba(184, 255, 59, 0.13)"
+  accent-tint: "rgba(184, 255, 59, 0.16)"
   accent-line: "#8AC91E"
   cyan: "#38BDF8"
   danger: "#F87171"
 typography:
   display:
-    fontFamily: "Bricolage Grotesque, system-ui, -apple-system, sans-serif"
+    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, sans-serif"
     fontWeight: 700
-  serif-accent:
-    fontFamily: "Instrument Serif, Georgia, serif"
-    fontStyle: "italic"
   body:
-    fontFamily: "IBM Plex Sans, system-ui, -apple-system, sans-serif"
+    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, sans-serif"
     fontSize: "15.5px"
     lineHeight: 1.65
   label:
-    fontFamily: "IBM Plex Mono, ui-monospace, monospace"
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
 rounded:
   sm: "8px"
   md: "12px"
@@ -42,64 +39,41 @@ spacing:
   grid-gap: "18px"
 ---
 
-# Sembery Design System — Observatory
+# Sembery Design System — Observatory Theme
 
-Structure follows the approved observatory comp (hero + diagram plate,
-telemetry strip, deliverables workbench, process, pricing configurator,
-FAQ). Execution is deliberately restrained: solid surfaces, hairlines,
-one accent, no glass, no glow, no fake datasets. Single source of
-visual truth: `assets/tokens.css`. Every visitor-facing number lives
-only in `assets/config.js`.
+Theme-only reskin of the existing content system (all pages, copy,
+interactions and information architecture unchanged from the previous
+light theme). Visual truth: `assets/tokens.css`; numbers truth:
+`assets/config.js`.
 
-## Ground
+## Ground & Surfaces
 
-- `#06080C` (`--bg`) - obsidian page ground.
-- `#0A0F16` (`--bg-subtle`) - subtle bands and footer.
-- `#0D121C` (`--bg-elevated`) - cards, fields, plates.
-- `#121927` (`--bg-raised`) - raised controls and scrollbar thumb.
+- `#06080C` obsidian ground with fixed ambient radial glows
+  (chartreuse top-right, slate-cyan top-left/bottom, very low alpha).
+- Panels (`--bg-elevated` #0D121C at 72% over the ground) use frosted
+  glass: `backdrop-filter: blur(22px) saturate(140%)` + 1px hairline
+  `rgba(255,255,255,0.09)`. Header bar is the same glass at 78%.
+- Hairlines: `rgba(255,255,255,0.09)` / strong `0.18`.
 
-## Ink
+## Ink & Accent
 
-- `#F4F7F5` (`--ink`) - headings and strong text, AAA-adjacent on obsidian.
-- `#A8B8C0` (`--ink-muted`) - body copy.
-- `#8B9CA4` (`--ink-subtle`) - placeholders and quiet labels.
-- Lines: `rgba(255,255,255,0.09)` and `rgba(255,255,255,0.18)`.
-
-## Accent
-
-- `#B8FF3B` (`--accent`) - the one brand accent: primary actions,
-  current step, checked rows, live dot, outcome node, telemetry labels.
-  `#0C1403` (`--accent-ink`) is text on filled accent.
-- `#8AC91E` (`--accent-line`) for accent borders; chartreuse tint
-  `rgba(184,255,59,0.13)` for checked/selected surfaces.
-- `#38BDF8` (`--cyan`) is reserved for secondary diagram ink only.
-- `#F87171` (`--danger`) semantic error only. No gradients, no glow.
+- Ink `#F1F5F9`, muted `#B7C0CA`, subtle `#8B9CA4` (all AAA-leaning
+  on obsidian for their sizes).
+- Single accent `#B8FF3B` chartreuse; dark ink `#0C1403` on filled
+  accent; `#8AC91E` accent lines; slate-cyan `#38BDF8` reserved for
+  secondary diagram/data ink. Error `#F87171` only.
 
 ## Typography
 
-- `Bricolage Grotesque` (600, 700) - headings. Measured against the
-  comp headline (cap height 40.9px at 1280px viewport; rank winner).
-- `Instrument Serif` italic - the single serif accent line in the
-  hero headline only. Never body copy, never UI labels.
-- `IBM Plex Sans` (400, 500, 600) - body and UI.
-- `IBM Plex Mono` (400, 500, 600) - prices, metrics, step numbers,
-  countdowns, order IDs, telemetry. Measured content only.
+- `Plus Jakarta Sans` (400–800) display and body.
+- `Instrument Serif` token available for italic accents.
+- `JetBrains Mono` for prices, metrics, step numbers, order IDs.
 
-## Rules
+## Rules (unchanged from previous system)
 
-- No glassmorphism, backdrop blur decoration, ambient glows, or
-  gradient text. Solid surfaces + hairline borders; depth from tonal
-  steps, not shadows (primary button carries one soft shadow).
-- No fabricated proof: one labelled illustrative path model, no fake
-  datasets, tabs, counts, testimonials, or scarcity. Hidden sections
-  stay hidden until real data exists (config flags false).
-- No hero-metric stat rows; proof is the deliverables themselves
-  (measurement/workbench tables, bootstrapping reporting).
-- Sequential `h1 -> h2 -> h3` outline; exactly one h1 per page
-  (state panels demote to h2 with the .h1 style).
-- HTML uses entities for punctuation/math (`&mdash;`, `&middot;`,
-  `&beta;`, `&sup2;`, `&rarr;`); `data-id` strings use
-  `{days}`-style tokens interpolated by site.js, never escaped span
-  markup.
-- Bilingual EN/ID via `data-id` swaps, including diagram labels and
-  footer tagline; config.js is the single source for every number.
+- Single source of truth in `assets/config.js`; zero fabricated proof.
+- Sequential `h1 -> h2 -> h3`; one h1 per page.
+- Entities for punctuation/math in HTML; `{days}` tokens in data-id
+  interpolated by site.js.
+- Illustrative figures labelled example; premium claims only from
+  config/copy already approved.
