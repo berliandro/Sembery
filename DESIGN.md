@@ -25,26 +25,26 @@ colors:
   danger: "#F87171"
 typography:
   display:
-    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, sans-serif"
+    fontFamily: "Plus Jakarta Sans, sans-serif"
     fontSize: "clamp(2.15rem, 4.4vw, 3.4rem)"
     fontWeight: 700
     lineHeight: 1.08
     letterSpacing: "-0.025em"
   headline:
-    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, sans-serif"
+    fontFamily: "Plus Jakarta Sans, sans-serif"
     fontSize: "clamp(1.55rem, 2.9vw, 2.1rem)"
     fontWeight: 700
     lineHeight: 1.14
     letterSpacing: "-0.02em"
   serif-accent:
-    fontFamily: "Instrument Serif, Georgia, serif"
+    fontFamily: "Instrument Serif, serif"
     fontStyle: "italic"
   body:
-    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, sans-serif"
+    fontFamily: "Plus Jakarta Sans, sans-serif"
     fontSize: "15.5px"
     lineHeight: 1.65
   label:
-    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontFamily: "JetBrains Mono, monospace"
     fontSize: "0.78rem"
     fontWeight: 500
     lineHeight: 1.4
@@ -164,10 +164,10 @@ customer counts, testimonials, logos, or scarcity.
 
 ## Typography
 
-**Display Font:** Plus Jakarta Sans (system-ui fallback)
-**Body Font:** Plus Jakarta Sans (system-ui fallback)
-**Label/Mono Font:** JetBrains Mono (ui-monospace fallback)
-**Serif Accent:** Instrument Serif italic (Georgia fallback), index only
+**Display Font:** Plus Jakarta Sans (sans-serif generic fallback)
+**Body Font:** Plus Jakarta Sans (sans-serif generic fallback)
+**Label/Mono Font:** JetBrains Mono (monospace generic fallback)
+**Serif Accent:** Instrument Serif italic (serif generic fallback), index only
 
 **Character:** A grotesque built for dense academic UI — tight,
 extrabold headlines; mono reserved strictly for measured content
