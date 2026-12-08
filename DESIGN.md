@@ -354,6 +354,7 @@ workbench of measurement and path tables.
 - **Don't** clip menus or popovers inside an overflow container: overlays render outside clipping ancestors (order drawer at body level), mobile navs expand in-flow, and scrolling regions hold only the content meant to scroll (tables, stepper).
 - **Don't** pulse a status dot that never changes: dots stay still (capacity/slot indicators are solid), motion is reserved for real activity (canvas impulse flow), and everything honors `prefers-reduced-motion`.
 - **Don't** fake a blinking cursor on static copy (terminal prompts, caret bars, typewriter effects); the only caret on the site is the real input caret, themed from the ink palette, where people actually type.
+- **Don't** auto-scroll text or logos (marquees/tickers): content sits still at the reader's pace — the only ambient motion is diagram-internal (canvas impulse flow), frozen under reduced motion.
 - **Don't** nest cards inside cards: one container level per region, with inner structure carried by spacing and hairline dividers (deliverables file rows are ruled rows inside their panels, never mini-boxes).
 - **Don't** let opening columns run unbalanced: split first viewports keep both column bottoms close (centered alignment splits the remainder evenly) — never leave a void under the short column; sticky sidebars are exempt as they are in-flow by design.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
