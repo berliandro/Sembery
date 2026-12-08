@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T00:00:00Z",
+  "title": "Design System: Sembery",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Chartreuse Pulse",
+        "canonical": "#B8FF3B",
+        "tonalRamp": ["#1A2408", "#33450E", "#557A17", "#8AC91E", "#B8FF3B", "#CFFF70", "#E4FFA3", "#F6FFD9"]
+      },
+      "berry": {
+        "role": "primary",
+        "displayName": "Red Berry",
+        "canonical": "#B3122E",
+        "tonalRamp": ["#2B060E", "#4D0A1B", "#6E0E26", "#8F0E26", "#B3122E", "#D21F3C", "#E35A70", "#F6C3CC"]
+      },
+      "obsidian": {
+        "role": "neutral",
+        "displayName": "Obsidian",
+        "canonical": "#06080C",
+        "tonalRamp": ["#020304", "#06080C", "#0A0F16", "#0D121C", "#121927", "#1B2A3F", "#2A3D57", "#3D5878"]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Clean Paper",
+        "canonical": "#FEFEFE",
+        "tonalRamp": ["#241A1E", "#3E3238", "#5C4A50", "#85707A", "#C9BCC0", "#EFE7E9", "#F7F3F4", "#FEFEFE"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Page headlines. Plus Jakarta Sans 700, tight tracking." },
+      "serif-accent": { "displayName": "Serif Accent", "purpose": "Instrument Serif italic signature clause in the index headline only." },
+      "body": { "displayName": "Body", "purpose": "All reading text, Plus Jakarta Sans 400/500/600." },
+      "label": { "displayName": "Label / Mono", "purpose": "JetBrains Mono for prices, metrics, IDs, telemetry. Measured content only." }
+    },
+    "shadows": [
+      { "name": "btn-glow-hover", "value": "0 0 22px rgba(184, 255, 59, 0.22)", "purpose": "Primary button hover on generated pages; state response only." },
+      { "name": "btn-berry-glow-hover", "value": "0 0 22px rgba(179, 18, 46, 0.22)", "purpose": "Primary button hover on index." }
+    ],
+    "motion": [
+      { "name": "btn-standard", "value": "cubic-bezier(0.22, 1, 0.36, 1) 160ms", "purpose": "Button transform on hover/active (index .btn-chartreuse)." },
+      { "name": "drawer-slide", "value": "ease-out 300ms", "purpose": "Order drawer translate-x transition (index)." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "960px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button (generated pages)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Chartreuse fill, near-black text. Hover brightens with accent glow and a 1px lift.",
+      "html": "<button class=\"ds-btn-primary\">Start your order</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:#B8FF3B; color:#0C1403; border:1px solid #B8FF3B; border-radius:8px; padding:11px 20px; min-height:44px; font:600 0.94rem 'Plus Jakarta Sans',sans-serif; cursor:pointer; transition:background 160ms ease, box-shadow 200ms ease, transform 160ms cubic-bezier(0.22,1,0.36,1); } .ds-btn-primary:hover { background:#A8EC2E; box-shadow:0 0 22px rgba(184,255,59,0.22); transform:translateY(-1px); } .ds-btn-primary:focus-visible { outline:2px solid #F1F5F9; outline-offset:3px; } .ds-btn-primary:active { transform:translateY(0); }"
+    },
+    {
+      "name": "Berry Button (index)",
+      "kind": "button",
+      "refersTo": "button-berry",
+      "description": "Red berry fill, white text. The index primary action.",
+      "html": "<button class=\"ds-btn-berry\">Configure Your Analysis</button>",
+      "css": ".ds-btn-berry { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:#B3122E; color:#FEFEFE; border:1px solid #B3122E; border-radius:12px; padding:14px 24px; font:700 0.95rem 'Plus Jakarta Sans',sans-serif; cursor:pointer; box-shadow:0 0 24px rgba(179,18,46,0.18); transition:background 160ms ease, box-shadow 200ms ease, transform 160ms cubic-bezier(0.22,1,0.36,1); } .ds-btn-berry:hover { background:#D21F3C; box-shadow:0 0 34px rgba(179,18,46,0.3); transform:translateY(-1px); } .ds-btn-berry:focus-visible { outline:2px solid #241A1E; outline-offset:3px; } .ds-btn-berry:active { transform:translateY(0); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Elevated glass surface with strong hairline border.",
+      "html": "<button class=\"ds-btn-secondary\">See how it works</button>",
+      "css": ".ds-btn-secondary { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:#0D121C; color:#F1F5F9; border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:11px 20px; min-height:44px; font:600 0.94rem 'Plus Jakarta Sans',sans-serif; cursor:pointer; transition:border-color 150ms ease, background 150ms ease; } .ds-btn-secondary:hover { background:#121927; border-color:rgba(255,255,255,0.4); } .ds-btn-secondary:focus-visible { outline:2px solid #F1F5F9; outline-offset:3px; }"
+    },
+    {
+      "name": "Capacity Chip",
+      "kind": "chip",
+      "refersTo": "chip-capacity",
+      "description": "Live slot status. Mono pill with status dot; text from config, never hardcoded scarcity.",
+      "html": "<span class=\"ds-chip\">3 slots open - example</span>",
+      "css": ".ds-chip { display:inline-flex; align-items:center; gap:7px; background:rgba(184,255,59,0.13); color:#F1F5F9; border:1px solid #8AC91E; border-radius:999px; padding:5px 11px; font:500 0.78rem 'JetBrains Mono',monospace; white-space:nowrap; } .ds-chip::before { content:''; width:7px; height:7px; border-radius:50%; background:#B8FF3B; border:1.5px solid #F1F5F9; flex:none; }"
+    },
+    {
+      "name": "Glass Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Frosted surface card, hairline border, 24px padding.",
+      "html": "<div class=\"ds-card\"><strong>Measurement model</strong><p>Outer loadings, AVE, CR, HTMT.</p></div>",
+      "css": ".ds-card { background:rgba(13,18,28,0.72); backdrop-filter:blur(22px) saturate(140%); border:1px solid rgba(255,255,255,0.09); border-radius:12px; padding:24px; color:#B7C0CA; font:400 0.95rem 'Plus Jakarta Sans',sans-serif; transition:border-color 160ms ease; } .ds-card strong { color:#F1F5F9; font-family:'Plus Jakarta Sans',sans-serif; } .ds-card:hover { border-color:rgba(255,255,255,0.18); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Dark glass field; focus ring in accent tint, invalid state in danger.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Full name\" aria-label=\"Full name\">",
+      "css": ".ds-input { font:400 0.96rem 'Plus Jakarta Sans',sans-serif; color:#F1F5F9; background:rgba(6,8,12,0.55); border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:11px 13px; width:100%; min-height:44px; caret-color:#F1F5F9; } .ds-input::placeholder { color:#8B9CA4; } .ds-input:focus { outline:none; border-color:#F1F5F9; box-shadow:0 0 0 3px rgba(184,255,59,0.13); } .ds-input[aria-invalid=\"true\"] { border-color:#F87171; box-shadow:0 0 0 3px rgba(248,113,113,0.12); }"
+    },
+    {
+      "name": "Top Navigation Bar",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Sticky glass bar: wordmark, mono nav links, capacity chip, language toggle, primary action.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-nav-brand\">Sembery</span><span class=\"ds-nav-link\">Services</span><span class=\"ds-nav-link ds-nav-active\">Pricing</span><span class=\"ds-nav-chip\">3 slots open</span></nav>",
+      "css": ".ds-nav { display:flex; align-items:center; gap:18px; background:rgba(6,8,12,0.78); backdrop-filter:blur(22px) saturate(150%); border-bottom:1px solid rgba(255,255,255,0.09); padding:10px 18px; font-family:'Plus Jakarta Sans',sans-serif; } .ds-nav-brand { color:#F1F5F9; font-weight:700; font-size:1.05rem; margin-right:auto; } .ds-nav-link { color:#B7C0CA; font-size:0.9rem; font-weight:500; } .ds-nav-active { color:#F1F5F9; background:#121927; border-radius:999px; padding:4px 10px; } .ds-nav-chip { font:500 0.72rem 'JetBrains Mono',monospace; color:#B8FF3B; border:1px solid rgba(138,201,30,0.6); border-radius:999px; padding:3px 9px; }"
+    },
+    {
+      "name": "Telemetry Status Pill (index)",
+      "kind": "chip",
+      "refersTo": "telemetry-pill",
+      "description": "Supported-path badge in the index telemetry strip. Berry-tinted on white.",
+      "html": "<span class=\"ds-tele-pill\">SUPPORTED (p &lt; 0.05)</span>",
+      "css": ".ds-tele-pill { display:inline-flex; align-items:center; background:rgba(179,18,46,0.10); color:#B3122E; border:1px solid rgba(179,18,46,0.35); border-radius:6px; padding:2px 8px; font:600 0.65rem 'JetBrains Mono',monospace; letter-spacing:0.04em; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Observatory Desk",
+    "overview": "Sembery renders PLS-SEM work as a quiet instrument desk: obsidian glass and hairlines on generated pages, clean white and red berry on the standalone index. One accent per surface, mono reserved for measured content, illustrative figures always labelled. Density follows the task - dense tables and telemetry where students verify numbers, calm prose where they read.",
+    "keyCharacteristics": [
+      "Two surfaces, one content model: generated dark system + standalone white/berry index",
+      "Single accent per surface: chartreuse #B8FF3B (generated), berry #B3122E (index)",
+      "Plus Jakarta Sans throughout; JetBrains Mono for measured data only; Instrument Serif italic as the one display accent",
+      "Glass surfaces over tonal layering; shadows only as state responses",
+      "Every figure labelled illustrative until real data replaces it"
+    ],
+    "rules": [
+      { "name": "The One Accent Rule", "body": "Each surface spends exactly one accent hue. Chartreuse on generated pages, berry on index; never mixed.", "section": "colors" },
+      { "name": "The Labelled Example Rule", "body": "Invented statistics are labelled illustrative/example in the UI. No fake counts, testimonials, or scarcity.", "section": "colors" },
+      { "name": "The Mono Means Measured Rule", "body": "JetBrains Mono is used only for prices, metrics, IDs, and telemetry - never as costume.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Surfaces rest flat with hairline borders. Glow appears only on hover/selection states.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do spend the single accent only on action, selection, and supported-path status",
+      "Do set every price and metric from assets/config.js in JetBrains Mono",
+      "Do keep exactly one h1 per page and sequential heading order",
+      "Do label illustrative figures as examples in the UI"
+    ],
+    "donts": [
+      "Don't mix chartreuse and berry accents on the same surface",
+      "Don't add glass blur or glows as resting decoration",
+      "Don't invent datasets, tiers, or policy numbers beyond config/copy already approved",
+      "Don't regenerate index.html from build.mjs without pinning the standalone file first"
+    ]
+  }
+}
