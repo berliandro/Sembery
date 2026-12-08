@@ -19,18 +19,30 @@
       theme: {
         extend: {
           colors: {
-            obsidian: '#06080C',
-            surface: '#0D121C',
-            elevated: '#121927',
+            obsidian: '#FEFEFE',
+            surface: '#FFFFFF',
+            elevated: '#F7F3F4',
             chartreuse: {
-              DEFAULT: '#B8FF3B',
-              dim: '#8AC91E',
-              glow: 'rgba(184, 255, 59, 0.16)'
+              DEFAULT: '#B3122E',
+              dim: '#8F0E26',
+              glow: 'rgba(179, 18, 46, 0.16)'
             },
             slatecyan: {
-              DEFAULT: '#38BDF8',
-              muted: '#64748B',
-              glow: 'rgba(56, 189, 248, 0.14)'
+              DEFAULT: '#0E7490',
+              muted: '#6E5962',
+              glow: 'rgba(14, 116, 144, 0.12)'
+            },
+            white: '#201619',
+            slate: {
+              100: '#241A1E',
+              200: '#3E3238',
+              300: '#5C4A50',
+              400: '#6E5962',
+              500: '#85707A',
+              600: '#6E5962',
+              700: '#55424B',
+              800: '#3E3238',
+              900: '#241A1E'
             }
           },
           fontFamily: {
@@ -45,13 +57,13 @@
 
   <style>
     :root {
-      --bg-obsidian: #06080C;
-      --glass-bg: rgba(13, 18, 28, 0.72);
-      --glass-bg-strong: rgba(10, 14, 22, 0.88);
-      --hairline: rgba(255, 255, 255, 0.09);
-      --hairline-hover: rgba(255, 255, 255, 0.18);
-      --chartreuse: #B8FF3B;
-      --slatecyan: #38BDF8;
+      --bg-obsidian: #FEFEFE;
+      --glass-bg: rgba(255, 255, 255, 0.72);
+      --glass-bg-strong: rgba(255, 255, 255, 0.9);
+      --hairline: rgba(29, 20, 23, 0.10);
+      --hairline-hover: rgba(29, 20, 23, 0.20);
+      --chartreuse: #B3122E;
+      --slatecyan: #0E7490;
     }
 
     * {
@@ -60,7 +72,7 @@
 
     body {
       background-color: var(--bg-obsidian);
-      color: #F1F5F9;
+      color: #241A1E;
       font-family: 'Plus Jakarta Sans', sans-serif;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
@@ -84,14 +96,14 @@
     }
 
     .glass-bar {
-      background: rgba(6, 8, 12, 0.78);
+      background: rgba(254, 254, 254, 0.82);
       backdrop-filter: blur(22px) saturate(150%);
       -webkit-backdrop-filter: blur(22px) saturate(150%);
       border-bottom: 1px solid var(--hairline);
     }
 
     .glass-drawer {
-      background: rgba(9, 13, 21, 0.94);
+      background: rgba(255, 255, 255, 0.95);
       backdrop-filter: blur(28px) saturate(150%);
       -webkit-backdrop-filter: blur(28px) saturate(150%);
       border-left: 1px solid var(--hairline);
@@ -100,29 +112,29 @@
     /* Volumetric Ambient Background Glows */
     .ambient-observatory {
       background:
-        radial-gradient(ellipse 65% 45% at 72% 18%, rgba(184, 255, 59, 0.075), transparent 65%),
-        radial-gradient(ellipse 55% 45% at 22% 12%, rgba(56, 189, 248, 0.07), transparent 65%),
-        radial-gradient(ellipse 80% 50% at 50% 95%, rgba(56, 189, 248, 0.04), transparent 70%);
+        radial-gradient(ellipse 65% 45% at 72% 18%, rgba(179, 18, 46, 0.075), transparent 65%),
+        radial-gradient(ellipse 55% 45% at 22% 12%, rgba(14, 116, 144, 0.07), transparent 65%),
+        radial-gradient(ellipse 80% 50% at 50% 95%, rgba(14, 116, 144, 0.04), transparent 70%);
     }
 
     /* Fine Technical Coordinate Grid */
     .astro-grid {
       background-size: 40px 40px;
       background-image:
-        linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+        linear-gradient(to right, rgba(29, 20, 23, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(29, 20, 23, 0.055) 1px, transparent 1px);
     }
 
     /* Primary Bioluminescent Action Button */
     .btn-chartreuse {
-      background-color: #B8FF3B;
-      color: #06080C;
-      box-shadow: 0 0 28px rgba(184, 255, 59, 0.22);
+      background-color: #B3122E;
+      color: #FEFEFE;
+      box-shadow: 0 0 28px rgba(179, 18, 46, 0.22);
       transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, background-color 160ms ease;
     }
     .btn-chartreuse:hover {
-      background-color: #C7FF66;
-      box-shadow: 0 0 38px rgba(184, 255, 59, 0.36);
+      background-color: #D21F3C;
+      box-shadow: 0 0 38px rgba(179, 18, 46, 0.36);
       transform: translateY(-1px);
     }
     .btn-chartreuse:active {
@@ -138,7 +150,7 @@
     }
     details[open] .faq-arrow {
       transform: rotate(180deg);
-      color: #B8FF3B;
+      color: #B3122E;
     }
 
     /* Custom Scrollbar for Tables */
@@ -147,14 +159,14 @@
       height: 6px;
     }
     ::-webkit-scrollbar-track {
-      background: #06080C;
+      background: #FEFEFE;
     }
     ::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(29, 20, 23, 0.20);
       border-radius: 9999px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.28);
+      background: rgba(29, 20, 23, 0.32);
     }
   </style>
 </head>
@@ -167,11 +179,11 @@
       <a href="#top" class="flex items-center gap-3 group focus:outline-none">
         <span class="relative w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.12] flex items-center justify-center group-hover:border-chartreuse/60 transition-colors">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="5" cy="6.5" r="2.2" fill="#38BDF8" />
-            <circle cx="5" cy="17.5" r="2.2" fill="#64748B" />
-            <circle cx="19" cy="12" r="2.8" fill="#B8FF3B" />
-            <path d="M7.2 7.2L16.2 11.1" stroke="#B8FF3B" stroke-width="1.8" stroke-linecap="round" />
-            <path d="M7.2 16.8L16.2 12.9" stroke="#64748B" stroke-width="1.5" stroke-dasharray="2.5 2.5" stroke-linecap="round" />
+            <circle cx="5" cy="6.5" r="2.2" fill="#0E7490" />
+            <circle cx="5" cy="17.5" r="2.2" fill="#6E5962" />
+            <circle cx="19" cy="12" r="2.8" fill="#B3122E" />
+            <path d="M7.2 7.2L16.2 11.1" stroke="#B3122E" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M7.2 16.8L16.2 12.9" stroke="#6E5962" stroke-width="1.5" stroke-dasharray="2.5 2.5" stroke-linecap="round" />
           </svg>
         </span>
         <div class="flex items-baseline gap-2">
@@ -888,7 +900,7 @@
               <div class="space-y-3">
                 <label for="cfg-walkthrough" class="flex items-start justify-between gap-4 p-5 rounded-2xl glass-panel hover:border-white/20 cursor-pointer transition-colors">
                   <div class="flex items-start gap-3.5">
-                    <input id="cfg-walkthrough" type="checkbox" class="mt-1 w-4 h-4 rounded accent-[#B8FF3B]" />
+                    <input id="cfg-walkthrough" type="checkbox" class="mt-1 w-4 h-4 rounded accent-[#B3122E]" />
                     <div>
                       <div class="font-sans font-bold text-sm sm:text-base text-white" data-i18n="cfg.addon1Title">Written Defense Walkthrough</div>
                       <p class="text-xs text-slate-300 leading-relaxed mt-1" data-i18n="cfg.addon1Desc">
@@ -901,7 +913,7 @@
 
                 <label for="cfg-express" class="flex items-start justify-between gap-4 p-5 rounded-2xl glass-panel hover:border-white/20 cursor-pointer transition-colors">
                   <div class="flex items-start gap-3.5">
-                    <input id="cfg-express" type="checkbox" class="mt-1 w-4 h-4 rounded accent-[#B8FF3B]" />
+                    <input id="cfg-express" type="checkbox" class="mt-1 w-4 h-4 rounded accent-[#B3122E]" />
                     <div>
                       <div class="font-sans font-bold text-sm sm:text-base text-white" data-i18n="cfg.addon2Title">48-Hour Priority Express</div>
                       <p class="text-xs text-slate-300 leading-relaxed mt-1" data-i18n="cfg.addon2Desc">
@@ -1110,7 +1122,7 @@
       <div class="space-y-2.5">
         <label class="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] cursor-pointer">
           <span class="flex items-center gap-2.5 text-xs sm:text-sm text-slate-200">
-            <input id="drw-walkthrough" type="checkbox" class="w-4 h-4 accent-[#B8FF3B]" />
+            <input id="drw-walkthrough" type="checkbox" class="w-4 h-4 accent-[#B3122E]" />
             <span data-i18n="cfg.addon1Title">Written Defense Walkthrough</span>
           </span>
           <span class="font-mono text-xs text-chartreuse">+Rp 500.000</span>
@@ -1118,7 +1130,7 @@
 
         <label class="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] cursor-pointer">
           <span class="flex items-center gap-2.5 text-xs sm:text-sm text-slate-200">
-            <input id="drw-express" type="checkbox" class="w-4 h-4 accent-[#B8FF3B]" />
+            <input id="drw-express" type="checkbox" class="w-4 h-4 accent-[#B3122E]" />
             <span data-i18n="cfg.addon2Title">48-Hour Priority Express</span>
           </span>
           <span class="font-mono text-xs text-slatecyan">+25%</span>
@@ -1750,7 +1762,7 @@
         r: 0.7 + Math.random() * 1.4,
         vx: (Math.random() - 0.5) * 0.00018,
         vy: (Math.random() - 0.5) * 0.00018,
-        tint: i % 4 === 0 ? 'rgba(184,255,59,' : 'rgba(56,189,248,'
+        tint: i % 4 === 0 ? 'rgba(179,18,46,' : 'rgba(14,116,144,'
       }));
 
       // Pointer & Parallax State
@@ -1905,14 +1917,14 @@
           ctx.lineTo(endX, endY);
 
           if (edge.sig) {
-            ctx.strokeStyle = isSelected || isHovered ? '#D4FF7A' : '#B8FF3B';
+            ctx.strokeStyle = isSelected || isHovered ? '#D63347' : '#B3122E';
             ctx.lineWidth = isSelected || isHovered ? 3 : 2;
             if (isSelected) {
-              ctx.shadowColor = 'rgba(184, 255, 59, 0.55)';
+              ctx.shadowColor = 'rgba(179, 18, 46, 0.55)';
               ctx.shadowBlur = 14;
             }
           } else {
-            ctx.strokeStyle = isSelected || isHovered ? '#38BDF8' : 'rgba(148, 163, 184, 0.45)';
+            ctx.strokeStyle = isSelected || isHovered ? '#0E7490' : 'rgba(122, 101, 108, 0.55)';
             ctx.lineWidth = isSelected || isHovered ? 2.4 : 1.5;
             ctx.setLineDash([5, 5]);
           }
@@ -1928,7 +1940,7 @@
           ctx.lineTo(-5, -4);
           ctx.lineTo(-5, 4);
           ctx.closePath();
-          ctx.fillStyle = edge.sig ? '#B8FF3B' : isSelected ? '#38BDF8' : '#64748B';
+          ctx.fillStyle = edge.sig ? '#B3122E' : isSelected ? '#0E7490' : '#6E5962';
           ctx.fill();
           ctx.restore();
 
@@ -1940,8 +1952,8 @@
 
           ctx.save();
           ctx.beginPath();
-          ctx.fillStyle = edge.sig ? '#B8FF3B' : '#38BDF8';
-          ctx.shadowColor = edge.sig ? '#B8FF3B' : '#38BDF8';
+          ctx.fillStyle = edge.sig ? '#B3122E' : '#0E7490';
+          ctx.shadowColor = edge.sig ? '#B3122E' : '#0E7490';
           ctx.shadowBlur = 10;
           ctx.arc(pulseX, pulseY, edge.sig ? 3.2 : 2.3, 0, Math.PI * 2);
           ctx.fill();
@@ -1957,19 +1969,19 @@
           const pillH = 20;
 
           ctx.save();
-          ctx.fillStyle = isSelected ? 'rgba(184, 255, 59, 0.2)' : 'rgba(6, 8, 12, 0.86)';
+          ctx.fillStyle = isSelected ? 'rgba(179, 18, 46, 0.2)' : 'rgba(254, 254, 254, 0.92)';
           ctx.strokeStyle = isSelected
-            ? '#B8FF3B'
+            ? '#B3122E'
             : edge.sig
-            ? 'rgba(184, 255, 59, 0.35)'
-            : 'rgba(255, 255, 255, 0.14)';
+            ? 'rgba(179, 18, 46, 0.35)'
+            : 'rgba(29, 20, 23, 0.18)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.roundRect(midX - pillW / 2, midY - pillH / 2, pillW, pillH, 6);
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = edge.sig ? '#B8FF3B' : '#94A3B8';
+          ctx.fillStyle = edge.sig ? '#B3122E' : '#8A757E';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(pillText, midX, midY + 0.5);
@@ -1998,7 +2010,7 @@
             ctx.beginPath();
             ctx.moveTo(pos.x + Math.cos(theta) * r, pos.y + Math.sin(theta) * r);
             ctx.lineTo(sx, sy);
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.strokeStyle = 'rgba(122, 101, 108, 0.35)';
             ctx.lineWidth = 1;
             ctx.stroke();
 
@@ -2007,14 +2019,14 @@
             ctx.font = '500 9.5px "JetBrains Mono", monospace';
             const sw = ctx.measureText(satLabel).width + 10;
             const sh = 17;
-            ctx.fillStyle = 'rgba(13, 18, 28, 0.92)';
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+            ctx.strokeStyle = 'rgba(29, 20, 23, 0.16)';
             ctx.beginPath();
             ctx.roundRect(sx - sw / 2, sy - sh / 2, sw, sh, 5);
             ctx.fill();
             ctx.stroke();
 
-            ctx.fillStyle = '#CBD5E1';
+            ctx.fillStyle = '#5C4A50';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(satLabel, sx, sy + 0.5);
@@ -2027,8 +2039,8 @@
             ctx.arc(pos.x, pos.y, r + 7, 0, Math.PI * 2);
             ctx.fillStyle =
               isSelected || node.role === 'endo'
-                ? 'rgba(184, 255, 59, 0.09)'
-                : 'rgba(56, 189, 248, 0.08)';
+                ? 'rgba(179, 18, 46, 0.09)'
+                : 'rgba(14, 116, 144, 0.08)';
             ctx.fill();
             ctx.restore();
           }
@@ -2037,23 +2049,23 @@
           ctx.save();
           ctx.beginPath();
           ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = '#0D121C';
+          ctx.fillStyle = '#FFFFFF';
           ctx.fill();
           ctx.lineWidth = isSelected ? 2.5 : 1.5;
           ctx.strokeStyle = isSelected
-            ? '#B8FF3B'
+            ? '#B3122E'
             : node.role === 'endo'
-            ? 'rgba(184, 255, 59, 0.65)'
+            ? 'rgba(179, 18, 46, 0.65)'
             : isHovered
-            ? '#38BDF8'
-            : 'rgba(255, 255, 255, 0.24)';
+            ? '#0E7490'
+            : 'rgba(29, 20, 23, 0.28)';
           ctx.stroke();
           ctx.restore();
 
           // Construct Label
           const title = lang === 'id' ? node.labelId : node.labelEn;
           ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
-          ctx.fillStyle = '#FFFFFF';
+          ctx.fillStyle = '#1D1417';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(title, pos.x, node.r2 ? pos.y - 6 : pos.y);
@@ -2061,7 +2073,7 @@
           // R-squared sub-readout for Endogenous Constructs
           if (node.r2) {
             ctx.font = '600 10px "JetBrains Mono", monospace';
-            ctx.fillStyle = '#B8FF3B';
+            ctx.fillStyle = '#B3122E';
             ctx.fillText(`R²=${node.r2}`, pos.x, pos.y + 10);
           }
         });
