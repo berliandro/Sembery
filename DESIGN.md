@@ -339,6 +339,7 @@ workbench of measurement and path tables.
   scarcity as if real; hidden sections stay hidden (config flags).
 - **Don't** run `node scripts/build.mjs` expecting it to reproduce
   `index.html` — it will overwrite the standalone index (see below).
+- **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** use mono for prose, eyebrows-as-costume, or decoration;
   measured content only.
 

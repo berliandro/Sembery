@@ -167,10 +167,6 @@ strong, b { color: var(--ink); font-weight: 600; }
 /* Responsive HTML/CSS SEM Path Model Plate (Legible at 360px+) */
 .sem-plate {
   background-color: var(--bg-elevated);
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 24px 24px;
   border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-md);
   padding: 18px;
