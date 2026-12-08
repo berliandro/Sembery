@@ -338,6 +338,7 @@ workbench of measurement and path tables.
 - **Don't** run `node scripts/build.mjs` expecting it to reproduce
   `index.html` — it will overwrite the standalone index (see below).
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
+- **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
 - **Don't** use mono for prose, eyebrows-as-costume, or decoration;
   measured content only.
 
