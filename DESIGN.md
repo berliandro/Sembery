@@ -1,240 +1,218 @@
 ---
 name: Sembery
-description: Near-black void grid system with one chartreuse accent for an honest PLS-SEM results service
+description: Crisp Botanical Lab system — white archival ground, deep botanical ink, one restrained lime for an honest PLS-SEM results service
 colors:
-  bg: "#090A0F"
-  surface-alt: "#11141D"
-  ink: "#F3F4F6"
-  ink-muted: "#8B92A5"
-  line: "rgba(255, 255, 255, 0.08)"
-  accent: "#E2FF54"
-  accent-tint: "rgba(226, 255, 84, 0.16)"
-  accent-line: "#E2FF54"
-  bg-void: "#090A0F"
-  bg-surface: "#11141D"
-  bg-elevated: "#181C28"
-  border-hairline: "rgba(255, 255, 255, 0.08)"
-  text-primary: "#F3F4F6"
-  text-muted: "#8B92A5"
-  accent-primary: "#E2FF54"
-  accent-glow: "rgba(226, 255, 84, 0.16)"
+  bg: "#FFFFFF"
+  bg-subtle: "#F5F7F6"
+  ink: "#111814"
+  ink-muted: "#4B5851"
+  ink-subtle: "#68756E"
+  line: "#DCE2DF"
+  line-strong: "#B4C0BA"
+  accent: "#7EE27B"
+  accent-hover: "#6ED66B"
+  accent-ink: "#0D1A12"
+  accent-deep: "#1E6B34"
+  accent-tint: "#EEF9EE"
+  accent-line: "#3C9A48"
+  danger: "#B42318"
+  danger-tint: "#FEF3F2"
+  danger-line: "#FECDCA"
 typography:
   display:
-    fontFamily: "Syne, Plus Jakarta Sans, system-ui, sans-serif"
-    fontSize: "clamp(2.4rem, 5vw, 3.9rem)"
+    fontFamily: "Bricolage Grotesque, system-ui, -apple-system, sans-serif"
+    fontSize: "clamp(2.25rem, 4.6vw, 3.5rem)"
     fontWeight: 700
-    lineHeight: 1.05
-    letterSpacing: "-0.02em"
+    lineHeight: 1.06
+    letterSpacing: "-0.025em"
   headline:
-    fontFamily: "Syne, Plus Jakarta Sans, system-ui, sans-serif"
-    fontSize: "clamp(1.7rem, 3.4vw, 2.4rem)"
+    fontFamily: "Bricolage Grotesque, system-ui, -apple-system, sans-serif"
+    fontSize: "clamp(1.6rem, 3vw, 2.15rem)"
     fontWeight: 700
     lineHeight: 1.12
-    letterSpacing: "-0.015em"
+    letterSpacing: "-0.02em"
   title:
-    fontFamily: "Syne, Plus Jakarta Sans, system-ui, sans-serif"
-    fontSize: "1.22rem"
-    fontWeight: 700
+    fontFamily: "Bricolage Grotesque, system-ui, -apple-system, sans-serif"
+    fontSize: "1.15rem"
+    fontWeight: 600
     lineHeight: 1.12
-    letterSpacing: "-0.015em"
+    letterSpacing: "-0.01em"
   body:
-    fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "15px"
+    fontFamily: "IBM Plex Sans, system-ui, -apple-system, sans-serif"
+    fontSize: "15.5px"
     lineHeight: 1.65
   label:
-    fontFamily: "Space Mono, ui-monospace, monospace"
-    fontSize: "0.94rem"
-    fontWeight: 600
+    fontFamily: "IBM Plex Mono, ui-monospace, monospace"
+    fontSize: "0.78rem"
+    fontWeight: 500
     lineHeight: 1.4
 rounded:
-  sm: "8px"
-  md: "12px"
+  sm: "6px"
+  md: "10px"
   pill: "999px"
 spacing:
-  section: "clamp(52px, 8vw, 96px)"
-  section-tight: "clamp(36px, 6vw, 64px)"
-  wrap-x: "clamp(18px, 4vw, 36px)"
-  card: "26px"
+  section: "clamp(56px, 8vw, 92px)"
+  section-tight: "clamp(40px, 6vw, 68px)"
+  wrap-x: "clamp(18px, 4vw, 32px)"
+  card: "24px"
   grid-gap: "18px"
 components:
   button-primary:
     backgroundColor: "{colors.accent}"
-    textColor: "#090A0F"
+    textColor: "{colors.accent-ink}"
     rounded: "{rounded.sm}"
-    padding: "12px 22px"
+    padding: "11px 20px"
   button-primary-hover:
-    backgroundColor: "{colors.accent}"
-    textColor: "#090A0F"
+    backgroundColor: "{colors.accent-hover}"
+    textColor: "{colors.accent-ink}"
     rounded: "{rounded.sm}"
-    padding: "12px 22px"
+    padding: "11px 20px"
   button-secondary:
-    backgroundColor: "{colors.surface-alt}"
+    backgroundColor: "{colors.bg}"
     textColor: "{colors.ink}"
     rounded: "{rounded.sm}"
-    padding: "12px 22px"
+    padding: "11px 20px"
   button-primary-sm:
     backgroundColor: "{colors.accent}"
-    textColor: "#090A0F"
+    textColor: "{colors.accent-ink}"
     rounded: "{rounded.sm}"
-    padding: "9px 16px"
+    padding: "8px 14px"
   chip-capacity:
     backgroundColor: "{colors.accent-tint}"
     textColor: "{colors.ink}"
     rounded: "{rounded.pill}"
-    padding: "6px 12px"
+    padding: "5px 12px"
   tag:
     backgroundColor: "{colors.accent-tint}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.accent-deep}"
     rounded: "{rounded.pill}"
-    padding: "3px 10px"
+    padding: "2px 10px"
   card:
-    backgroundColor: "{colors.surface-alt}"
+    backgroundColor: "{colors.bg}"
     textColor: "{colors.ink-muted}"
     rounded: "{rounded.md}"
-    padding: "26px"
+    padding: "24px"
   input-text:
-    backgroundColor: "{colors.surface-alt}"
+    backgroundColor: "{colors.bg}"
     textColor: "{colors.ink}"
     rounded: "{rounded.sm}"
-    padding: "12px 14px"
+    padding: "11px 13px"
   nav-link:
     textColor: "{colors.ink-muted}"
     rounded: "{rounded.pill}"
-    padding: "8px 11px"
+    padding: "7px 11px"
 ---
 
 # Design System: Sembery
 
 ## Overview
 
-**Creative North Star: "Inside Your Own SEM Diagram"**
+**Creative North Star: "Crisp Botanical Lab"**
 
-Sembery is a static prototype of 18 built pages (index, layanan, cara-kerja, tentang, faq, komunitas, kontak, pesan, waiting-list, klaim, bayar, pesanan, status, resources, syarat, privasi, kebijakan, 404) generated under a pinned visual reset replacing the former docs/WORLD.md world. The thesis is built into the pictures: a student sits inside their own SEM diagram on a huge laptop, a magnifier over a berry branch whose paths are the path model. The system refuses the category defaults of purple-gradient SaaS heroes, stock smiling-student photos and guaranteed-pass claims.
+Sembery is a static site of 18 pages (index, layanan, cara-kerja, tentang, faq, komunitas, kontak, pesan, waiting-list, klaim, bayar, pesanan, status, resources, syarat, privasi, kebijakan, 404) generated by the single generator `scripts/build.mjs` under the pinned Option B system in docs/NEW TASK.md, which replaces the former dark void/chartreuse world (kept in git history). The thesis is shown, not claimed: the hero is a berry-branch PLS-SEM path model — berries are latent constructs, stem rectangles are manifest indicators, and one path is supported (`p < .001`) while another is not (`p = .38 ns`), so the honesty promise is visible on first load.
 
-The character is clean, airy and techy-friendly: a faint graph grid and top-center spotlight do the atmosphere work, deterministic HTML/CSS panels and Lucide icons carry the imagery, and one chartreuse accent is rationed to actions and small fills. Colour tokens live in exactly one place (assets/tokens.css); the pages themselves are the component record. Visitor-facing numbers are not visual tokens: prices, capacity, turnaround and contacts have a single data source in assets/config.js, from which the capacity chip, prices and day counts render, with prototype figures labelled as examples. Sections that would need real proof - testimonials, sample results, a publisher strip - stay hidden or absent until real data exists (config flags off in the prototype).
-
-Where docs/WORLD.md and the build diverge, the build wins in this record: WORLD describes a hero email field, a prompt-style input, a logo strip and a stats row, but the built pages ship none of them (the stats-row styles exist unused in site.css), so they are not recorded as components here. The hex values in tokens.css are estimated from the reference screenshot and still await an eyedropper check before launch; they are recorded as built, not as verified.
+Colour tokens live in exactly one place (`assets/tokens.css`); page structure lives in `scripts/build.mjs`; visitor numbers (prices, capacity, turnaround, contacts) have a single data source in `assets/config.js`, rendered by `assets/site.js`, with prototype figures labelled as examples. Sections that would need real proof — testimonials, sample results, a publisher strip — stay hidden until real data exists (config flags off).
 
 **Key Characteristics:**
-- Near-black void ground with faint grid, deterministic panels/diagrams, exactly one chartreuse accent
-- Syne 700 display headings, Plus Jakarta Sans body, Space Mono data labels
-- Glass cards (1px hairline, blur 12px, inset highlight); soft chartreuse glow on primary actions
-- Lucide icons (grape brand mark included) and deterministic HTML/CSS visuals - no hand-drawn SVG scenes
-- The berry branch drawn as the SEM path model: oval berries, thin branch paths, small indicator rectangles
+- Pure white ground and botanical stone (`#F5F7F6`) with crisp 1px hairlines (`#DCE2DF`); no gradients of mood, no glass, no dark mode
+- Fresh lime (`#7EE27B`) rationed to primary actions, live capacity dots, the current stepper dot, checked choice rows, and the endogenous outcome node; deep leaf green (`#1E6B34`) carries text accents and borders on white
+- Bricolage Grotesque display headings, IBM Plex Sans body, IBM Plex Mono for all statistics, prices, and order IDs (tabular alignment)
+- Lucide icons, one family, 1.75 stroke; deterministic HTML/CSS/SVG visuals — no stock photos
 
 ## Colors
 
-A closed palette pinned for the reset: void surfaces, near-white text, hairline white-alpha borders, and a single chartreuse voice.
+A closed palette pinned in `assets/tokens.css`. Computed contrast on white: ink `#111814` 18.0:1, muted `#4B5851` 7.5:1, subtle `#68756E` 4.8:1, deep leaf `#1E6B34` 6.6:1, danger `#B42318` 6.6:1; dark ink `#0D1A12` on lime `#7EE27B` 11.1:1. All body text passes WCAG AA.
 
 ### Primary
-- **Chartreuse Accent** (#E2FF54): The one accent. Primary-button fill, capacity-chip dot, chartreuse small fills and stars, current-step fills, and - under the accent-line token at the same value - dashed circuit borders and timeline connectors.
+- **Botanical Lime** (`#7EE27B`): primary-button fill, capacity-chip dot, current-step dot and number, checked choice-row tint ground, endogenous diagram node. Always paired with dark ink text (`#0D1A12`), never white text, never body copy.
+- **Leaf Green** (`#1E6B34`): text accents on white — eyebrow labels, link hover, table "supported" cells, check icons, radio/checkbox accent colour — so nothing washes out on the white ground.
+- **Accent Line** (`#3C9A48`) and **Accent Tint** (`#EEF9EE`): dashed circuit/dropzone borders, chip and tag fills, selected states, field focus ring.
 
 ### Neutral
-- **Void** (#090A0F): Page ground behind the fixed grid/spotlight layer. **Surface** (#11141D): glass card/panel tint (72%) and resting notice fill. **Elevated** (#181C28): resting input fill, table header/row-header fill, nav hover fill.
-- **Primary Text** (#F3F4F6): Headings, icon strokes (Lucide, currentColor), labels and borders that must read as structure (featured package card, error notice).
-- **Muted Text** (#8B92A5): Body copy, descriptions, resting nav links and footer links.
-- **Hairline** (rgba(255, 255, 255, 0.08)): The 1px card border (--border-hairline), dividers, table rules, header/footer rules; functional field borders strengthen to 16% text-primary.
-- **Accent Glow Tint** (rgba(226, 255, 84, 0.16)): capacity chip, tags, summary box, dropzone, flagged table cells, text selection, and the field focus ring.
-- **Chartreuse on void:** Accent fills always carry void (#090A0F) text - primary buttons, current-step dots, pressed language toggle.
+- **Canvas** (`#FFFFFF`): page ground, card and input fill.
+- **Stone** (`#F5F7F6`): subtle bands, footer, table heads, diagram plate ground (over a faint 24px graph grid).
+- **Ink** (`#111814`): headings, emphasis, structural borders that must read as structure (featured card, summary box, diagram strokes).
+- **Muted / Subtle** (`#4B5851` / `#68756E`): body copy and secondary metadata. Subtle is for non-essential text only (not-supported cells, diagram footnotes).
+- **Hairlines** `#DCE2DF` (resting) and `#B4C0BA` (functional: input borders, chip/tag borders, secondary buttons).
 
 ### Named Rules
-**The One Chartreuse Rule.** There is exactly one accent (Chartreuse, #E2FF54; --accent-primary, legacy alias --accent). It is spent only on primary actions, small fills, chip dots, current-step fills and dashed circuit lines - its rarity is the point. accent-line is the same value for borders and circuit strokes. Dark void text always sits on the accent fill.
-
-**The Closed Palette Rule.** Colours come only from assets/tokens.css (the eight pinned void/chartreuse tokens plus legacy aliases remapped to them). No indigo/purple gradients and no second accent: the only gradients are the top-center spotlight and the 0.04 graph grid, and glass blur belongs to cards/panels - if a colour is not a token there, it does not ship.
+**The One Lime Rule.** Lime is spent only on primary actions, small live dots, the current step, checked rows, and the outcome node — its rarity is the point. Text that needs lime-adjacent colour on white uses Leaf Green instead.
+**The Closed Palette Rule.** Colours come only from `assets/tokens.css`. No purple gradients, no second accent, no amber warning colour (draft/notice states reuse stone, tint, and danger tokens).
 
 ## Typography
 
-**Display Font:** Syne 700 (Google Fonts; fallback Plus Jakarta Sans)
-**Body Font:** Plus Jakarta Sans (with system-ui, -apple-system, Segoe UI, sans-serif)
-**Label/Mono Font:** Space Mono (Google Fonts) for labels/metadata/data - chips, tags, table heads, prices, totals, step numbers; field labels, nav and buttons stay Plus Jakarta Sans for task legibility
-
-**Character:** Syne carries every heading at weight 700; Plus Jakarta Sans carries body and controls; Space Mono carries data. Headings stay tight and balanced; body text is small, muted (#8B92A5) and relaxed.
+**Display Font:** Bricolage Grotesque 600/700 (Google Fonts)
+**Body Font:** IBM Plex Sans 400/500/600
+**Mono Font:** IBM Plex Mono 400/500/600 — every statistic (beta, t, p, AVE, CR, R-squared), price, countdown, and order ID
 
 ### Hierarchy
-- **Display** (weight 700, clamp(2.4rem, 5vw, 3.9rem), line-height 1.05, letter-spacing -0.02em): h1 only - the page claim, Syne 700.
-- **Headline** (weight 700, clamp(1.7rem, 3.4vw, 2.4rem), line-height 1.12, letter-spacing -0.015em): h2 section heads.
-- **Title** (weight 700, 1.22rem, line-height 1.12, letter-spacing -0.015em): h3 card and step titles.
-- **Body** (15px, line-height 1.65, muted #8B92A5): paragraphs and descriptions; ledes step up to 1.08rem, reading measures cap at 62ch (lede) to 68ch (.measure, .prose, FAQ answers). Strong text turns text-primary at weight 600.
-- **Label** (weight 600, 0.94rem): field labels; nav links (0.95rem, weight 550) and buttons (0.98rem, weight 600) share the same semibold small-sans treatment. Numbers in chips, stats, prices and countdowns are Space Mono.
-- **Large numbers** reuse the display register outside the heading scale: price at 1.9rem, summary total at 1.7rem, countdown at 2rem, all text-primary in Space Mono with tight letter-spacing.
+- **Display** (700, clamp(2.25rem, 4.6vw, 3.5rem), 1.06, -0.025em): h1 only.
+- **Headline** (700, clamp(1.6rem, 3vw, 2.15rem), 1.12, -0.02em): h2 section heads.
+- **Title** (600, 1.15rem): h3 card and step titles.
+- **Body** (IBM Plex Sans 15.5px/1.65, muted): paragraphs; ledes 1.08rem capped at 60ch, reading measures 66ch. Strong text turns ink at 600.
+- **Label/Eyebrow** (IBM Plex Mono 0.78rem, uppercase, leaf green): section eyebrows, diagram heads/foots, chips, tags, captions.
+- **Numbers** reuse the mono register: price 1.75rem, summary total 1.7rem, countdown 2rem, all ink with tight tracking.
 
 ### Named Rules
-**The Syne Display Rule.** Headings are Syne at weight 700 and large (h1 clamp(2.4rem, 5vw, 3.9rem), h2 clamp(1.7rem, 3.4vw, 2.4rem), tight leading); emphasis comes from size, weight and near-white ink on the void. Body text stays small, muted and relaxed.
+**The Plex Mono Data Rule.** Anything measured, priced, or identified is IBM Plex Mono; prose is never mono for costume.
 
 ## Layout
 
-Content sits in a centred wrap capped by the --maxw token (1180px) with fluid side padding (clamp(18px, 4vw, 36px)); WORLD's 1100-1200px range lands at 1180px. Sections are separated by space - padding clamp(52px, 8vw, 96px), or clamp(36px, 6vw, 64px) tight - not by rules; the only horizontal rules are the sticky header foot, the footer head and internal hairlines. The hero is a two-column grid (copy 1.02fr, art 0.98fr): large Syne 700 h1, one-line lede, chartreuse primary beside elevated secondary, then a trust list under a hairline. Body grids repeat at 18px gap: steps in 4 columns, cards in 3, splits and pricing in 2, the order form as content plus a sticky 330px summary rail (top offset 96px). Two breakpoints only, both max-width: at 960px the hero, split, bento, order layout and pricing collapse to one column and the hero reorders to headline, lede, actions, art, trust; at 720px steps and forms go single-column, the nav hides behind a menu button, and the footer stacks. Reading measures cap prose at 68ch.
+Content sits in a centred wrap capped by `--maxw` (1140px) with fluid side padding `clamp(18px, 4vw, 32px)`. Sections separate by space (`clamp(56px, 8vw, 92px)`, tight `clamp(40px, 6vw, 68px)`) and by stone bands with top/bottom hairlines. The hero is a two-column grid (copy 1.05fr, diagram plate 0.95fr). Body grids repeat at 18px gap: steps in 4 columns, cards in 3, splits and pricing in 2, the order form as content plus a sticky 340px summary rail (top offset 96px). Breakpoints at 960px (hero, split, bento, pricing, order layout collapse to one column; steps go 2-up; cards stack) and 720px (nav behind a menu button, stepper becomes a horizontal scroll strip, forms and footer single-column). Grid children carry `min-width: 0` so long mono prices can never blow a track wider than a phone.
 
 ## Elevation & Depth
 
-Depth is the fixed void layer plus glass: a radial chartreuse spotlight at top-center and a faint 64px graph grid at 0.04 sit behind everything; cards and panels are translucent surface tint with backdrop blur(12px), a 1px hairline border and an inset top highlight. The accent glow tint - not drop shadows - marks the active or summarised state. The built shadows below are the whole vocabulary; there are no drop-shadow stacks.
+Flat archival surfaces: separation comes from hairline borders and stone bands, not shadows. The only shadow vocabulary is the primary button's pressed-plate offset:
 
 ### Shadow Vocabulary
-- **Primary glow, rest** (box-shadow: 0 10px 24px rgba(226, 255, 84, 0.35)): under the lime primary button at rest - the one soft chartreuse glow.
-- **Primary glow, hover** (box-shadow: 0 14px 28px rgba(226, 255, 84, 0.45)): primary button hover, nudged up 1px.
-- **Current-step glow** (box-shadow: 0 6px 16px rgba(226, 255, 84, 0.4)): under the lime-filled dot of the current timeline step only.
-- **Focus ring** (box-shadow: 0 0 0 3px var(--accent-glow)): field focus halo in chartreuse glow; it is a ring at zero offset, not elevation.
-- **Help pill shadow** (box-shadow: 0 10px 24px rgba(11, 11, 11, 0.25)): the one neutral shadow, under the fixed help pill that appears at 960px and below. Recorded as built exception, not a general elevation step.
+- **Plate, rest** (`box-shadow: 0 2px 0 var(--ink)`): under the lime primary button with its 1px ink border — an archival label pressed onto the page.
+- **Plate, hover** (`0 3px 0` with a 1px lift) and **pressed** (`0 1px 0`): the button responds by moving against its plate.
 
 ### Named Rules
-**The Glass-at-Rest Rule.** Surfaces rest as glass: translucent --bg-surface fill, backdrop blur(12px), 1px solid var(--border-hairline), inset 0 1px 0 rgba(255, 255, 255, 0.06). Shadow appears as response - the soft chartreuse glow under the primary button and current timeline dot - plus one neutral shadow under the floating help pill, the single built exception.
+**The Flat Plate Rule.** No blur shadows, no glow, no glass. Depth is the border; the single hard offset belongs to the primary action.
 
 ## Shapes
 
-Small radii on a diagram's geometry: 8px on buttons and inputs, 12px on cards, panels, dropzone and table wrapper, full pill on chips, tags, nav links, step dots, stepper dots and the language toggle. Corners are gently rounded, never sharp technical squares and never bubbly. Borders do the shaping: 1px hairline (white at 8%) on cards and fields, 2px dashed chartreuse on batch, dropzone, circuit and empty-state boxes, a 2px solid text-primary top rule on step cards, and 1.5px text-primary circles for step numbers and timeline dots. The brand mark is the Lucide grape icon in chartreuse. A 4px radius appears once, on the global focus outline; it is a one-off, not a radius step.
-
-### Named Rules
-**The Lucide Icon Rule.** Every icon is Lucide via CDN (<i data-lucide="...">, 1.5px stroke, rounded caps, one family); there are no hand-drawn inline SVG illustrations - hero/diagram/chat/queue visuals are deterministic HTML/CSS. The brand mark is the Lucide grape icon.
+Small radii on a diagram's geometry: 6px on buttons and inputs, 10px on cards, panels, dropzone, and the table wrapper, full pill on chips, tags, nav links, and stepper pills. Borders do the shaping: 1px hairlines on cards and fields, 1.5px ink on the featured package card and summary box, 2px top rule in ink (lime-green for the first step, whose number dot is lime-filled) on step cards, 1.5px dashed accent-line on circuit boxes, the dropzone, and empty states. The brand mark is a three-berry branch: white berries with ink strokes, the largest filled lime. A 4px radius appears once, on the global focus outline.
 
 ## Components
 
 ### Buttons
-Tactile but quiet: one chartreuse action per view, elevated surface for the alternative.
-- **Shape:** gently curved (8px radius), 1px transparent border so sizes line up with the secondary.
-- **Primary:** Chartreuse fill, void text (0.98rem, weight 600), padding 12px 22px, soft chartreuse glow (see Elevation). Small form drops padding to 9px 16px at 0.92rem.
-- **Hover / Focus:** hover lifts 1px and deepens the glow; the global focus-visible treatment is a 2px text-primary outline offset 3px. Disabled sits at 0.55 opacity with no lift.
-- **Secondary / Ghost:** Elevated fill, text-primary text, 1px border that strengthens on hover. There is no ghost or outline variant in the build.
+One lime action per view, pressed-plate style.
+- **Primary:** lime fill, dark-ink text (0.95rem, 600), 1px ink border, `0 2px 0` ink plate; hover darkens to `#6ED66B` and lifts 1px; active presses to `0 1px 0`. Small form drops padding to 8px 14px at 0.88rem. Disabled sits at 0.5 opacity with no plate.
+- **Secondary:** white fill, ink text, 1px `--line-strong` border that strengthens to ink on hover.
 
-### Chips
-- **Style:** Accent-glow tint fill, text-primary Space Mono text (0.86rem), chartreuse 1px border, full pill, padding 6px 12px, with an 8px chartreuse dot ringed in text-primary.
-- **State:** The capacity chip is the live instance: its text (slots, days) renders from assets/config.js and prototype figures carry the word example. The smaller tag variant (0.78rem, padding 3px 10px) marks things like example pricing. A grey chip-chip style exists in CSS but is unused in the pages and is not part of the recorded system.
+### Chips & Tags
+Accent-tint fill, 1px accent-line border, full pill, IBM Plex Mono. The capacity chip carries an 8px lime dot ringed in ink; its text renders from `assets/config.js`. The smaller tag (leaf-green text) marks example/draft status. Prototype figures always carry the word "example".
 
 ### Cards / Containers
-- **Corner Style:** 12px radius.
-- **Background:** Translucent --bg-surface (72%) glass with blur(12px) and inset top highlight; the order summary box and dropzone use accent-glow tint instead.
-- **Shadow Strategy:** inset top highlight at rest (see Elevation) - hairline border plus blur is the separation.
-- **Border:** 1px solid var(--border-hairline); hover turns the border chartreuse. The featured package card takes a 1px text-primary border instead, and the error notice takes a 2px text-primary border.
-- **Internal Padding:** 26px on cards, 22px on the summary box, clamp(20px, 4vw, 34px) on step panels and circuit boxes.
+White fill, 1px hairline border, 10px radius, 24px padding; hover strengthens the border. The featured package card takes a 1.5px ink border. The summary box is the same ink-bordered plate with mono totals and hairline-ruled lines. The circuit/honesty box is a tint fill with a dashed accent-line border.
 
 ### Inputs / Fields
-- **Style:** Elevated fill, 1px border at 16% text-primary, 8px radius, padding 12px 14px, text-primary text at 0.97rem, text-primary caret. Labels above at 0.94rem weight 600 text-primary; hints at 0.87rem. Textareas start at 96px min-height and resize vertically.
-- **Focus:** fill stays elevated, border turns chartreuse, and a 3px accent-glow ring replaces the outline (outline: none on fields only).
-- **Error / Disabled:** invalid fields are flagged via aria-invalid by the stepper with the error notice (2px text-primary border); radios and checkboxes are 18px with chartreuse accent colour inside choice rows that highlight their border chartreuse on hover. The dropzone is a dashed 2px chartreuse box on accent-glow tint, radius 12px, centred. The order stepper is pill dots with circled numbers - past steps clickable, current step chartreuse-filled with a void numeral.
+White fill, 1px `--line-strong` border, 6px radius, ink text, ink caret. Labels above at 600 ink; hints muted at 0.87rem. Focus: ink border plus a 3px accent-tint ring (fields are the one place the global outline is replaced). Invalid fields get a danger border and danger-tint ring; radios/checkboxes use leaf-green accent colour (18px) inside choice rows that highlight with an ink border and tint fill when checked (`:has(:checked)`). The dropzone is a dashed accent-line box on tint fill. The order stepper is pill buttons with circled mono numbers — past steps clickable, the current step lime-filled with dark ink. Step panels stack singly; a single `#step-error` notice (`role="alert"`) sits above the form and is filled, shown, and focused-to by `assets/site.js` validation.
 
 ### Navigation
-Sticky glass header (void at 84% plus blur 12px), footed by a 1px hairline. The brand pairs a 30px berry-branch mark with the wordmark at 1.18rem weight 650; nav links are pills (0.95rem, weight 550, muted) that fill Elevated on hover, and the current page is marked by text-primary text alone - no pill fill. At 720px the links collapse behind an elevated menu button into a vertical stack. The EN/ID toggle lives in the footer as a pill pair; the pressed side fills chartreuse with void text. A fixed text-primary help pill with void text floats bottom-right at widths of 960px and below, clearing the thumb zone with safe-area inset.
+Sticky white header (92% white + 10px backdrop blur), footed by a 1px hairline. The brand pairs the berry-branch mark with a Bricolage wordmark; nav links are pills (muted, ink on hover) and the current page carries a stone fill. At 720px the links collapse behind a bordered menu button into a vertical stack. The EN/ID toggle lives in the footer as a pill pair; the pressed side is lime with dark-ink text.
 
 ### FAQ Accordion
-Hairline-ruled list: each question is a full-width summary row (1.02rem, weight 600, text-primary, 18px vertical padding) with a chevron that rotates 180 degrees when open; answers sit under it capped at 68ch. No boxes, no fill change on open.
+Hairline-ruled list: each question is a full-width summary row (600 ink) with a chevron rotating 180 degrees when open; answers cap at 66ch. No boxes, no fill change on open.
 
 ### Signature Illustration
-The recurring visual system is deterministic HTML/CSS, not drawn art: the hero is three overlapping frosted telemetry panels (model output, paths, reliability - example-labelled) tilted in perspective over a slow canvas constellation (#ambient-field, accent at 15%, reduced-motion still frame); the SEM diagram is CSS pill nodes with Lucide arrows and indicator ticks; circuit/chat/queue scenes are CSS medallions, bubbles and Lucide icons. A scrollable figure frame keeps the path diagram legible on phones (540px minimum).
+The hero diagram plate: stone ground with a faint 24px graph grid, a mono head (`PLS-SEM PATH MODEL` badge + `ILLUSTRATIVE - EXAMPLE`), and a vector path model — indicator stem-rectangles (KL/KH/LO) feeding white berry constructs (Quality AVE .64, Price AVE .59) into a lime outcome berry (Loyalty, R-squared .51). The supported path is a solid leaf-green line with a tint pill label (`beta=.44 - p<.001`); the non-supported path is dashed muted (`beta=.09 - p=.38 ns`). The foot reads `REVIEWED OUTPUT / UNSUPPORTED PATHS REPORTED HONESTLY`. Secondary deterministic art (community chat bubbles, waiting-list queue, doodle grape) uses the same bordered-stone plates with lime/leaf accents — never stock imagery.
 
 ## Do's and Don'ts
 
 ### Do:
-- Do keep the ground void (#090A0F) under the faint grid/spotlight; carry imagery with deterministic HTML/CSS panels and Lucide icons (never hand-drawn inline SVG scenes), and spend chartreuse (#E2FF54) only on primary actions, small fills and dashed circuit lines, always with void text on the fill.
-- Do set headings large, tight and bold in Syne (700) - h1 clamp(2.4rem, 5vw, 3.9rem) - over small muted Plus Jakarta Sans body text (15px, line-height 1.65), with Space Mono for data labels.
-- Do build cards as glass surfaces: translucent --bg-surface, 1px solid var(--border-hairline), backdrop blur(12px), inset top highlight, 12px radius and 26px padding.
-- Do give the primary button a chartreuse fill, void text, 8px radius and the soft chartreuse glow; pair it with the elevated secondary button for the alternative action.
-- Do draw dashed 2px chartreuse borders for dropzone, batch and circuit boxes and for timeline connectors.
-- Do keep ambient motion breathing at rest (breathe-float on hero panels with staggered delays, ambient-pulse on glow orbs/status dot; transform/opacity only, will-change: transform) inside prefers-reduced-motion: no-preference, so reduced-motion visitors get the still state. Scroll reveals use [data-reveal] + IntersectionObserver (threshold 0.12, one-way), hero excluded, with no-JS/reduced-motion fallbacks fully visible.
-- Do source every shown number - price, slots, days - from assets/config.js, label prototype figures as examples, and hide proof sections until real data exists.
+- Do keep the ground white/stone with 1px hairlines; carry imagery with Lucide icons and deterministic diagram plates, and spend lime only on primary actions, live dots, the current step, checked rows, and the outcome node — always with dark ink on the fill, leaf green for text on white.
+- Do set headings in Bricolage Grotesque (700, tight) over IBM Plex Sans body, and put every statistic, price, countdown, and order ID in IBM Plex Mono.
+- Do build cards as flat white surfaces: 1px hairline, 10px radius, 24px padding; ink 1.5px borders reserved for the featured package and the summary box.
+- Do give the primary button the lime fill, ink border, and pressed-plate shadow; pair it with the bordered secondary.
+- Do draw dashed accent-line borders for circuit, dropzone, and empty-state boxes.
+- Do source every shown number from `assets/config.js`, label prototype figures as examples, and hide proof sections until real data exists.
 
 ### Don't:
-- Don't add a second accent, an indigo/purple gradient, or any hue outside the tokens in assets/tokens.css; the only gradients are the pinned spotlight/grid and the only glass is card/panel blur.
-- Don't use stock photos or emoji as decoration.
-- Don't show fake logos, reviews, counts or scarcity; if the real data is missing, hide the section.
-- Don't use purple-gradient SaaS hero defaults or guaranteed-pass claims.
-- Don't copy the reference template's logo, brand name, copy or artwork.
-- Don't mix icon families; line icons stay one family at 1.5px stroke with rounded caps.
+- Don't add a second accent, a gradient ground, glass blur surfaces, or blur/glow shadows; the only shadow is the primary button's plate.
+- Don't use stock photos, emoji, or hand-drawn scene SVG as decoration; diagrams are DOM/SVG plates in the token palette.
+- Don't show fake logos, reviews, counts, or scarcity; if the real data is missing, hide the section.
+- Don't use white text on lime, lime body copy, or leaf-green fills behind text that must stay subtle.
+- Don't mix icon families; line icons stay one Lucide family at 1.75 stroke with rounded caps.
