@@ -33,7 +33,7 @@ h2 { font-size: clamp(1.55rem, 2.9vw, 2.1rem); margin-top: 28px; }
 h3 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
 h3:not(:first-child) { margin-top: 20px; }
 h4 { font-size: 1.125rem; font-weight: 600; }
-p { margin: 0 0 14px; }
+p { margin: 0 0 14px; max-width: 66ch; }
 p, li { text-wrap: pretty; }
 strong, b { color: var(--ink); font-weight: 600; }
 
