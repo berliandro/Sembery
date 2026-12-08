@@ -337,6 +337,7 @@ workbench of measurement and path tables.
 - **Don't** set body text in all-caps; uppercase is reserved for short labels and headings (mono micro-labels, panel tags — a few words), while paragraphs, list items, table cells, and buttons always read in sentence case.
 - **Don't** add radial-gradient glow halos behind content; depth comes from the tonal surface ramp on solid grounds, never a bright ambient halo competing with the message.
 - **Don't** put a soft spotlight glow behind a section to fake emphasis; guide attention with spacing, solid surface contrast, and the heading itself.
+- **Don't** build the palette from AI defaults (purple gradients, bright cyan washes on dark); accents stay product-derived — chartreuse on obsidian (generated) and berry on white (index) — with cyan only as deepened data ink (#0E7490 on white), never a decorative gradient or glow.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
 - **Don't** use mono for prose, kickers-as-costume, or decoration;
