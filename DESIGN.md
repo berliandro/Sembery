@@ -50,9 +50,6 @@ typography:
     fontWeight: 700
     lineHeight: 1.14
     letterSpacing: "-0.02em"
-  serif-accent:
-    fontFamily: "Instrument Serif, serif"
-    fontStyle: "italic"
   body:
     fontFamily: "Plus Jakarta Sans, sans-serif"
     fontSize: "15.5px"
@@ -193,7 +190,6 @@ customer counts, testimonials, logos, or scarcity.
 **Display Font:** Plus Jakarta Sans (sans-serif generic fallback)
 **Body Font:** Plus Jakarta Sans (sans-serif generic fallback)
 **Label/Mono Font:** JetBrains Mono (monospace generic fallback)
-**Serif Accent:** Instrument Serif italic (serif generic fallback), index only
 
 **Character:** A grotesque built for dense academic UI — tight,
 extrabold headlines; mono reserved strictly for measured content
@@ -202,7 +198,7 @@ extrabold headlines; mono reserved strictly for measured content
 ### Hierarchy
 
 - **Display** (700, `clamp(2.15rem, 4.4vw, 3.4rem)`, 1.08, -0.025em, `text-wrap: balance`):
-  page h1. On index, the final clause may be set in Instrument Serif
+  page h1. On index, the final clause is set in the accent color, same sans
   italic at 1.08em in the accent color — the single authored moment.
 - **Headline** (700, `clamp(1.55rem, 2.9vw, 2.1rem)`, 1.14): section h2.
 - **Title** (700, 1.25rem): card/step headings (h3). **Subheading** (600, 1.125rem): h4. Headings must clear body text by a visible step — never body size or smaller.

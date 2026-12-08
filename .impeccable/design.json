@@ -35,7 +35,6 @@
     },
     "typographyMeta": {
       "display": { "displayName": "Display", "purpose": "Page headlines. Plus Jakarta Sans 700, tight tracking." },
-      "serif-accent": { "displayName": "Serif Accent", "purpose": "Instrument Serif italic signature clause in the index headline only." },
       "body": { "displayName": "Body", "purpose": "All reading text, Plus Jakarta Sans 400/500/600." },
       "label": { "displayName": "Label / Mono", "purpose": "JetBrains Mono for prices, metrics, IDs, telemetry. Measured content only." }
     },
@@ -124,7 +123,7 @@
     "keyCharacteristics": [
       "Two surfaces, one content model: generated dark system + standalone white/berry index",
       "Single accent per surface: chartreuse #B8FF3B (generated), berry #B3122E (index)",
-      "Plus Jakarta Sans throughout; JetBrains Mono for measured data only; Instrument Serif italic as the one display accent",
+      "Plus Jakarta Sans throughout; JetBrains Mono for measured data only; accent clause set in the same sans",
       "Glass surfaces over tonal layering; shadows only as state responses",
       "Every figure labelled illustrative until real data replaces it"
     ],
