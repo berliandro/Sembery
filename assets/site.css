@@ -256,10 +256,10 @@ border-bottom: 1px solid var(--line);
 .steps { list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .step-card {
   background: var(--bg-elevated); border: 1px solid var(--line);
-  border-top: 1px solid var(--ink); border-radius: var(--radius-md);
+  border-radius: var(--radius-md);
   padding: 20px;
 }
-.step-card.lime { border-top-color: var(--accent-deep); }
+
 .step-num {
   display: inline-flex; align-items: center; justify-content: center;
   width: 30px; height: 30px; border-radius: 50%;
