@@ -520,7 +520,7 @@ select, textarea { background: rgba(6, 8, 12, 0.55); }
   .sem-canvas { grid-template-columns: 1fr; }
   .sem-paths { grid-template-columns: 1fr 1fr; gap: 8px; }
   .form-grid, .hyp-row, .steps, .footer-grid { grid-template-columns: 1fr; }
-  .stepper { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
+  .stepper { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; margin-inline: calc(clamp(18px, 4vw, 32px) * -1); padding-inline: clamp(18px, 4vw, 32px); }
   .step-dot { white-space: nowrap; }
 }
 

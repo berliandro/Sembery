@@ -343,6 +343,7 @@ workbench of measurement and path tables.
 - **Don't** put gray text on a colored ground; muted text steps are hue-tinted and contrast-checked against their actual surface (index subtle slate-500 `#75616B`, cyan data text on 7% tint) — never neutral gray washed over a tint.
 - **Don't** reach for cream/beige as the default light ground; light surfaces are clean white (`#FEFEFE`/`#FFFFFF`) with berry-tinted neutrals (hue ~330–350°) on index and the cool obsidian ramp (hue ~215–220°) on generated pages — warmth here is the berry tint, chosen deliberately, never a beige substitute for a palette.
 - **Don't** number what has no sequence: tiny `01/02` labels belong only to real orders (wizard steps, journey timeline, configurator steps, analysis-pipeline tabs) — never beside headings or on parallel alternatives like dataset switchers.
+- **Don't** let scroller cards sit flush against the edge: horizontal scrollers carry matching inline space at both ends (stepper uses a full-bleed margin/padding pair on the wrap gutter) so first and last cards keep a clear boundary at every scroll position.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
 - **Don't** use mono for prose, kickers-as-costume, or decoration;
