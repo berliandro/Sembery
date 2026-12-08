@@ -539,7 +539,7 @@ const PAGES = [
 <h1><span data-id="Hubungi kami">Contact us</span></h1>
 <h2><span data-id="Saluran langsung">Direct channels</span></h2>
 <div class="grid-3">
-<div class="card"><h3>WhatsApp</h3><p><span data-cfg="whatsapp">Opens at public launch</span></p><p><span data-id="Tercepat untuk pertanyaan pesanan - sertakan ID pesananmu.">Fastest for order questions - include your order ID.</span></p></div>
+<div class="card"><h3>WhatsApp</h3><p><span data-cfg="whatsapp">Opens at public launch</span></p><p><span data-id="Tercepat untuk pertanyaan pesanan - sertakan ID pesananmu.">For order questions, include your order ID.</span></p></div>
 <div class="card"><h3>Email</h3><p><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.id</a></p><p><span data-id="Untuk dokumen dan hal-hal formal.">For documents and anything formal.</span></p></div>
 <div class="card"><h3><span data-id="Jam respon">Response hours</span></h3><p><span data-cfg="responseHours">Within 1 business day (Mon-Sat, 09:00-18:00 WIB)</span></p></div>
 </div>
@@ -698,7 +698,7 @@ const PAGES = [
 <li><span><span data-id="Interpretasi">Interpretation</span></span><span data-line-interpretation>Rp0</span></li>
 <li><span><span data-id="Express">Express</span></span><span data-line-express>+0%</span></li>
 </ul></div>
-<div class="card"><h3><span data-id="Butuh bantuan?">Need help?</span></h3><p><span data-id="WhatsApp kami di ">WhatsApp us at </span><span data-cfg="whatsapp">Opens at public launch</span><span data-id=" - pertanyaan pesanan tercepat dengan ID pesananmu, yang muncul setelah Langkah 5."> - order questions are fastest with your order ID, which appears after Step 5.</span></p><p><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></p></div>
+<div class="card"><h3><span data-id="Butuh bantuan?">Need help?</span></h3><p><span data-id="WhatsApp kami di ">WhatsApp us at </span><span data-cfg="whatsapp">Opens at public launch</span><span data-id=" - pertanyaan pesanan tercepat dengan ID pesananmu, yang muncul setelah Langkah 5."> - include your order ID in order questions; it appears after Step 5.</span></p><p><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></p></div>
 <div class="notice"><p><span data-id="Demo prototipe: mengirim membuat ID pesanan demo di browser ini dan lanjut ke halaman pembayaran demo. Tidak ada pembayaran yang diproses dan tidak ada data yang meninggalkan perangkatmu.">Prototype demo: submitting creates a demo order ID in this browser and continues to a demo payment page. No payment is processed and no data leaves your device.</span></p></div>
 </aside>
 </div></div>
