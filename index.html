@@ -203,7 +203,7 @@
 
       <!-- Right Controls: Live Slot Indicator, EN | ID Pill, Start Order Drawer Trigger -->
       <div class="flex items-center gap-2.5 sm:gap-3">
-        <div class="hidden xl:flex items-center gap-2 px-3 py-1 rounded-[999px] bg-white/[0.03] border border-white/[0.08] text-[11px] font-mono text-slate-300 tabular-nums">
+        <div class="hidden xl:flex items-center gap-2 px-3 py-1 rounded-[999px] bg-white/[0.03] border border-white/[0.08] text-xs font-mono text-slate-300 tabular-nums">
           <span class="w-1.5 h-1.5 rounded-[999px] bg-chartreuse animate-pulse"></span>
           <span data-i18n="nav.slotStatus">3 review slots open</span>
         </div>
@@ -250,14 +250,14 @@
 
           <!-- Left Editorial Column (5 cols) -->
           <div class="lg:col-span-5 space-y-6">
-            <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[999px] bg-white/[0.03] border border-white/[0.09] text-[11px] font-mono tracking-wider text-slatecyan uppercase">
+            <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[999px] bg-white/[0.03] border border-white/[0.09] text-xs font-mono tracking-wider text-slatecyan uppercase">
               <span class="w-1.5 h-1.5 rounded-[999px] bg-chartreuse"></span>
               <span data-i18n="hero.eyebrow">PLS-SEM ANALYTICAL STUDIO · SMARTPLS 4</span>
             </div>
 
-            <h1 class="font-sans font-extrabold text-4xl sm:text-5xl xl:text-[3.35rem] text-white leading-[1.06] display-tight">
+            <h1 class="font-sans font-extrabold text-4xl sm:text-5xl xl:text-5xl text-white leading-[1.06] display-tight">
               <span data-i18n="hero.headlinePre">Your thesis data, modeled with SmartPLS 4 and </span>
-              <span class="font-serif italic font-normal text-chartreuse tracking-normal text-[1.08em]" data-i18n="hero.headlineAccent">defended with clarity.</span>
+              <span class="font-serif italic font-normal text-chartreuse tracking-normal " data-i18n="hero.headlineAccent">defended with clarity.</span>
             </h1>
 
             <p class="text-base sm:text-lg text-slate-300 leading-relaxed" data-i18n="hero.subcopy">
@@ -308,7 +308,7 @@
                     03 · Burnout (N=310)
                   </button>
                 </div>
-                <span class="text-[11px] font-mono text-slate-400 hidden sm:inline" data-i18n="obs.dragHint">Drag nodes · Click paths</span>
+                <span class="text-xs font-mono text-slate-400 hidden sm:inline" data-i18n="obs.dragHint">Drag nodes · Click paths</span>
               </div>
 
               <!-- Interactive 60fps HTML5 Canvas Stage -->
@@ -318,7 +318,7 @@
                 <!-- Floating Top-Left Model Type Badge -->
                 <div class="pointer-events-none absolute top-3.5 left-4 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-obsidian/75 border border-white/[0.09] backdrop-blur-md">
                   <span class="w-1.5 h-1.5 rounded-[999px] bg-slatecyan"></span>
-                  <span id="obs-model-badge" class="text-[11px] font-mono text-slate-300 tabular-nums">DIRECT EFFECTS · 3 LATENT CONSTRUCTS</span>
+                  <span id="obs-model-badge" class="text-xs font-mono text-slate-300 tabular-nums">DIRECT EFFECTS · 3 LATENT CONSTRUCTS</span>
                 </div>
 
                 <!-- Floating Bottom-Right Legend -->
@@ -385,7 +385,7 @@
                     <div class="font-mono text-xs font-semibold text-white">survey_clean_N185.xlsx</div>
                     <div class="text-xs text-slate-400 mt-0.5" data-i18n="pipe.in1Desc">Likert indicator matrix (PII stripped)</div>
                   </div>
-                  <span class="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-slatecyan/15 text-slatecyan">.XLSX</span>
+                  <span class="text-xs font-mono px-2 py-0.5 rounded-lg bg-slatecyan/15 text-slatecyan">.XLSX</span>
                 </div>
 
                 <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] flex items-center justify-between gap-3">
@@ -393,7 +393,7 @@
                     <div class="font-mono text-xs font-semibold text-white">conceptual_model_H1_H6.pdf</div>
                     <div class="text-xs text-slate-400 mt-0.5" data-i18n="pipe.in2Desc">Path diagram &amp; hypothesis list</div>
                   </div>
-                  <span class="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-slatecyan/15 text-slatecyan">.PDF</span>
+                  <span class="text-xs font-mono px-2 py-0.5 rounded-lg bg-slatecyan/15 text-slatecyan">.PDF</span>
                 </div>
               </div>
             </div>
@@ -486,7 +486,7 @@
                 03 · Viva / Sidang Defense Walkthrough
               </button>
             </div>
-            <span class="hidden md:inline-block text-[11px] font-mono text-slate-400 pb-2 tabular-nums">SmartPLS v4.1.0.9 · Seed: 48291</span>
+            <span class="hidden md:inline-block text-xs font-mono text-slate-400 pb-2 tabular-nums">SmartPLS v4.1.0.9 · Seed: 48291</span>
           </div>
 
           <!-- TAB 01: Measurement & HTMT Matrix -->
@@ -570,7 +570,7 @@
               <div class="xl:col-span-5 space-y-4">
                 <div class="flex items-center justify-between">
                   <h3 class="font-sans font-bold text-sm sm:text-base text-white" data-i18n="wb.htmtTitle">HTMT Discriminant Validity Matrix</h3>
-                  <span class="px-2 py-0.5 rounded-lg text-[11px] font-mono bg-chartreuse/15 text-chartreuse border border-chartreuse/30">All &lt; 0.85</span>
+                  <span class="px-2 py-0.5 rounded-lg text-xs font-mono bg-chartreuse/15 text-chartreuse border border-chartreuse/30">All &lt; 0.85</span>
                 </div>
 
                 <div class="overflow-x-auto border border-white/[0.09] rounded-xl">
@@ -614,7 +614,7 @@
 
                 <!-- Live HTMT Cell Diagnostic Readout -->
                 <div class="p-4 rounded-xl bg-white/[0.03] border border-white/[0.08]">
-                  <div class="flex items-center justify-between text-[11px] font-mono text-slatecyan mb-1">
+                  <div class="flex items-center justify-between text-xs font-mono text-slatecyan mb-1">
                     <span id="htmt-pair-title">HTMT (Quality ↔ Loyalty) = 0.684</span>
                     <span>95% CI [0.541, 0.802]</span>
                   </div>
@@ -673,7 +673,7 @@
                     <td class="py-3 px-3 text-right text-slate-300">0.241</td>
                     <td class="py-3 px-3 text-right text-slate-300">1.324</td>
                     <td class="py-3 px-3.5 font-sans">
-                      <span class="px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold bg-chartreuse/15 text-chartreuse border border-chartreuse/30" data-i18n="badge.supported">Supported</span>
+                      <span class="px-2 py-0.5 rounded-lg text-xs font-mono font-semibold bg-chartreuse/15 text-chartreuse border border-chartreuse/30" data-i18n="badge.supported">Supported</span>
                     </td>
                   </tr>
                   <tr id="ns-path-row" class="bg-white/[0.015] transition-colors">
@@ -686,7 +686,7 @@
                     <td class="py-3 px-3 text-right text-slate-300">0.011</td>
                     <td class="py-3 px-3 text-right text-slate-300">1.324</td>
                     <td class="py-3 px-3.5 font-sans">
-                      <span class="px-2 py-0.5 rounded-lg text-[11px] font-mono font-medium bg-slatecyan/15 text-slatecyan border border-slatecyan/30" data-i18n="badge.notSupported">Not supported</span>
+                      <span class="px-2 py-0.5 rounded-lg text-xs font-mono font-medium bg-slatecyan/15 text-slatecyan border border-slatecyan/30" data-i18n="badge.notSupported">Not supported</span>
                     </td>
                   </tr>
                 </tbody>
@@ -695,7 +695,7 @@
 
             <!-- Non-Significant Path Defense Callout -->
             <div id="ns-defense-box" class="p-4 sm:p-5 rounded-xl bg-slatecyan/[0.07] border border-slatecyan/30">
-              <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-slatecyan mb-1" data-i18n="wb.nsBoxTag">
+              <div class="text-xs font-mono font-bold uppercase tracking-wider text-slatecyan mb-1" data-i18n="wb.nsBoxTag">
                 HOW NON-SIGNIFICANT RESULTS (p = 0.380) ARE DOCUMENTED FOR EXAMINERS
               </div>
               <p class="text-xs sm:text-sm text-slate-200 leading-relaxed" data-i18n="wb.nsBoxBody">
@@ -709,7 +709,7 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
               <!-- Chapter 4 Thesis Narrative Excerpt (5 cols) -->
               <div class="lg:col-span-5 p-5 rounded-xl bg-white/[0.03] border border-white/[0.09] space-y-3">
-                <div class="flex items-center justify-between text-[11px] font-mono">
+                <div class="flex items-center justify-between text-xs font-mono">
                   <span class="text-chartreuse font-semibold uppercase" data-i18n="wb.w1Tag">CHAPTER 4 NARRATIVE EXCERPT</span>
                   <span class="text-slate-400">APA 7th</span>
                 </div>
@@ -724,7 +724,7 @@
 
               <!-- 3 Anticipated Examiner Questions & Model-Backed Answers (7 cols) -->
               <div class="lg:col-span-7 space-y-3.5">
-                <div class="text-[11px] font-mono uppercase tracking-wider text-slatecyan" data-i18n="wb.qaHeader">
+                <div class="text-xs font-mono uppercase tracking-wider text-slatecyan" data-i18n="wb.qaHeader">
                   3 ANTICIPATED EXAMINER QUESTIONS &amp; MODEL-BACKED ANSWERS
                 </div>
 
@@ -820,7 +820,7 @@
 
         <!-- 5-Point Technical Verification Bar -->
         <div class="glass-panel rounded-xl p-5 sm:p-6">
-          <div class="text-[11px] font-mono uppercase tracking-widest text-slate-400 mb-4" data-i18n="proc.auditHeader">
+          <div class="text-xs font-mono uppercase tracking-widest text-slate-400 mb-4" data-i18n="proc.auditHeader">
             MANDATORY 5-POINT STATISTICAL VERIFICATION PROTOCOL
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs font-mono tabular-nums">
@@ -1146,7 +1146,7 @@
       <!-- Generated Formatted Brief Preview -->
       <div>
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[11px] font-mono uppercase tracking-wider text-slatecyan" data-i18n="drw.previewLabel">FORMATTED BRIEF FOR HALO@SEMBERY.ID</span>
+          <span class="text-xs font-mono uppercase tracking-wider text-slatecyan" data-i18n="drw.previewLabel">FORMATTED BRIEF FOR HALO@SEMBERY.ID</span>
           <span id="drw-total-badge" class="font-mono text-xs font-bold text-chartreuse tabular-nums">Rp 1.000.000</span>
         </div>
         <textarea id="drw-brief-output" rows="7" readonly class="w-full p-3.5 rounded-xl bg-obsidian border border-white/[0.12] font-mono text-xs text-slate-200 leading-relaxed focus:outline-none"></textarea>
@@ -2012,7 +2012,7 @@
 
             // Satellite badge
             const satLabel = `${sat.code} ${sat.val}`;
-            ctx.font = '500 9.5px "JetBrains Mono", monospace';
+            ctx.font = '500 10px "JetBrains Mono", monospace';
             const sw = ctx.measureText(satLabel).width + 10;
             const sh = 17;
             ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';

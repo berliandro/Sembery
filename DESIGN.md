@@ -58,10 +58,25 @@ typography:
     fontSize: "15.5px"
     lineHeight: 1.65
   label:
-    fontFamily: "JetBrains Mono, monospace"
-    fontSize: "0.78rem"
+    fontFamily: "JetBrains Mono", monospace"
+    fontSize: "0.75rem"
     fontWeight: 500
     lineHeight: 1.4
+  micro:
+    fontFamily: "JetBrains Mono, monospace"
+    fontSize: "10px"
+  secondary:
+    fontFamily: "Plus Jakarta Sans, sans-serif"
+    fontSize: "0.875rem"
+  stat:
+    fontFamily: "JetBrains Mono, monospace"
+    fontSize: "1.25rem"
+  price:
+    fontFamily: "JetBrains Mono, monospace"
+    fontSize: "1.75rem"
+  countdown:
+    fontFamily: "JetBrains Mono, monospace"
+    fontSize: "2rem"
 rounded:
   sm: "8px"
   md: "12px"
@@ -193,9 +208,10 @@ extrabold headlines; mono reserved strictly for measured content
   page h1. On index, the final clause may be set in Instrument Serif
   italic at 1.08em in the accent color — the single authored moment.
 - **Headline** (700, `clamp(1.55rem, 2.9vw, 2.1rem)`, 1.14): section h2.
-- **Title** (600, 1.14rem): card/step headings.
+- **Title** (600, 1.125rem): card/step headings.
 - **Body** (400, 15.5px/1.65): `max-width` measures 62–66ch for prose.
-- **Label** (500–600, JetBrains Mono 0.74–0.8rem, sentence case):
+- **Label** (500–600, JetBrains Mono 0.75rem, sentence case):
+- **Scale (px):** 10 micro/canvas pills, 12 label, 14 secondary, 15.5 body, 16 base, 18 title, 20 stat, 24 section/stat, 28 price, 30 display-sm, 32 countdown, 36 display-mobile, 48 display; fluid clamps: display 34.4–54.4px, headline 24.8–33.6px. No other sizes are used.
   chips, eyebrows, metrics, table data.
 
 ### Named Rules
@@ -259,7 +275,7 @@ an internal 40px coordinate grid.
 
 ### Chips
 
-- **Style:** pill, mono 0.78rem, accent tint background
+- **Style:** pill, mono 0.75rem, accent tint background
   (`rgba(184,255,59,0.13)` generated; berry tint on index), accent-line
   border, leading status dot (accent fill, ink ring).
 - **State:** capacity chip is live (`data-capacity` from config);
