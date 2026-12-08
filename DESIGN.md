@@ -362,6 +362,7 @@ workbench of measurement and path tables.
 - **Don't** fill space with placeholder-style shape illustrations (generic circles/blocks pretending to be a scene); imagery here is only the SEM path diagram (canvas data), the documented berry-branch brand mark, and functional icons.
 - **Don't** fake torn/organic edges with jagged clip-paths or mask shapes; media crops clean (rectangular or radius crops only — 50% radius reserved for true circles).
 - **Don't** bury imagery under near-opaque overlays: any image/canvas sits uncovered (HUD chips aside), and scrims exist only as intentional modal dimming — never a wash that hides an asset's contribution.
+- **Don't** hide content at rest waiting for an entrance animation: content is visible by default (no initial `opacity: 0`/reveal handlers) so a failed animation or script can never strand the page blank.
 - **Don't** ship broken or placeholder imagery: no empty/missing/placeholder sources — the site carries no raster images, and every local asset reference (CSS/JS/config/template download) must resolve.
 - **Don't** ship pages with script errors: every page loads with a clean console (verified in-browser across all 18 pages), controls work, and assets resolve — a missing favicon 404 counts too.
 - **Don't** bounce or overshoot easings (elastic/back/spring curves): transitions settle quickly with plain `ease`/`ease-out` or the single `cubic-bezier(0.22, 1, 0.36, 1)` button curve — no dialog or control springs past its rest state.
