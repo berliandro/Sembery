@@ -367,6 +367,7 @@ workbench of measurement and path tables.
 - **Don't** run body text flush against the viewport edge: content containers keep horizontal padding at every width (generated `.wrap` clamp floor 18px; index `px-4` 16px), verified down to 320px.
 - **Don't** justify running text: body copy aligns to the start edge (right alignment is for numeric table data, centering only for short CTA/dropzone blocks) — no stretched word-spacing rivers.
 - **Don't** cram multi-line body text with tight leading: prose carries ≥1.5 line-height (generated body 1.65, index relaxed 1.625); tight leading (1.06–1.14) is for display headings only.
+- **Don't** set running text tiny: body starts ~16px (generated 15.5px at 1.65), secondary description paragraphs ≥14px; 12px is reserved for labels, badges, and table data — never paragraphs.
 - **Don't** skip heading levels: outlines run h1 → h2 → h3 in order on every page (one h1, no jumps), so styling never invents hierarchy the markup doesn't have.
 - **Don't** let text fall below WCAG AA contrast on its actual background (4.5:1 normal, 3:1 large): muted steps are hue-tinted and computed against their surfaces, placeholders included; disabled states stay legible even though exempt.
 - **Don't** ship broken or placeholder imagery: no empty/missing/placeholder sources — the site carries no raster images, and every local asset reference (CSS/JS/config/template download) must resolve.
