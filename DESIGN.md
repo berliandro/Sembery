@@ -366,6 +366,7 @@ workbench of measurement and path tables.
 - **Don't** press text against its container edge: badges/chips carry at least 4px vertical breathing (buttons and cards far more, on the spacing scale) — 2px padding is for nothing that holds words.
 - **Don't** run body text flush against the viewport edge: content containers keep horizontal padding at every width (generated `.wrap` clamp floor 18px; index `px-4` 16px), verified down to 320px.
 - **Don't** justify running text: body copy aligns to the start edge (right alignment is for numeric table data, centering only for short CTA/dropzone blocks) — no stretched word-spacing rivers.
+- **Don't** skip heading levels: outlines run h1 → h2 → h3 in order on every page (one h1, no jumps), so styling never invents hierarchy the markup doesn't have.
 - **Don't** let text fall below WCAG AA contrast on its actual background (4.5:1 normal, 3:1 large): muted steps are hue-tinted and computed against their surfaces, placeholders included; disabled states stay legible even though exempt.
 - **Don't** ship broken or placeholder imagery: no empty/missing/placeholder sources — the site carries no raster images, and every local asset reference (CSS/JS/config/template download) must resolve.
 - **Don't** ship pages with script errors: every page loads with a clean console (verified in-browser across all 18 pages), controls work, and assets resolve — a missing favicon 404 counts too.
