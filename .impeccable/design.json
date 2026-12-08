@@ -22,6 +22,10 @@
         "canonical": "#06080C",
         "tonalRamp": ["#020304", "#06080C", "#0A0F16", "#0D121C", "#121927", "#1B2A3F", "#2A3D57", "#3D5878"]
       },
+      "berry-light": { "role": "primary", "displayName": "Berry Light", "canonical": "#D63347", "tonalRamp": ["#2B060E", "#4D0A1B", "#6E0E26", "#8F0E26", "#B3122E", "#D63347", "#E87A8A", "#F6C3CC"] },
+      "paper-raised": { "role": "neutral", "displayName": "Paper Raised", "canonical": "#FFFFFF", "tonalRamp": ["#241A1E", "#3E3238", "#5C4A50", "#85707A", "#C9BCC0", "#EFE7E9", "#F7F3F4", "#FFFFFF"] },
+      "obsidian-subtle": { "role": "neutral", "displayName": "Obsidian Subtle", "canonical": "#0A0F16", "tonalRamp": ["#020304", "#06080C", "#0A0F16", "#0D121C", "#121927", "#1B2A3F", "#2A3D57", "#3D5878"] },
+      "berry-faint": { "role": "neutral", "displayName": "Berry Faint", "canonical": "#6E5962", "tonalRamp": ["#241A1E", "#3E3238", "#55424B", "#6E5962", "#85707A", "#A8939C", "#C9BCC0", "#EFE7E9"] },
       "paper": {
         "role": "neutral",
         "displayName": "Clean Paper",
