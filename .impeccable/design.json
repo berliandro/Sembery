@@ -1,573 +1,211 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T00:00:00.000Z",
+  "generatedAt": "2026-12-08T00:00:00Z",
   "title": "Design System: Sembery",
   "extensions": {
     "colorMeta": {
-      "desk": {
+      "bg": {
         "role": "neutral",
-        "displayName": "Desk",
-        "canonical": "#ffffff",
+        "displayName": "Void",
+        "canonical": "#090A0F",
         "tonalRamp": [
-          "oklch(16% 0.000 0.0)",
-          "oklch(28% 0.000 0.0)",
-          "oklch(40% 0.000 0.0)",
-          "oklch(52% 0.000 0.0)",
-          "oklch(64% 0.000 0.0)",
-          "oklch(74% 0.000 0.0)",
-          "oklch(84% 0.000 0.0)",
-          "oklch(93% 0.000 0.0)"
+          "oklch(18% 0.002 0)",
+          "oklch(30% 0.003 0)",
+          "oklch(42% 0.004 0)",
+          "oklch(54% 0.004 0)",
+          "oklch(66% 0.003 0)",
+          "oklch(78% 0.002 0)",
+          "oklch(88% 0.001 0)",
+          "oklch(95% 0.000 0)"
         ]
       },
-      "paper": {
+      "surface-alt": {
         "role": "neutral",
-        "displayName": "Paper",
-        "canonical": "#ffffff",
+        "displayName": "Surface",
+        "canonical": "#11141D",
         "tonalRamp": [
-          "oklch(16% 0.000 0.0)",
-          "oklch(28% 0.000 0.0)",
-          "oklch(40% 0.000 0.0)",
-          "oklch(52% 0.000 0.0)",
-          "oklch(64% 0.000 0.0)",
-          "oklch(74% 0.000 0.0)",
-          "oklch(84% 0.000 0.0)",
-          "oklch(93% 0.000 0.0)"
-        ]
-      },
-      "paper2": {
-        "role": "neutral",
-        "displayName": "Paper2",
-        "canonical": "#f4f4f2",
-        "tonalRamp": [
-          "oklch(16% 0.003 106.4)",
-          "oklch(28% 0.003 106.4)",
-          "oklch(40% 0.003 106.4)",
-          "oklch(52% 0.003 106.4)",
-          "oklch(64% 0.003 106.4)",
-          "oklch(74% 0.003 106.4)",
-          "oklch(84% 0.003 106.4)",
-          "oklch(93% 0.003 106.4)"
-        ]
-      },
-      "kraft": {
-        "role": "neutral",
-        "displayName": "Kraft",
-        "canonical": "#eceae6",
-        "tonalRamp": [
-          "oklch(16% 0.006 84.6)",
-          "oklch(28% 0.006 84.6)",
-          "oklch(40% 0.006 84.6)",
-          "oklch(52% 0.006 84.6)",
-          "oklch(64% 0.006 84.6)",
-          "oklch(74% 0.006 84.6)",
-          "oklch(84% 0.006 84.6)",
-          "oklch(93% 0.006 84.6)"
+          "oklch(18% 0.002 0)",
+          "oklch(30% 0.003 0)",
+          "oklch(42% 0.004 0)",
+          "oklch(54% 0.004 0)",
+          "oklch(66% 0.003 0)",
+          "oklch(78% 0.002 0)",
+          "oklch(88% 0.001 0)",
+          "oklch(95% 0.000 0)"
         ]
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Ink",
-        "canonical": "#171512",
+        "displayName": "Primary Text",
+        "canonical": "#F3F4F6",
         "tonalRamp": [
-          "oklch(16% 0.007 78.2)",
-          "oklch(28% 0.007 78.2)",
-          "oklch(40% 0.007 78.2)",
-          "oklch(52% 0.007 78.2)",
-          "oklch(64% 0.007 78.2)",
-          "oklch(74% 0.007 78.2)",
-          "oklch(84% 0.007 78.2)",
-          "oklch(93% 0.007 78.2)"
+          "oklch(18% 0.002 0)",
+          "oklch(30% 0.003 0)",
+          "oklch(42% 0.004 0)",
+          "oklch(54% 0.004 0)",
+          "oklch(66% 0.003 0)",
+          "oklch(78% 0.002 0)",
+          "oklch(88% 0.001 0)",
+          "oklch(95% 0.000 0)"
         ]
       },
-      "ink-soft": {
+      "ink-muted": {
         "role": "neutral",
-        "displayName": "Soft Ink",
-        "canonical": "#403b34",
+        "displayName": "Muted Text",
+        "canonical": "#8B92A5",
         "tonalRamp": [
-          "oklch(16% 0.014 76.4)",
-          "oklch(28% 0.014 76.4)",
-          "oklch(40% 0.014 76.4)",
-          "oklch(52% 0.014 76.4)",
-          "oklch(64% 0.014 76.4)",
-          "oklch(74% 0.014 76.4)",
-          "oklch(84% 0.014 76.4)",
-          "oklch(93% 0.014 76.4)"
-        ]
-      },
-      "muted": {
-        "role": "neutral",
-        "displayName": "Muted Ink",
-        "canonical": "#6e675d",
-        "tonalRamp": [
-          "oklch(16% 0.018 77.0)",
-          "oklch(28% 0.018 77.0)",
-          "oklch(40% 0.018 77.0)",
-          "oklch(52% 0.018 77.0)",
-          "oklch(64% 0.018 77.0)",
-          "oklch(74% 0.018 77.0)",
-          "oklch(84% 0.018 77.0)",
-          "oklch(93% 0.018 77.0)"
+          "oklch(18% 0.002 0)",
+          "oklch(30% 0.003 0)",
+          "oklch(42% 0.004 0)",
+          "oklch(54% 0.004 0)",
+          "oklch(66% 0.003 0)",
+          "oklch(78% 0.002 0)",
+          "oklch(88% 0.001 0)",
+          "oklch(95% 0.000 0)"
         ]
       },
       "line": {
         "role": "neutral",
-        "displayName": "Line",
-        "canonical": "#e2e2e2",
+        "displayName": "Hairline",
+        "canonical": "rgba(255, 255, 255, 0.08)",
         "tonalRamp": [
-          "oklch(16% 0.000 0.0)",
-          "oklch(28% 0.000 0.0)",
-          "oklch(40% 0.000 0.0)",
-          "oklch(52% 0.000 0.0)",
-          "oklch(64% 0.000 0.0)",
-          "oklch(74% 0.000 0.0)",
-          "oklch(84% 0.000 0.0)",
-          "oklch(93% 0.000 0.0)"
+          "oklch(18% 0.002 0)",
+          "oklch(30% 0.003 0)",
+          "oklch(42% 0.004 0)",
+          "oklch(54% 0.004 0)",
+          "oklch(66% 0.003 0)",
+          "oklch(78% 0.002 0)",
+          "oklch(88% 0.001 0)",
+          "oklch(95% 0.000 0)"
         ]
       },
-      "line-strong": {
-        "role": "neutral",
-        "displayName": "Strong Line",
-        "canonical": "#a6a6a6",
-        "tonalRamp": [
-          "oklch(16% 0.000 0.0)",
-          "oklch(28% 0.000 0.0)",
-          "oklch(40% 0.000 0.0)",
-          "oklch(52% 0.000 0.0)",
-          "oklch(64% 0.000 0.0)",
-          "oklch(74% 0.000 0.0)",
-          "oklch(84% 0.000 0.0)",
-          "oklch(93% 0.000 0.0)"
-        ]
-      },
-      "berry": {
+      "accent": {
         "role": "primary",
-        "displayName": "Berry",
-        "canonical": "#8e2f52",
+        "displayName": "Chartreuse Accent",
+        "canonical": "#E2FF54",
         "tonalRamp": [
-          "oklch(16% 0.132 1.2)",
-          "oklch(28% 0.132 1.2)",
-          "oklch(40% 0.132 1.2)",
-          "oklch(52% 0.132 1.2)",
-          "oklch(64% 0.132 1.2)",
-          "oklch(74% 0.132 1.2)",
-          "oklch(84% 0.132 1.2)",
-          "oklch(93% 0.132 1.2)"
+          "oklch(18% 0.100 142)",
+          "oklch(30% 0.150 142)",
+          "oklch(42% 0.170 142)",
+          "oklch(54% 0.160 142)",
+          "oklch(66% 0.130 142)",
+          "oklch(78% 0.090 142)",
+          "oklch(88% 0.050 142)",
+          "oklch(95% 0.020 142)"
         ]
       },
-      "berry-deep": {
+      "accent-tint": {
         "role": "primary",
-        "displayName": "Deep Berry",
-        "canonical": "#671e3b",
+        "displayName": "Accent Glow Tint",
+        "canonical": "rgba(226, 255, 84, 0.16)",
         "tonalRamp": [
-          "oklch(16% 0.108 359.7)",
-          "oklch(28% 0.108 359.7)",
-          "oklch(40% 0.108 359.7)",
-          "oklch(52% 0.108 359.7)",
-          "oklch(64% 0.108 359.7)",
-          "oklch(74% 0.108 359.7)",
-          "oklch(84% 0.108 359.7)",
-          "oklch(93% 0.108 359.7)"
+          "oklch(18% 0.030 140)",
+          "oklch(30% 0.045 140)",
+          "oklch(42% 0.055 140)",
+          "oklch(54% 0.055 140)",
+          "oklch(66% 0.045 140)",
+          "oklch(78% 0.035 140)",
+          "oklch(88% 0.020 140)",
+          "oklch(95% 0.008 140)"
         ]
       },
-      "berry-ink": {
+      "accent-line": {
         "role": "primary",
-        "displayName": "Berry Ink",
-        "canonical": "#5e1a34",
+        "displayName": "Chartreuse Circuit Line",
+        "canonical": "#E2FF54",
         "tonalRamp": [
-          "oklch(16% 0.102 0.8)",
-          "oklch(28% 0.102 0.8)",
-          "oklch(40% 0.102 0.8)",
-          "oklch(52% 0.102 0.8)",
-          "oklch(64% 0.102 0.8)",
-          "oklch(74% 0.102 0.8)",
-          "oklch(84% 0.102 0.8)",
-          "oklch(93% 0.102 0.8)"
-        ]
-      },
-      "berry-tint": {
-        "role": "primary",
-        "displayName": "Berry Tint",
-        "canonical": "#f7e3ec",
-        "tonalRamp": [
-          "oklch(16% 0.025 348.5)",
-          "oklch(28% 0.025 348.5)",
-          "oklch(40% 0.025 348.5)",
-          "oklch(52% 0.025 348.5)",
-          "oklch(64% 0.025 348.5)",
-          "oklch(74% 0.025 348.5)",
-          "oklch(84% 0.025 348.5)",
-          "oklch(93% 0.025 348.5)"
-        ]
-      },
-      "berry-mid": {
-        "role": "primary",
-        "displayName": "Berry Mid",
-        "canonical": "#b45f7c",
-        "tonalRamp": [
-          "oklch(16% 0.114 359.4)",
-          "oklch(28% 0.114 359.4)",
-          "oklch(40% 0.114 359.4)",
-          "oklch(52% 0.114 359.4)",
-          "oklch(64% 0.114 359.4)",
-          "oklch(74% 0.114 359.4)",
-          "oklch(84% 0.114 359.4)",
-          "oklch(93% 0.114 359.4)"
-        ]
-      },
-      "pen": {
-        "role": "primary",
-        "displayName": "Pen Blue",
-        "canonical": "#2456a6",
-        "tonalRamp": [
-          "oklch(16% 0.140 259.5)",
-          "oklch(28% 0.140 259.5)",
-          "oklch(40% 0.140 259.5)",
-          "oklch(52% 0.140 259.5)",
-          "oklch(64% 0.140 259.5)",
-          "oklch(74% 0.140 259.5)",
-          "oklch(84% 0.140 259.5)",
-          "oklch(93% 0.140 259.5)"
-        ]
-      },
-      "sticky": {
-        "role": "neutral",
-        "displayName": "Sticky",
-        "canonical": "#ffd84d",
-        "tonalRamp": [
-          "oklch(16% 0.157 93.0)",
-          "oklch(28% 0.157 93.0)",
-          "oklch(40% 0.157 93.0)",
-          "oklch(52% 0.157 93.0)",
-          "oklch(64% 0.157 93.0)",
-          "oklch(74% 0.157 93.0)",
-          "oklch(84% 0.157 93.0)",
-          "oklch(93% 0.157 93.0)"
-        ]
-      },
-      "tape": {
-        "role": "neutral",
-        "displayName": "Tape",
-        "canonical": "rgba(225,225,225,.78)",
-        "tonalRamp": [
-          "oklch(16% 0.000 0.0)",
-          "oklch(28% 0.000 0.0)",
-          "oklch(40% 0.000 0.0)",
-          "oklch(52% 0.000 0.0)",
-          "oklch(64% 0.000 0.0)",
-          "oklch(74% 0.000 0.0)",
-          "oklch(84% 0.000 0.0)",
-          "oklch(93% 0.000 0.0)"
-        ]
-      },
-      "fig-branch": {
-        "role": "neutral",
-        "displayName": "Figure Branch",
-        "canonical": "#4a443c",
-        "tonalRamp": [
-          "oklch(16% 0.015 75.2)",
-          "oklch(28% 0.015 75.2)",
-          "oklch(40% 0.015 75.2)",
-          "oklch(52% 0.015 75.2)",
-          "oklch(64% 0.015 75.2)",
-          "oklch(74% 0.015 75.2)",
-          "oklch(84% 0.015 75.2)",
-          "oklch(93% 0.015 75.2)"
-        ]
-      },
-      "fig-leaf": {
-        "role": "neutral",
-        "displayName": "Figure Leaf",
-        "canonical": "#8a8378",
-        "tonalRamp": [
-          "oklch(16% 0.018 79.3)",
-          "oklch(28% 0.018 79.3)",
-          "oklch(40% 0.018 79.3)",
-          "oklch(52% 0.018 79.3)",
-          "oklch(64% 0.018 79.3)",
-          "oklch(74% 0.018 79.3)",
-          "oklch(84% 0.018 79.3)",
-          "oklch(93% 0.018 79.3)"
-        ]
-      },
-      "fig-construct": {
-        "role": "primary",
-        "displayName": "Figure Construct",
-        "canonical": "#a84a68",
-        "tonalRamp": [
-          "oklch(16% 0.127 2.3)",
-          "oklch(28% 0.127 2.3)",
-          "oklch(40% 0.127 2.3)",
-          "oklch(52% 0.127 2.3)",
-          "oklch(64% 0.127 2.3)",
-          "oklch(74% 0.127 2.3)",
-          "oklch(84% 0.127 2.3)",
-          "oklch(93% 0.127 2.3)"
-        ]
-      },
-      "fig-tag-stroke": {
-        "role": "primary",
-        "displayName": "Figure Tag Stroke",
-        "canonical": "#c9b0bc",
-        "tonalRamp": [
-          "oklch(16% 0.033 347.3)",
-          "oklch(28% 0.033 347.3)",
-          "oklch(40% 0.033 347.3)",
-          "oklch(52% 0.033 347.3)",
-          "oklch(64% 0.033 347.3)",
-          "oklch(74% 0.033 347.3)",
-          "oklch(84% 0.033 347.3)",
-          "oklch(93% 0.033 347.3)"
-        ]
-      },
-      "fig-name": {
-        "role": "neutral",
-        "displayName": "Figure Name",
-        "canonical": "#221826",
-        "tonalRamp": [
-          "oklch(16% 0.030 316.1)",
-          "oklch(28% 0.030 316.1)",
-          "oklch(40% 0.030 316.1)",
-          "oklch(52% 0.030 316.1)",
-          "oklch(64% 0.030 316.1)",
-          "oklch(74% 0.030 316.1)",
-          "oklch(84% 0.030 316.1)",
-          "oklch(93% 0.030 316.1)"
-        ]
-      },
-      "fig-indicator": {
-        "role": "neutral",
-        "displayName": "Figure Indicator",
-        "canonical": "#463a52",
-        "tonalRamp": [
-          "oklch(16% 0.043 307.2)",
-          "oklch(28% 0.043 307.2)",
-          "oklch(40% 0.043 307.2)",
-          "oklch(52% 0.043 307.2)",
-          "oklch(64% 0.043 307.2)",
-          "oklch(74% 0.043 307.2)",
-          "oklch(84% 0.043 307.2)",
-          "oklch(93% 0.043 307.2)"
-        ]
-      },
-      "stampmark-ground": {
-        "role": "neutral",
-        "displayName": "Stampmark Ground",
-        "canonical": "rgba(255,253,247,.55)",
-        "tonalRamp": [
-          "oklch(16% 0.000 0.0)",
-          "oklch(28% 0.000 0.0)",
-          "oklch(40% 0.000 0.0)",
-          "oklch(52% 0.000 0.0)",
-          "oklch(64% 0.000 0.0)",
-          "oklch(74% 0.000 0.0)",
-          "oklch(84% 0.000 0.0)",
-          "oklch(93% 0.000 0.0)"
-        ]
-      },
-      "final-button-shadow": {
-        "role": "neutral",
-        "displayName": "Final Button Shadow",
-        "canonical": "rgba(0,0,0,.25)",
-        "tonalRamp": [
-          "oklch(16% 0.000 0.0)",
-          "oklch(28% 0.000 0.0)",
-          "oklch(40% 0.000 0.0)",
-          "oklch(52% 0.000 0.0)",
-          "oklch(64% 0.000 0.0)",
-          "oklch(74% 0.000 0.0)",
-          "oklch(84% 0.000 0.0)",
-          "oklch(93% 0.000 0.0)"
+          "oklch(18% 0.100 142)",
+          "oklch(30% 0.150 142)",
+          "oklch(42% 0.170 142)",
+          "oklch(54% 0.160 142)",
+          "oklch(66% 0.130 142)",
+          "oklch(78% 0.090 142)",
+          "oklch(88% 0.050 142)",
+          "oklch(95% 0.020 142)"
         ]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Hero claim only (h1) in Figtree 700, clamp(2.3rem, 4.6vw, 3.3rem), line-height 1.04, letter-spacing -0.028em, balanced wrapping, no highlight behind it; steps to fixed 1.6rem at 560px and below."
+        "purpose": "h1 page claims only - Syne 700, large and tight."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Section titles (h2) in Figtree 700, clamp(1.55rem, 3vw, 2.15rem), line-height 1.18 landing / 1.2 migrated pages, letter-spacing -0.02em, balanced; the language-toggle heading overrides at fixed 1.55rem. h3 subheads sit at 1.18rem; step-panel titles 1.3rem, package names 1.25rem, step/FAQ titles 1.05rem."
+        "purpose": "h2 section heads at Syne 700."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "h3 card, step and timeline titles at Syne 700."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "All reading text in Figtree 400 at 17px/1.6, pretty-wrapped; lede 1.12rem soft ink; row/panel/draft/note/timeline paragraphs capped at 68ch; notes and captions 0.88-0.92rem. Copy is plain and verifiable."
+        "purpose": "15px muted paragraphs; ledes and prose cap at 62-68ch."
       },
       "label": {
-        "displayName": "Label and data",
-        "purpose": "Figtree 700 tabular label voice at 0.88rem: ruler, tags, end-labels, slot chips, and state stamps (landing header chip keeps 0.88rem at 901px+, padding 7px 11px); tables and stepper buttons 0.9rem; sticky note and check buttons 0.93rem/600; landing check note 0.95rem/600 italic pen blue (borderless, transparent ground). No mono or handwriting face exists in the system."
-      },
-      "subhead": {
-        "displayName": "Subhead (h3)",
-        "purpose": "Row, timeline, and panel h3 subheads in Figtree 700 at 1.18rem, balanced wrapping."
-      },
-      "lede": {
-        "displayName": "Lede",
-        "purpose": "Introductory paragraph at 1.12rem in soft ink, pretty-wrapped."
-      },
-      "brand": {
-        "displayName": "Brand Wordmark",
-        "purpose": "Header/footer wordmark at 1.22rem/700 with tight tracking (footer instance overrides to 1.05rem inline)."
-      },
-      "package-name": {
-        "displayName": "Package Name",
-        "purpose": "Package titles at 1.25rem/700."
-      },
-      "panel-title": {
-        "displayName": "Panel Title",
-        "purpose": "Step-panel titles, live totals context, and the monogram tile at 1.3rem/700."
-      },
-      "mobile-display": {
-        "displayName": "Mobile Display",
-        "purpose": "Fixed hero display size at 560px and below: 1.6rem/700."
-      },
-      "language-title": {
-        "displayName": "Language Title",
-        "purpose": "Language-toggle heading fixed at 1.55rem/700 inline on every page."
-      },
-      "price": {
-        "displayName": "Price and State Numerals",
-        "purpose": "Prices, queue position, and countdown numerals at 2rem/700 tabular."
-      },
-      "button-text": {
-        "displayName": "Button Text",
-        "purpose": "Primary/ghost pill labels at 1rem/700."
-      },
-      "step-title": {
-        "displayName": "Step Title",
-        "purpose": "Step, FAQ, honesty, and add-on titles at 1.05rem/700."
-      },
-      "list-text": {
-        "displayName": "Package List Text",
-        "purpose": "Package ruled-list items at 0.96rem in soft ink."
-      },
-      "reading-small": {
-        "displayName": "Reading Small",
-        "purpose": "Nav links, small buttons, package/step text, and the pen check note at 0.95rem."
-      },
-      "check-text": {
-        "displayName": "Check and Sticky Text",
-        "purpose": "Check buttons and the sticky note at 0.93rem/600 (sticky in ink, checks in soft ink)."
-      },
-      "table-text": {
-        "displayName": "Table and Hint Text",
-        "purpose": "Checked tables, stepper buttons, and hints at 0.9rem tabular where numeric."
-      },
-      "note-small": {
-        "displayName": "Note Small",
-        "purpose": "Language note, errors, and the system banner at 0.92rem."
-      },
-      "figure-coefficient": {
-        "displayName": "Figure Coefficient",
-        "purpose": "SVG coefficient numbers in the SEM figbox: 15px/700 deep berry tabular."
-      },
-      "figure-indicator": {
-        "displayName": "Figure Indicator",
-        "purpose": "SVG indicator labels: 17px/600 fig-indicator."
-      },
-      "figure-name": {
-        "displayName": "Figure Name",
-        "purpose": "SVG construct names: 18px/700 fig-name."
-      },
-      "figure-initial": {
-        "displayName": "Figure Initial",
-        "purpose": "SVG construct initials: 19px/700 white on construct fills."
+        "displayName": "Label",
+        "purpose": "Field labels at 0.94rem/600; nav links and buttons share the semibold small-sans register."
       }
     },
     "shadows": [
       {
-        "name": "tape",
-        "value": "0 2px 5px rgba(23,21,18,.14)",
-        "purpose": "Contact shadow under tape strips (sticky-note tape: 0 2px 4px rgba(23,21,18,.15))."
+        "name": "primary-glow-rest",
+        "value": "0 10px 24px rgba(126, 226, 123, 0.4)",
+        "purpose": "Soft chartreuse glow under the primary button at rest."
       },
       {
-        "name": "header",
-        "value": "0 10px 12px rgba(23,21,18,.16)",
-        "purpose": "Sticky rotated paper header lifted off the desk."
+        "name": "primary-glow-hover",
+        "value": "0 14px 28px rgba(126, 226, 123, 0.5)",
+        "purpose": "Primary button hover, paired with a 1px lift."
       },
       {
-        "name": "photocopy",
-        "value": "0 12px 12px rgba(23,21,18,.18)",
-        "purpose": "SEM photocopy peek behind the checksheet."
+        "name": "current-step-glow",
+        "value": "0 6px 16px rgba(126, 226, 123, 0.45)",
+        "purpose": "Glow under the current timeline step dot only."
       },
       {
-        "name": "band",
-        "value": "0 14px 12px rgba(23,21,18,.18)",
-        "purpose": "Each content band as a taped scrap on the desk."
+        "name": "field-focus-ring",
+        "value": "0 0 0 3px rgba(226, 255, 84, 0.16)",
+        "purpose": "Pale-chartreuse focus halo on fields (zero-offset ring, not elevation)."
       },
       {
-        "name": "figbox",
-        "value": "0 14px 12px rgba(23,21,18,.20)",
-        "purpose": "Taped SEM figure scrap in what-you-get."
-      },
-      {
-        "name": "checksheet",
-        "value": "0 16px 14px rgba(23,21,18,.22)",
-        "purpose": "Hero taped dataset sheet, foreground scrap."
-      },
-      {
-        "name": "sticky-note",
-        "value": "0 14px 28px rgba(23,21,18,.22)",
-        "purpose": "Sticky reminder overlapping the checksheet. Unchanged by the softening pass; the one landing shadow still blurring past 20px."
-      },
-      {
-        "name": "button-primary",
-        "value": "0 12px 18px rgba(103,30,59,.30)",
-        "purpose": "Berry-tinted lift under the primary pill (landing). Migrated pages: 0 12px 24px rgba(103,30,59,.28)."
-      },
-      {
-        "name": "button-on-deep",
-        "value": "0 12px 18px rgba(0,0,0,.25)",
-        "purpose": "Neutral dark lift under the white pill on the berry-deep final band (landing; migrated pages 0 12px 24px rgba(0,0,0,.25)). Colour token final-button-shadow."
-      },
-      {
-        "name": "table-scroll-cue",
-        "value": "inset -18px 0 12px -12px rgba(23,21,18,.25)",
-        "purpose": "Inset right-edge cue signalling horizontal scroll in the checked table when it overflows (landing rgba(23,21,18,.25); migrated pages .28)."
-      },
-      {
-        "name": "button-primary-sheet-page",
-        "value": "0 12px 24px rgba(103,30,59,.28)",
-        "purpose": "Berry-tinted lift under primary pills on the 16 migrated pages."
-      },
-      {
-        "name": "button-on-deep-sheet-page",
-        "value": "0 12px 24px rgba(0,0,0,.25)",
-        "purpose": "White final-band pill lift on migrated pages."
-      },
-      {
-        "name": "sheet-panel-flat",
-        "value": "none",
-        "purpose": "Migrated sheet-page panels (.sheet, panels, summary, figure) carry no shadow; separation is the 1px strong-line edge and ground."
+        "name": "help-pill-shadow",
+        "value": "0 10px 24px rgba(11, 11, 11, 0.25)",
+        "purpose": "Sole neutral shadow, under the fixed help pill at 960px and below."
       }
     ],
     "motion": [
       {
         "name": "ease-standard",
-        "value": "cubic-bezier(.22,1,.36,1)",
-        "purpose": "The one sheet ease: button transitions (.25s), skip-link slide (.25s), FAQ chevron (.3s). Hover lifts the primary pill 1px and tilts it -0.5deg."
+        "value": "0.18s ease",
+        "purpose": "Button transform/box-shadow and FAQ chevron rotation."
       },
       {
-        "name": "figure-draw",
-        "value": "draw 1.5s cubic-bezier(.22,1,.36,1) forwards under .figbox.run (stroke-dasharray 340; path delays 0s, .25s, .45s)",
-        "purpose": "SEM paths draw in once when the figbox is at least 30% visible. Gated by run class and @supports, so the figure rests fully drawn without JavaScript or with reduced motion."
+        "name": "skip-reveal",
+        "value": "top 0.2s ease",
+        "purpose": "Skip-link slide-in on focus."
       },
       {
-        "name": "reduced-motion",
-        "value": "@media (prefers-reduced-motion: reduce) { scroll-behavior: auto; animation: none !important; transition: none !important; }",
-        "purpose": "Kill switch: smooth scrolling, transitions, and the figure draw all stop under reduced motion. Rotations are resting transforms and remain, but nothing depends on motion to be readable or operable."
+        "name": "circuit-dashmove",
+        "value": "dashmove 1.4s linear infinite (stroke-dashoffset to -24)",
+        "purpose": "Live dashed circuit line in illustrations."
+      },
+      {
+        "name": "sparkle-pop",
+        "value": "sparkle-pop 2.6s ease-in-out infinite (scale 1 to 1.18)",
+        "purpose": "Gentle pulse on decorative sparkles. All motion is stilled under prefers-reduced-motion."
       }
     ],
     "breakpoints": [
       {
-        "name": "stack",
-        "value": "900px",
-        "purpose": "Hero/what-you-get/packages/add-ons/rows stack; steps two-across (unequal 1fr 1fr 1.6fr 1fr frame on desktop); both header variants reflow to grid areas brand/menu + chip/cta + nav behind the Menu button; photocopy top -58px width 52%; checksheet tape--tr relocates to bottom-right (bottom -18px, right 26px, width 84px, 4deg); sticky note static at 1.6deg; collagewrap margin-top 64px. Anchor offset becomes scroll-padding-top 124px (landing 140px)."
+        "name": "below-960",
+        "value": "960px",
+        "purpose": "Hero/split/order grids collapse to one column; hero art reorders under actions; help pill appears."
       },
       {
-        "name": "phone",
-        "value": "560px",
-        "purpose": "Steps stack single-column under top hairlines; h1 steps to fixed 1.6rem; tables drop to a 320px minimum width and scroll (landing figbox SVG keeps a 460px minimum with overflow-x auto)."
+        "name": "below-720",
+        "value": "720px",
+        "purpose": "Nav behind menu button; steps and forms single-column; footer stacks."
       }
     ]
   },
@@ -576,381 +214,117 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one filled control: berry pill with arrow, deepens, lifts 1px and tilts -0.5deg on hover. Start-an-order actions only. Landing shadow 0 12px 18px; migrated pages 0 12px 24px rgba(103,30,59,.28). Header/hero use startOrder; final-band and legal-hero primaries use finalOrder (Begin your order).",
-      "html": "<a class=\"ds-btn-primary\" href=\"#start-order\"><span>Start an order</span><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12h15m-6-6 6 6-6 6\"/></svg></a>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;font-weight:700;font-size:1rem;text-decoration:none;border:1px solid transparent;background:#8e2f52;color:#ffffff;box-shadow:0 12px 18px rgba(103,30,59,.30);transition:transform .25s cubic-bezier(.22,1,.36,1),background .25s cubic-bezier(.22,1,.36,1)} .ds-btn-primary:hover{background:#671e3b;color:#ffffff;transform:translateY(-1px) rotate(-.5deg)} .ds-btn-primary:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px}"
+      "description": "Chartreuse fill, black text, soft chartreuse glow - the one main action per view.",
+      "html": "<button class=\"ds-btn-primary\">Start your order <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12h15M13 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;background:var(--accent,#E2FF54);color:var(--ink,#F3F4F6);border:1px solid transparent;border-radius:var(--radius-sm,8px);padding:12px 22px;font-family:var(--font-sans,'Plus Jakarta Sans',system-ui,sans-serif);font-size:0.98rem;font-weight:600;cursor:pointer;box-shadow:0 10px 24px rgba(126,226,123,0.4);transition:transform 0.18s ease,box-shadow 0.18s ease}.ds-btn-primary:hover{transform:translateY(-1px);box-shadow:0 14px 28px rgba(126,226,123,0.5)}.ds-btn-primary:focus-visible{outline:2px solid var(--ink,#F3F4F6);outline-offset:3px}"
     },
     {
-      "name": "Ghost Button",
+      "name": "Secondary Button",
       "kind": "button",
-      "refersTo": "button-ghost",
-      "description": "White pill with strong-line border and berry-ink text; hover border/text deepen to berry. Beside the hero primary. Campus Collage (landing).",
-      "html": "<a class=\"ds-btn-ghost\" href=\"#how-it-works\">See how it works</a>",
-      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font-family:\"Figtree\", system-ui, sans-serif;font-weight:700;font-size:1rem;text-decoration:none;background:#ffffff;color:#5e1a34;border:1px solid #a6a6a6;transition:transform .25s cubic-bezier(.22,1,.36,1),background .25s cubic-bezier(.22,1,.36,1)} .ds-btn-ghost:hover{border-color:#8e2f52;color:#671e3b;transform:translateY(-1px) rotate(-.5deg)} .ds-btn-ghost:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px}"
+      "refersTo": "button-secondary",
+      "description": "Light grey alternative action beside the primary.",
+      "html": "<button class=\"ds-btn-secondary\">See how it works</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;gap:8px;background:var(--surface-alt,#11141D);color:var(--ink,#F3F4F6);border:1px solid var(--line,rgba(255, 255, 255, 0.08));border-radius:var(--radius-sm,8px);padding:12px 22px;font-family:var(--font-sans,'Plus Jakarta Sans',system-ui,sans-serif);font-size:0.98rem;font-weight:600;cursor:pointer;transition:border-color 0.18s ease}.ds-btn-secondary:hover{border-color:var(--ink,#F3F4F6)}.ds-btn-secondary:focus-visible{outline:2px solid var(--ink,#F3F4F6);outline-offset:3px}"
     },
     {
-      "name": "Slot Chip",
+      "name": "Capacity Chip",
       "kind": "chip",
-      "refersTo": "chip",
-      "description": "Berry-tint pill chip with berry-mid border and berry-ink tabular text; always qualified as an example. Inverts to white on the berry-deep final band. Campus Collage (landing).",
-      "html": "<span class=\"ds-chip\">3 slots open · example</span>",
-      "css": ".ds-chip{display:inline-flex;align-items:center;gap:8px;background:#f7e3ec;color:#5e1a34;border:1px solid #b45f7c;border-radius:99px;padding:7px 13px;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;font-size:.88rem;font-weight:700;font-variant-numeric:tabular-nums}"
+      "refersTo": "chip-capacity",
+      "description": "Pale-chartreuse pill whose number renders from assets/config.js; prototype figures are labelled example.",
+      "html": "<span class=\"ds-chip\"><span class=\"ds-chip-dot\"></span>3 slots open · example</span>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;gap:7px;background:var(--accent-tint,rgba(226, 255, 84, 0.16));color:var(--ink,#F3F4F6);border:1px solid var(--accent-line,#E2FF54);border-radius:var(--radius-pill,999px);padding:6px 12px;font-family:var(--font-sans,'Plus Jakarta Sans',system-ui,sans-serif);font-size:0.86rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.ds-chip-dot{width:8px;height:8px;border-radius:50%;background:var(--accent,#E2FF54);border:1px solid var(--ink,#F3F4F6);flex:none}"
     },
     {
-      "name": "Checksheet Collage",
-      "kind": "custom",
-      "refersTo": "checksheet",
-      "description": "Signature hero composition (Campus Collage): photocopy peek behind (z 0), taped checksheet rotated -1.2deg in front (z 2) with ruler, real table, three check buttons and borderless pen check note (transparent ground, italic on landing), CHECKED stampmark straddling the bottom-left corner (z 6), sticky note overlapping (z 3). Replaces the retired Checked Sheet component.",
-      "html": "<div class=\"ds-collagewrap\"><div class=\"ds-photocopy\" aria-hidden=\"true\"></div><div class=\"ds-checksheet\"><span class=\"ds-tape ds-tape--tl\" aria-hidden=\"true\"></span><span class=\"ds-tape ds-tape--tr\" aria-hidden=\"true\"></span><span class=\"ds-stampmark\" aria-hidden=\"true\">CHECKED</span><div class=\"ds-ruler\" aria-hidden=\"true\"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span></div><table class=\"ds-table\"><caption class=\"ds-cap\">Illustrative example — not a real student's data.</caption><thead><tr><th scope=\"col\">Respondent</th><th scope=\"col\">DL1</th><th scope=\"col\">DL2</th><th scope=\"col\">LM1</th><th scope=\"col\">LM2</th><th scope=\"col\">AP1</th><th scope=\"col\">Check</th></tr></thead><tbody><tr><th scope=\"row\">R-001</th><td>5</td><td>4</td><td>5</td><td>4</td><td>5</td><td>OK</td></tr><tr><th scope=\"row\">R-003</th><td>5</td><td>4</td><td class=\"ds-flagged\">—</td><td>4</td><td>5</td><td>Needs attention</td></tr></tbody></table><button type=\"button\" class=\"ds-checkbtn\" aria-pressed=\"true\"><span>One missing value flagged</span></button><p class=\"ds-checknote\">LM1 (column D) is missing for R-003. Add the value, or tell us the question was skipped — we check this with you before any payment.</p></div><aside class=\"ds-stickynote\">Deadline soon? Start with Step 1 — slots are checked live.</aside></div>",
-      "css": ".ds-collagewrap{position:relative;margin-top:6px;font-family:\"Figtree\", system-ui, sans-serif} .ds-photocopy{position:absolute;top:-96px;right:-14px;width:64%;background:#ffffff;border:1px solid #e2e2e2;box-shadow:0 12px 12px rgba(23,21,18,.18);padding:14px;transform:rotate(2.4deg);z-index:0} .ds-checksheet{position:relative;z-index:2;border:1px solid #a6a6a6;border-radius:3px;background:#ffffff;overflow:visible;transform:rotate(-1.2deg);box-shadow:0 16px 14px rgba(23,21,18,.22)} .ds-tape{position:absolute;width:104px;height:26px;background:rgba(225,225,225,.78);box-shadow:0 2px 5px rgba(23,21,18,.14);z-index:5;pointer-events:none} .ds-tape--tl{top:-22px;left:18px;transform:rotate(-4deg)} .ds-tape--tr{top:-22px;right:18px;transform:rotate(5deg)} .ds-stampmark{position:absolute;left:18px;bottom:-16px;z-index:6;border:2px solid #8e2f52;color:#8e2f52;border-radius:5px;padding:4px 10px;font-weight:700;letter-spacing:.14em;font-size:.9rem;transform:rotate(-9deg);opacity:.82;pointer-events:none;background:rgba(255,253,247,.55)} .ds-stickynote{font-style:italic;position:relative;z-index:3;width:210px;margin:-26px 0 0 auto;transform:rotate(2.6deg);background:#ffd84d;color:#171512;font-weight:600;font-size:.93rem;line-height:1.45;padding:16px 16px 14px;box-shadow:0 14px 28px rgba(23,21,18,.22)} .ds-ruler{display:flex;justify-content:space-between;padding:7px 12px;background:#f4f4f2;border-bottom:1px solid #e2e2e2;color:#403b34;font-size:.88rem;font-weight:700;letter-spacing:.08em} .ds-table{border-collapse:collapse;width:100%;min-width:460px;font-size:.9rem;font-variant-numeric:tabular-nums;color:#171512} .ds-cap{text-align:left;color:#6e675d;font-size:.88rem;padding:12px 14px 0} .ds-table th,.ds-table td{border:1px solid #e2e2e2;padding:9px 11px;text-align:center} .ds-table thead th{background:#f4f4f2;color:#403b34;font-weight:700} .ds-table tbody th{background:#f4f4f2;color:#6e675d;font-weight:700;text-align:left} .ds-flagged{position:relative;background:#f7e3ec;color:#5e1a34;font-weight:700} .ds-flagged::after{content:\"\";position:absolute;inset:3px -3px;border:2.5px solid #2456a6;border-radius:50%;transform:rotate(-4deg);pointer-events:none} .ds-checkbtn{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:#f7e3ec;border:1px solid #b45f7c;border-radius:5px;padding:10px 11px;font:inherit;font-size:.93rem;font-weight:600;color:#5e1a34;cursor:pointer} .ds-checkbtn:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px} .ds-checknote{margin:0 12px 14px;padding:12px 14px;border:0;background:transparent;color:#2456a6;font-style:italic;font-weight:600;font-size:.95rem;transform:rotate(-.4deg)} @media (max-width:900px){.ds-collagewrap{margin-top:64px}.ds-photocopy{top:-58px;width:52%}.ds-tape--tr{top:auto;bottom:-18px;right:26px;width:84px;transform:rotate(4deg)}.ds-stickynote{position:static;margin:16px 0 0 auto;transform:rotate(1.6deg)}}"
-    },
-    {
-      "name": "Tape Strip",
-      "kind": "custom",
-      "refersTo": "tape",
-      "description": "Translucent tape material (Campus Collage): base 104x26 strip plus shipped placements — checksheet tl/tr, centred band ::before (112x26), sticky-note ::before (74x22), figbox span. Decorative only. Package cards ship clean with no tape; the .pkg .tape CSS rule is inert (matches no shipped DOM).",
-      "html": "<span class=\"ds-tape\" aria-hidden=\"true\"></span>",
-      "css": ".ds-tape{position:absolute;width:104px;height:26px;background:rgba(225,225,225,.78);box-shadow:0 2px 5px rgba(23,21,18,.14);z-index:5;pointer-events:none}"
-    },
-    {
-      "name": "Sticky Note",
-      "kind": "custom",
-      "refersTo": "sticky-note",
-      "description": "Square-cornered sticky reminder overlapping the checksheet corner, italic, rotated 2.6deg, with its own tape strip. Goes static (no overlap, 1.6deg) at 900px and below. Campus Collage (landing).",
-      "html": "<aside class=\"ds-stickynote\">Deadline soon? Start with Step 1 — slots are checked live.</aside>",
-      "css": ".ds-stickynote{font-style:italic;position:relative;z-index:3;width:210px;margin:-26px 0 0 auto;transform:rotate(2.6deg);background:#ffd84d;color:#171512;font-weight:600;font-size:.93rem;line-height:1.45;padding:16px 16px 14px;box-shadow:0 14px 28px rgba(23,21,18,.22)} .ds-stickynote::before{content:\"\";position:absolute;top:-11px;left:50%;transform:translateX(-50%) rotate(-2deg);width:74px;height:22px;background:rgba(225,225,225,.78);box-shadow:0 2px 4px rgba(23,21,18,.15)} @media (max-width:900px){.ds-stickynote{position:static;margin:16px 0 0 auto;transform:rotate(1.6deg)}}"
-    },
-    {
-      "name": "Photocopy Peek",
-      "kind": "custom",
-      "refersTo": "photocopy",
-      "description": "SEM photocopy scrap peeking behind the checksheet (z 0 under z 2), rotated 2.4deg; aria-hidden decoration with straight fig-branch (#4a443c) branch lines (no curves), gray r6 indicator circles (fig-leaf) and constructs DL berry / LM #a84a68 / AP berry-mid. Shrinks to top -58px / width 52% at 900px and below. Landing only.",
-      "html": "<div class=\"ds-photocopy\" aria-hidden=\"true\"><svg viewBox=\"0 0 300 190\" aria-hidden=\"true\"><path d=\"M24 132 L276 30\" fill=\"none\" stroke=\"#4a443c\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path d=\"M84 78 L66 56M100 74 L94 46M184 50 L204 34M248 34 L266 22\" fill=\"none\" stroke=\"#4a443c\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><circle cx=\"62\" cy=\"52\" r=\"6\" fill=\"#8a8378\"/><circle cx=\"92\" cy=\"40\" r=\"6\" fill=\"#8a8378\"/><circle cx=\"208\" cy=\"32\" r=\"6\" fill=\"#8a8378\"/><circle cx=\"270\" cy=\"20\" r=\"6\" fill=\"#8a8378\"/><circle cx=\"92\" cy=\"98\" r=\"24\" fill=\"#8e2f52\"/><circle cx=\"168\" cy=\"66\" r=\"21\" fill=\"#a84a68\"/><circle cx=\"236\" cy=\"48\" r=\"18\" fill=\"#b45f7c\"/></svg></div>",
-      "css": ".ds-photocopy{position:absolute;top:-96px;right:-14px;width:64%;background:#ffffff;border:1px solid #e2e2e2;box-shadow:0 12px 12px rgba(23,21,18,.18);padding:14px;transform:rotate(2.4deg);z-index:0} @media (max-width:900px){.ds-photocopy{top:-58px;width:52%}}"
-    },
-    {
-      "name": "Stampmark",
-      "kind": "custom",
-      "refersTo": "stampmark",
-      "description": "Rotated CHECKED rubber stamp straddling the checksheet bottom-left corner (left 18px, bottom -16px, -9deg, z 6, aria-hidden, pointer-events none). Distinct from the pill state stamp on migrated pages, which now marks only live/held states (see State Stamp). Landing collage only.",
-      "html": "<span class=\"ds-stampmark\" aria-hidden=\"true\">CHECKED</span>",
-      "css": ".ds-stampmark{position:absolute;left:18px;bottom:-16px;z-index:6;border:2px solid #8e2f52;color:#8e2f52;border-radius:5px;padding:4px 10px;font-weight:700;letter-spacing:.14em;font-size:.9rem;transform:rotate(-9deg);opacity:.82;pointer-events:none;background:rgba(255,253,247,.55)}"
-    },
-    {
-      "name": "Circled Flagged Cell",
-      "kind": "custom",
-      "refersTo": "circled-flagged-cell",
-      "description": "Pen annotation treatment: berry-tint ground with a pen-blue ellipse (::after, 2.5px solid #2456a6, radius 50%, rotate -4deg) circling the missing LM1 value. Replaces the retired inset berry outline. Campus Collage (landing).",
-      "html": "<td class=\"ds-flagged\">—</td>",
-      "css": ".ds-flagged{position:relative;background:#f7e3ec;color:#5e1a34;font-weight:700} .ds-flagged::after{content:\"\";position:absolute;inset:3px -3px;border:2.5px solid #2456a6;border-radius:50%;transform:rotate(-4deg);pointer-events:none}"
-    },
-    {
-      "name": "Rotated Band",
-      "kind": "custom",
-      "refersTo": "band",
-      "description": "Content scrap on the desk: paper/paper2/kraft ground, 3px radius, neutral shadow, centred tape ::before, rotate -0.3deg (even bands +0.3deg). Variants band--cool (paper2) and band--tint (kraft) step the block padding taller to clamp(48px,6vw,76px). Landing only; migrated bands are flat sections inside .sheet.",
-      "html": "<section class=\"ds-band\"><h2>Section title</h2><p>Band copy.</p></section>",
-      "css": ".ds-band{position:relative;background:#ffffff;border:1px solid #a6a6a6;border-radius:3px;box-shadow:0 14px 12px rgba(23,21,18,.18);padding:clamp(34px,5vw,58px) clamp(18px,4vw,44px);margin:clamp(22px,3.5vw,40px) 0;transform:rotate(-.3deg)} .ds-band:nth-of-type(even){transform:rotate(.3deg)} .ds-band::before{content:\"\";position:absolute;top:-13px;left:50%;transform:translateX(-50%) rotate(-2deg);width:112px;height:26px;background:rgba(225,225,225,.78);box-shadow:0 2px 5px rgba(23,21,18,.14);z-index:3;pointer-events:none} .ds-band--cool{background:#f4f4f2} .ds-band--tint{background:#eceae6} .ds-band--cool,.ds-band--tint{padding-top:clamp(48px,6vw,76px);padding-bottom:clamp(48px,6vw,76px)}"
-    },
-    {
-      "name": "Taped Figbox",
-      "kind": "custom",
-      "refersTo": "figbox",
-      "description": "SEM figure pocket as a taped photocopy scrap rotated 1.1deg with a real tape span at top-left; Constructs DL #8e2f52, LM and AP fig-construct #a84a68, fig-leaf indicator circle pairs (r13–17) joined by straight fig-branch lines, sem-paths as straight marker lines (no ellipses or curves in either figure); paths draw in once when 30% visible; scrolls horizontally at 560px and below (SVG min-width 460px). Campus Collage (landing).",
-      "html": "<figure class=\"ds-figbox\"><span class=\"ds-tape\" aria-hidden=\"true\"></span><figcaption class=\"ds-figcap\">Example path model. Coefficients are illustrative, not a real student's results.</figcaption></figure>",
-      "css": ".ds-figbox{position:relative;border:1px solid #a6a6a6;border-radius:3px;background:#ffffff;padding:16px;transform:rotate(1.1deg);box-shadow:0 14px 12px rgba(23,21,18,.20)} .ds-figbox .ds-tape{top:-13px;left:38px;transform:rotate(-5deg)} .ds-figcap{margin:10px 2px 0;color:#6e675d;font-size:.88rem}"
-    },
-    {
-      "name": "Package Card",
+      "name": "Card",
       "kind": "card",
-      "refersTo": "package",
-      "description": "Clean rotated package card (no tape in shipped DOM; .pkg .tape rule inert). Featured Advanced keeps a white ground, 1px berry-mid border (white ground, all pages), +0.5deg (no berry-tint wash). Radius 4px. Campus Collage (landing).",
-      "html": "<article class=\"ds-pkg\"><div class=\"ds-endlabel\"><span>Basic</span><span>Standard model</span><span>Results tables</span></div><div class=\"ds-pkgbody\"><p class=\"ds-pkgname\"><label class=\"ds-pkgchoice\"><input type=\"radio\" name=\"ds-pkg\" checked> Basic</label></p><p class=\"ds-price\">Rp1.000.000 <small>· example</small></p><ul><li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12.5l5 5L20 6.5\"/></svg><span>Core PLS-SEM results</span></li><li><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12.5l5 5L20 6.5\"/></svg><span>Reliability, validity, and path results</span></li></ul></div></article>",
-      "css": ".ds-pkg{position:relative;border:1px solid #a6a6a6;border-radius:4px;background:#ffffff;overflow:hidden;transform:rotate(-.5deg);font-family:\"Figtree\", system-ui, sans-serif;color:#171512} .ds-pkg--adv{border:1px solid #b45f7c;background:#ffffff;transform:rotate(.5deg)} .ds-pkgbody{padding:20px 22px 22px}"
+      "refersTo": "card",
+      "description": "White, 1px hairline border, 12px radius; border turns chartreuse on hover, no shadow.",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">Upload your data</h3><p class=\"ds-card-text\">Send the dataset and model in the format shown on the order page.</p></div>",
+      "css": ".ds-card{background:var(--bg,#090A0F);border:1px solid var(--line,rgba(255, 255, 255, 0.08));border-radius:var(--radius-md,12px);padding:26px;font-family:var(--font-sans,'Plus Jakarta Sans',system-ui,sans-serif);transition:border-color 0.18s ease}.ds-card:hover{border-color:var(--accent-line,#E2FF54)}.ds-card-title{margin:0 0 8px;color:var(--ink,#F3F4F6);font-size:1.22rem;font-weight:550;line-height:1.12;letter-spacing:-0.015em}.ds-card-text{margin:0;color:var(--ink-muted,#8B92A5);font-size:15px;line-height:1.65}"
     },
     {
-      "name": "Add-on Row",
+      "name": "Text Field",
       "kind": "input",
-      "description": "Full-card checkbox label rotated -0.4deg / +0.4deg, radius 4px, native 20px checkbox at accent-color berry, price in berry ink tabular. Campus Collage (landing).",
-      "html": "<label class=\"ds-addon\"><input type=\"checkbox\" checked><span><strong>Written interpretation</strong><span>What the numbers mean, in plain language you can discuss with your supervisor.</span></span><b>+Rp500rb</b></label>",
-      "css": ".ds-addon{display:flex;gap:12px;align-items:flex-start;border:1px solid #a6a6a6;border-radius:4px;background:#ffffff;padding:16px 18px;cursor:pointer;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-addon input{width:20px;height:20px;margin:3px 0 0;accent-color:#8e2f52;flex:none} .ds-addon input:focus-visible{outline:3px solid #8e2f52;outline-offset:2px} .ds-addon strong{display:block;font-size:1.02rem} .ds-addon span span{display:block;color:#403b34;font-size:.94rem;margin-top:3px} .ds-addon b{margin-left:auto;flex:none;font-variant-numeric:tabular-nums;color:#5e1a34}"
+      "refersTo": "input-text",
+      "description": "Grey resting fill that flips white with an ink border and pale-chartreuse ring on focus.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-email\">Email</label><input class=\"ds-field-input\" id=\"ds-email\" type=\"email\" placeholder=\"you@example.com\"></div>",
+      "css": ".ds-field{display:grid;gap:7px;font-family:var(--font-sans,'Plus Jakarta Sans',system-ui,sans-serif)}.ds-field-label{color:var(--ink,#F3F4F6);font-weight:600;font-size:0.94rem}.ds-field-input{width:100%;background:var(--surface-alt,#11141D);border:1px solid var(--line,rgba(255, 255, 255, 0.08));border-radius:var(--radius-sm,8px);padding:12px 14px;font:inherit;font-size:0.97rem;color:var(--ink,#F3F4F6);caret-color:var(--ink,#F3F4F6)}.ds-field-input:focus{background:var(--bg,#090A0F);border-color:var(--ink,#F3F4F6);outline:none;box-shadow:0 0 0 3px var(--accent-tint,rgba(226, 255, 84, 0.16))}"
     },
     {
-      "name": "Total Bar",
+      "name": "Navigation Link",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Muted pill link; hover fills light grey, current page is ink text only.",
+      "html": "<a class=\"ds-nav-link\" href=\"#\" aria-current=\"page\">Services</a>",
+      "css": ".ds-nav-link{display:inline-flex;color:var(--ink-muted,#8B92A5);text-decoration:none;font-family:var(--font-sans,'Plus Jakarta Sans',system-ui,sans-serif);font-weight:550;font-size:0.95rem;padding:8px 11px;border-radius:var(--radius-pill,999px)}.ds-nav-link:hover{background:var(--surface-alt,#11141D);color:var(--ink,#F3F4F6)}.ds-nav-link[aria-current='page']{color:var(--ink,#F3F4F6)}.ds-nav-link:focus-visible{outline:2px solid var(--ink,#F3F4F6);outline-offset:3px}"
+    },
+    {
+      "name": "Order Step Dot",
       "kind": "custom",
-      "refersTo": "total-bar",
-      "description": "Paper2 total bar, radius 4px; live total in berry ink tabular flanked by label and example slot chip. Campus Collage (landing).",
-      "html": "<div class=\"ds-totalbar\"><span>Example total (Basic)</span><strong>Rp1.000.000</strong><span class=\"ds-chip\">3 slots open · example</span></div>",
-      "css": ".ds-totalbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid #a6a6a6;border-radius:4px;background:#f4f4f2;padding:14px 18px;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;font-variant-numeric:tabular-nums;color:#171512} .ds-totalbar strong{font-size:1.3rem;color:#5e1a34} .ds-totalbar .ds-chip{display:inline-flex;align-items:center;background:#f7e3ec;color:#5e1a34;border:1px solid #b45f7c;border-radius:99px;padding:7px 13px;font-size:.88rem;font-weight:700}"
+      "description": "Stepper pill: circled number; current step fills chartreuse with ink border.",
+      "html": "<span class=\"ds-step-dot current\"><span class=\"ds-step-n\">2</span>Your model</span>",
+      "css": ".ds-step-dot{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line,rgba(255, 255, 255, 0.08));background:var(--bg,#090A0F);border-radius:var(--radius-pill,999px);padding:8px 14px 8px 9px;font-family:var(--font-sans,'Plus Jakarta Sans',system-ui,sans-serif);font-size:0.9rem;font-weight:600;color:var(--ink-muted,#8B92A5)}.ds-step-dot.current{color:var(--ink,#F3F4F6);border-color:var(--ink,#F3F4F6)}.ds-step-n{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line,rgba(255, 255, 255, 0.08));font-variant-numeric:tabular-nums}.ds-step-dot.current .ds-step-n{background:var(--accent,#E2FF54);border-color:var(--ink,#F3F4F6);color:var(--ink,#F3F4F6)}"
     },
     {
-      "name": "FAQ Accordion Item",
+      "name": "FAQ Item",
       "kind": "custom",
-      "description": "Hairline-divided FAQ item; pen-blue chevron (Campus Collage) rotates 180deg when expanded; independent aria toggles. Interaction unchanged from prior world. Noscript fallback shows every answer with JavaScript off.",
-      "html": "<div class=\"ds-faqitem\"><button type=\"button\" class=\"ds-faq-q\" aria-expanded=\"true\" aria-controls=\"ds-fa1\"><span>Do I need SmartPLS myself?</span><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></button><div class=\"ds-faq-a\" id=\"ds-fa1\"><p>No. You send the dataset you already collected and your model; we run SmartPLS and deliver only the results. The software itself never goes to customers.</p></div></div>",
-      "css": ".ds-faqitem{border-bottom:1px solid #e2e2e2;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif} .ds-faq-q{width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;background:none;border:0;padding:19px 4px;font:inherit;font-weight:700;font-size:1.05rem;color:#171512;cursor:pointer;text-align:left} .ds-faq-q svg{width:1.05em;height:1.05em;color:#2456a6;transition:transform .3s cubic-bezier(.22,1,.36,1)} .ds-faq-q[aria-expanded=\"true\"] svg{transform:rotate(180deg)} .ds-faq-q:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px} .ds-faq-a{padding:0 4px 20px;color:#403b34;max-width:68ch} .ds-faq-a p{margin:0}"
-    },
-    {
-      "name": "Language Toggle",
-      "kind": "custom",
-      "refersTo": "language-segment-active",
-      "description": "EN/ID segmented pill frame rotated -0.6deg at the page bottom; pressed segment fills berry. EN default, words-only switch, remembered locally. Campus Collage (landing).",
-      "html": "<div class=\"ds-seg\" role=\"group\" aria-label=\"Language / Bahasa\"><button type=\"button\" aria-pressed=\"true\">EN</button><button type=\"button\" aria-pressed=\"false\">ID</button></div>",
-      "css": ".ds-seg{display:inline-flex;border:1px solid #a6a6a6;border-radius:99px;padding:4px;background:#ffffff;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif} .ds-seg button{border:0;background:transparent;font:inherit;font-weight:700;padding:9px 26px;border-radius:99px;cursor:pointer;color:#403b34} .ds-seg button[aria-pressed=\"true\"]{background:#8e2f52;color:#ffffff} .ds-seg button:focus-visible{outline:3px solid #8e2f52;outline-offset:2px}"
-    },
-    {
-      "name": "Kraft Honesty Band",
-      "kind": "custom",
-      "refersTo": "honesty-band",
-      "description": "band--tint kraft honesty scrap with centred tape and deepened berry hairlines rgba(103,30,59,.28); carries the reported-as-is promise. Campus Collage (landing).",
-      "html": "<section class=\"ds-band ds-band--tint\"><h2>Our honesty promise</h2></section>",
-      "css": ".ds-band--tint{background:#eceae6} .ds-honlist{border-top:1px solid rgba(103,30,59,.28)} .ds-honrow{border-bottom:1px solid rgba(103,30,59,.28)} .ds-band--tint{padding-top:clamp(48px,6vw,76px);padding-bottom:clamp(48px,6vw,76px)}"
-    },
-    {
-      "name": "Berry Final Sheet",
-      "kind": "custom",
-      "refersTo": "final-band",
-      "description": "Closing berry-deep band scrap rotated -0.5deg with white button/chip and white focus ring; CTA uses the finalOrder label (Begin your order / Mulai order kamu). Landing only; migrated pages with a final band use the flat band with the same label and a 24px-blur button shadow. Campus Collage (landing).",
-      "html": "<section class=\"ds-band ds-final\"><h2>Ready to process your data?</h2><p>Start with a package and a real slot check.</p></section>",
-      "css": ".ds-final{background:#671e3b;color:#ffffff;border-color:#671e3b;transform:rotate(-.5deg)} .ds-final p{color:#ffffff} .ds-final :focus-visible{outline-color:#ffffff} .ds-final .ds-btn{box-shadow:0 12px 18px rgba(0,0,0,.25)}"
-    },
-    {
-      "name": "Stepper Pill",
-      "kind": "button",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Pesan order stepper: pill step button with a numbered circle; aria-current=step fills berry tint, done keeps a berry-mid border, disabled locks steps in full-capacity mode at the shipped 0.85 opacity override.",
-      "html": "<ol class=\"ds-stepper\"><li><button type=\"button\" class=\"ds-stepbtn ds-done\"><span class=\"ds-stepn\">1</span><span>Package</span></button></li><li><button type=\"button\" class=\"ds-stepbtn\" aria-current=\"step\"><span class=\"ds-stepn\">2</span><span>Your details</span></button></li><li><button type=\"button\" class=\"ds-stepbtn\" disabled><span class=\"ds-stepn\">3</span><span>Model</span></button></li></ol>",
-      "css": ".ds-stepper{list-style:none;display:flex;gap:6px;flex-wrap:wrap;margin:0;padding:0;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif} .ds-stepbtn{display:inline-flex;gap:8px;align-items:center;border:1px solid #a6a6a6;background:#ffffff;border-radius:99px;padding:6px 13px 6px 6px;font:inherit;font-weight:600;font-size:.9rem;color:#403b34;cursor:pointer} .ds-stepbtn .ds-stepn{display:inline-flex;width:26px;height:26px;align-items:center;justify-content:center;border-radius:50%;background:#f7e3ec;color:#5e1a34;font-weight:700;border:1px solid #b45f7c;font-size:.88rem;font-variant-numeric:tabular-nums} .ds-stepbtn[aria-current=\"step\"]{background:#f7e3ec;border-color:#8e2f52;color:#5e1a34} .ds-stepbtn.ds-done{color:#5e1a34;border-color:#b45f7c} .ds-stepbtn:disabled{opacity:.55;cursor:not-allowed} .ds-stepbtn:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px}"
-    },
-    {
-      "name": "Form Field",
-      "kind": "input",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Pesan field: bold label, full-width control, muted hint, berry-deep error; aria-invalid takes a berry-deep border with a berry-tint outline. Required is aria-required plus aria-describedby, with no visual asterisk.",
-      "html": "<div class=\"ds-field\"><label for=\"ds-f-email\">Email</label><input id=\"ds-f-email\" type=\"email\" value=\"name@example\" aria-required=\"true\" aria-describedby=\"ds-hint-email ds-err-email\" aria-invalid=\"true\"><p class=\"ds-hint\" id=\"ds-hint-email\">Your order ID and status lookups use this email.</p><p class=\"ds-err\" id=\"ds-err-email\">Enter a valid email address.</p><label class=\"ds-checkline\"><input type=\"checkbox\" checked><span>This data contains no respondent names or direct identities.</span></label></div>",
-      "css": ".ds-field{font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-field label{display:block;font-weight:700;margin-bottom:7px;color:#171512} .ds-field input[type=\"email\"]{width:100%;border:1px solid #a6a6a6;border-radius:4px;padding:11px 12px;font:inherit;background:#ffffff;color:#171512} .ds-field input:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px} .ds-field input[aria-invalid=\"true\"]{border-color:#671e3b;outline:2px solid #f7e3ec} .ds-hint{color:#403b34;font-size:.9rem;margin:6px 0 0} .ds-err{color:#671e3b;font-weight:600;font-size:.92rem;margin:7px 0 0} .ds-field label.ds-checkline{display:flex;gap:11px;align-items:flex-start;padding:10px 0;margin-bottom:0;font-weight:600;color:#403b34;cursor:pointer} .ds-checkline input{width:20px;height:20px;accent-color:#8e2f52;flex:none;margin-top:2px}"
-    },
-    {
-      "name": "Hypothesis Row",
-      "kind": "input",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Pesan hypothesis repeater row: from and to construct inputs, a direction select, and a small ghost remove button; clones on add and collapses to two columns at 700px and below.",
-      "html": "<div class=\"ds-hyporow\"><div><label for=\"ds-hypo-from-1\">From construct</label><input id=\"ds-hypo-from-1\" type=\"text\"></div><div><label for=\"ds-hypo-to-1\">To construct</label><input id=\"ds-hypo-to-1\" type=\"text\"></div><div><label for=\"ds-hypo-dir-1\">Direction</label><select id=\"ds-hypo-dir-1\"><option>Positive</option><option>Negative</option></select></div><button type=\"button\" class=\"ds-hypo-remove\">Remove</button></div>",
-      "css": ".ds-hyporow{display:grid;grid-template-columns:1fr 1fr 150px auto;gap:10px;margin-bottom:10px;align-items:start;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-hyporow label{display:block;font-weight:700;margin-bottom:7px} .ds-hyporow input,.ds-hyporow select{width:100%;border:1px solid #a6a6a6;border-radius:4px;padding:11px 12px;font:inherit;background:#ffffff;color:#171512} .ds-hyporow input:focus-visible,.ds-hyporow select:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px} .ds-hypo-remove{display:inline-flex;align-items:center;border:1px solid #a6a6a6;background:#ffffff;color:#5e1a34;border-radius:99px;padding:9px 18px;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer} .ds-hypo-remove:hover{border-color:#8e2f52;color:#671e3b}"
-    },
-    {
-      "name": "Dropzone",
-      "kind": "custom",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Pesan dataset dropzone: dashed cool-sheet panel whose label wraps a visually-hidden-but-focusable file input; the drag state turns berry, and focus-within rings the whole dropzone for keyboard use.",
-      "html": "<label class=\"ds-dropzone\"><input type=\"file\" class=\"ds-vhinput\" aria-describedby=\"ds-file-summary\"><span>Tap to choose a file, or drop it here</span><small>Excel (.xlsx) or CSV · size limit shown by the page config</small></label><p class=\"ds-hint\" id=\"ds-file-summary\">No file chosen yet.</p>",
-      "css": ".ds-dropzone{position:relative;display:block;border:2px dashed #a6a6a6;border-radius:4px;background:#f4f4f2;padding:28px 18px;text-align:center;cursor:pointer;color:#403b34;font-weight:600;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif} .ds-dropzone.ds-drag{border-color:#8e2f52;background:#f7e3ec} .ds-vhinput{position:absolute;width:1px;height:1px;opacity:.01} .ds-dropzone:focus-within{outline:3px solid #8e2f52;outline-offset:2px} .ds-dropzone small{display:block;font-weight:400;color:#403b34;margin-top:6px}"
-    },
-    {
-      "name": "Capacity Box",
-      "kind": "custom",
-      "description": "Migrated white-token system: pesan capacity message as a borderless tint strip (no border, no radius, --band kraft ground, berry-ink text) carrying the slot tally or the data-not-collected stop message.",
-      "html": "<div class=\"ds-capbox\"><p>Slots open in this example — ordering proceeds normally.</p></div>",
-      "css": ".ds-capbox{border:0;border-radius:0;background:#eceae6;padding:14px 16px;margin:0 0 18px;font-weight:600;color:#5e1a34;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif} .ds-capbox p{margin:0}"
-    },
-    {
-      "name": "Review Row",
-      "kind": "custom",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Pesan review row: term left in soft ink, value right-aligned, and an underlined berry-ink Edit button returning to the owning step.",
-      "html": "<dl class=\"ds-review\"><div class=\"ds-reviewrow\"><dt>Package</dt><dd><span>Basic · example total</span> <button type=\"button\" class=\"ds-editbtn\">Edit</button></dd></div><div class=\"ds-reviewrow\"><dt>Contact</dt><dd><span>name@example</span> <button type=\"button\" class=\"ds-editbtn\">Edit</button></dd></div></dl>",
-      "css": ".ds-review{margin:0;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif} .ds-reviewrow{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid #e2e2e2;align-items:baseline} .ds-reviewrow dt{font-weight:700;color:#403b34;flex:none} .ds-reviewrow dd{margin:0;text-align:right;color:#171512} .ds-editbtn{border:0;background:none;color:#5e1a34;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:2px 4px;flex:none} .ds-editbtn:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px}"
-    },
-    {
-      "name": "Price Summary",
-      "kind": "custom",
-      "description": "Migrated white-token system (flat, no shadow): pesan price summary, sticky aside on desktop; at 900px and below an in-flow collapsible bar at the form top whose toggle shows the Price summary label only (no amount in the toggle), body hidden unless open — never a fixed bottom sheet or overlay.",
-      "html": "<aside class=\"ds-summary\"><button type=\"button\" class=\"ds-summarytoggle\" aria-expanded=\"false\" aria-controls=\"ds-summary-body\"><span>Price summary</span><strong>Rp1.000.000 · example</strong></button><div class=\"ds-summarybody\" id=\"ds-summary-body\"><div class=\"ds-sumrow\"><span>Package</span><b>Basic · Rp1.000.000 · example</b></div><div class=\"ds-sumtotal\"><span>Example total</span><strong>Rp1.000.000</strong></div></div></aside>",
-      "css": ".ds-summary{border:1px solid #a6a6a6;border-radius:4px;background:#ffffff;position:sticky;top:96px;overflow:hidden;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-summarytoggle{display:none} .ds-summarybody{padding:16px 18px} .ds-sumrow{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #e2e2e2;font-size:.95rem} .ds-sumrow b{font-variant-numeric:tabular-nums;text-align:right} .ds-sumtotal{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:14px 0 4px} .ds-sumtotal strong{font-size:1.35rem;color:#5e1a34;font-variant-numeric:tabular-nums} @media (max-width:900px){.ds-summary{position:static;width:100%;box-shadow:none} .ds-summarytoggle{display:flex;justify-content:space-between;align-items:center;width:100%;background:#ffffff;border:0;padding:14px 16px;font:inherit;font-weight:700;color:#171512;cursor:pointer} .ds-summarybody{display:none;max-height:52vh;overflow:auto;border-top:1px solid #e2e2e2} .ds-summary.ds-open .ds-summarybody{display:block}}"
-    },
-    {
-      "name": "State Stamp",
-      "kind": "chip",
-      "description": "Migrated white-token system: pill state label (99px, 5px 13px, 0.88rem/700 uppercase). Berry only above counters or paragraphs on live or draft surfaces (Waiting above the waiting-list position, Reserved above the klaim countdown, Awaiting payment above the bayar countdown, Discord above the komunitas join paragraph, Draft above each legal draft paragraph); neutral only for pesanan Paid above the order-id row (plus the 404 banner Example, berry, beside its message). Stamp-less everywhere else (kontak channels, bayar outcomes, pesanan fix panel, status alerts and timeline, cara-kerja meta, 404 syspanels) — headings and words carry state. The dashed loop treatment remains CSS-only: no shipped element wears it. Non-interactive.",
-      "html": "<span class=\"ds-stamp ds-stamp--berry\">Reserved</span> <span class=\"ds-stamp\">Paid</span>",
-      "css": ".ds-stamp{display:inline-block;border:1px solid #a6a6a6;border-radius:99px;padding:5px 13px;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;font-size:.88rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#403b34;background:#f4f4f2} .ds-stamp--berry{background:#f7e3ec;border-color:#b45f7c;color:#5e1a34}"
-    },
-    {
-      "name": "Status Panel",
-      "kind": "custom",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Waiting-list joined panel on the cool band: berry Waiting stamp, large tabular position number, demo-labelled hint and rows, ghost Leave action. Panel shell (32px padding, flat, no shadow) is shared by every waiting state; only the joined panel carries the berry Waiting stamp, the position numeral sets at 2rem/700 berry ink.",
-      "html": "<div class=\"ds-statuspanel\"><span class=\"ds-stamp ds-stamp--berry\">Waiting</span><p class=\"ds-poswrap\"><span class=\"ds-poslabel\">Your position (example)</span><strong class=\"ds-posnum\">3</strong></p><p class=\"ds-hint\">Prototype demo values — real position comes from the live queue.</p><p class=\"ds-panelactions\"><button type=\"button\" class=\"ds-btn-ghoststate\">Leave the waiting list</button></p></div>",
-      "css": ".ds-statuspanel{border:1px solid #a6a6a6;border-radius:4px;background:#ffffff;padding:32px;box-shadow:none;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-stamp{display:inline-block;border:1px solid #a6a6a6;border-radius:99px;padding:5px 13px;font-size:.88rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#403b34;background:#f4f4f2} .ds-stamp--berry{background:#f7e3ec;border-color:#b45f7c;color:#5e1a34} .ds-poswrap{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:16px 0 4px} .ds-poslabel{font-weight:700;color:#403b34} .ds-posnum{font-size:2.6rem;font-weight:700;color:#5e1a34;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1} .ds-hint{color:#403b34;font-size:.9rem;margin:6px 0 0} .ds-panelactions{margin:20px 0 0} .ds-btn-ghoststate{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font:inherit;font-weight:700;font-size:1rem;cursor:pointer;border:1px solid #a6a6a6;background:#ffffff;color:#5e1a34;transition:border-color .25s cubic-bezier(.22,1,.36,1),color .25s cubic-bezier(.22,1,.36,1)} .ds-btn-ghoststate:hover{border-color:#8e2f52;color:#671e3b} .ds-btn-ghoststate:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px}"
-    },
-    {
-      "name": "Claim Panel",
-      "kind": "custom",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Klaim reserved-offer panel: berry Reserved stamp, large tabular countdown (numbers only, separate label, no live region), reserved-offer summary rows reusing the Price Summary pattern, and the primary Continue action. Amounts and window are prototype examples only. Flat 32px shell (no shadow); only the valid panel carries the berry Reserved stamp; countdown numeral at 2rem/700.",
-      "html": "<div class=\"ds-claimpanel\"><span class=\"ds-stamp ds-stamp--berry\">Reserved</span><p class=\"ds-countwrap\"><span class=\"ds-countlabel\">Time left to claim</span><strong class=\"ds-countnum\">48:00:00</strong></p><p class=\"ds-hint\">Claim by — (example window)</p><div class=\"ds-sumrow\"><span>Package</span><b>Basic · example amount</b></div><div class=\"ds-sumrow\"><span>Written interpretation</span><b>example amount</b></div><div class=\"ds-sumtotal\"><span>Example total</span><strong>example</strong></div><p class=\"ds-hint\">Prototype figures from the example config — the real offer comes from the live queue and pricing.</p><p class=\"ds-panelactions\"><a class=\"ds-btn-claim\" href=\"#continue\">Continue to data upload</a></p></div>",
-      "css": ".ds-claimpanel{border:1px solid #a6a6a6;border-radius:4px;background:#ffffff;padding:32px;box-shadow:none;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-stamp{display:inline-block;border:1px solid #a6a6a6;border-radius:99px;padding:5px 13px;font-size:.88rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#403b34;background:#f4f4f2} .ds-stamp--berry{background:#f7e3ec;border-color:#b45f7c;color:#5e1a34} .ds-countwrap{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:18px 0 6px} .ds-countlabel{font-weight:700;color:#403b34} .ds-countnum{font-size:2.4rem;font-weight:700;letter-spacing:-.02em;color:#5e1a34;font-variant-numeric:tabular-nums;line-height:1} .ds-hint{color:#403b34;font-size:.9rem;margin:6px 0 0} .ds-sumrow{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #e2e2e2;font-size:.97rem} .ds-sumrow b{font-variant-numeric:tabular-nums;text-align:right} .ds-sumtotal{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:14px 0 2px} .ds-sumtotal strong{font-size:1.35rem;color:#5e1a34;font-variant-numeric:tabular-nums} .ds-panelactions{margin:18px 0 0} .ds-btn-claim{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font-weight:700;font-size:1rem;text-decoration:none;border:1px solid transparent;background:#8e2f52;color:#ffffff;box-shadow:0 12px 24px rgba(103,30,59,.28);transition:transform .25s cubic-bezier(.22,1,.36,1),background .25s cubic-bezier(.22,1,.36,1)} .ds-btn-claim:hover{background:#671e3b;color:#ffffff;transform:translateY(-1px)} .ds-btn-claim:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px}"
-    },
-    {
-      "name": "Method Card",
-      "kind": "input",
-      "description": "Migrated white-token system: bayar payment-method row inside the flattened payment panel (borderless label row, 10px 4px); :has(input:checked) takes the berry-tint ground, and where :has is unsupported the native radio checked state still shows the selection.",
-      "html": "<label class=\"ds-method\"><input type=\"radio\" name=\"ds-paymethod\" checked><span><strong>QRIS</strong><span>Scan with any e-wallet or banking app (demo option).</span></span></label>",
-      "css": ".ds-method{display:flex;gap:12px;align-items:flex-start;border:0;background:transparent;padding:10px 4px;cursor:pointer;margin-bottom:12px;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-method:has(input:checked){border-color:#8e2f52;background:#f7e3ec} .ds-method input{width:20px;height:20px;accent-color:#8e2f52;flex:none;margin-top:2px} .ds-method input:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px} .ds-method strong{display:block} .ds-method span span{display:block;color:#403b34;font-size:.94rem;margin-top:2px}"
-    },
-    {
-      "name": "Manual Transfer Box",
-      "kind": "custom",
-      "description": "Migrated white-token system: bayar manual-transfer wrapper merged into the proof zone — borderless and transparent (no nested box), holding the exact-amount line with tabular numerals, the transfer-note hint, and the proof-zone label it flows into; revealed only while the manual method is checked.",
-      "html": "<div class=\"ds-manualbox\"><p><span>Transfer exactly</span> <strong>example amount</strong> <span>(demo unique amount)</span></p><p class=\"ds-hint\">Use your order ID as the transfer note.</p></div>",
-      "css": ".ds-manualbox{border:0;background:transparent;padding:0;margin:4px 0 16px;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-manualbox p{margin:0} .ds-manualbox strong{font-variant-numeric:tabular-nums} .ds-manualbox .ds-hint{color:#6e675d;font-size:.9rem;margin:6px 0 0}"
-    },
-    {
-      "name": "Proof Zone",
-      "kind": "custom",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Bayar payment-proof zone: the pesan dropzone focus pattern reused for payment proof — the label wraps a visually-hidden-but-focusable file input and :focus-within rings the whole zone for keyboard use. Prototype shows the chosen filename only and claims no real upload.",
-      "html": "<label class=\"ds-proofzone\"><input type=\"file\" class=\"ds-vhinput\"><span>Tap to upload payment proof (demo)</span></label>",
-      "css": ".ds-proofzone{display:block;position:relative;border:2px dashed #a6a6a6;border-radius:4px;background:#ffffff;padding:20px 16px;text-align:center;cursor:pointer;color:#403b34;font-weight:600;margin-top:10px;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif} .ds-proofzone:focus-within{outline:3px solid #8e2f52;outline-offset:2px} .ds-vhinput{position:absolute;width:1px;height:1px;opacity:.01}"
-    },
-    {
-      "name": "Still-Needed Panel",
-      "kind": "custom",
-      "description": "Migrated white-token system: Pesanan still-needed panel below the receipt: --band (kraft) ground with a 1px berry-mid border at 4px corners in the base rule, superseded by a final border:0/radius:0 rule appended at the end of the main stylesheet so the panel renders borderless with square corners with JS on — heading first with no stamp (the Needs-fix stamp is gone; the heading carries the state), explanatory copy, and a ghost re-upload action; in production the exact fix and re-upload link appear here (demo data-check issue in the prototype), shown only when a fix is needed before processing. Flat 16px 18px callout.",
-      "html": "<div class=\"ds-fixpanel\"><h3>One data fix is needed first (demo)</h3><p>Demo data-check issue: one column needs a header label before processing can start. In production the exact fix appears here with a re-upload link - nothing is processed until your data passes the check.</p><p class=\"ds-fixactions\"><a class=\"ds-btn-ghostfix\" href=\"#fix-and-reupload\">Fix and re-upload (demo)</a></p></div>",
-      "css": ".ds-fixpanel{border:1px solid #b45f7c;background:#eceae6;border-radius:4px;padding:16px 18px;margin-top:18px;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-stamp{display:inline-block;border:1px solid #a6a6a6;border-radius:99px;padding:5px 13px;font-size:.88rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#403b34;background:#f4f4f2} .ds-stamp--berry{background:#f7e3ec;border-color:#b45f7c;color:#5e1a34} .ds-fixpanel h3{margin:14px 0 8px} .ds-fixpanel p{margin:0;color:#403b34} .ds-fixpanel .ds-fixactions{margin:16px 0 0} .ds-btn-ghostfix{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font-weight:700;font-size:1rem;text-decoration:none;border:1px solid #a6a6a6;background:#ffffff;color:#5e1a34;transition:border-color .25s cubic-bezier(.22,1,.36,1),color .25s cubic-bezier(.22,1,.36,1)} .ds-btn-ghostfix:hover{border-color:#8e2f52;color:#671e3b} .ds-btn-ghostfix:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px} .ds-fixpanel{border:0;border-radius:0}"
-    },
-    {
-      "name": "Draft Panel",
-      "kind": "custom",
-      "description": "Migrated white-token system (flat panel, square corners in the shipped rendering, no shadow): Legal prototype draft panel (syarat/privasi/kebijakan): --band (kraft) ground with a berry-mid border in the base rule, the documented berry Draft stamp over one soft-ink paragraph stating the DRAFT wording contract - final text is published openly before orders open, and still-open numbers are named in place, never invented. Prototype wording only, not final legal text. Flat 16px 18px callout on --band; berry Draft stamp sits above the paragraph (no heading). The flattened final override (border:0, border-top:3px solid berry-mid, radius:0), appended at the end of each legal page's main stylesheet, supersedes the bordered base rule and applies with JS on, so the panel renders borderless apart from its 3px berry-mid top border with square corners.",
-      "html": "<div class=\"ds-draftpanel\"><span class=\"ds-stamp ds-stamp--berry\">Draft</span><p>Draft — final text is published openly before orders open. This prototype page shows the agreed structure and the rules that are already settled.</p></div>",
-      "css": ".ds-draftpanel{border:1px solid #b45f7c;background:#eceae6;border-radius:4px;padding:16px 18px;margin-bottom:22px;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif} .ds-stamp{display:inline-block;border:1px solid #a6a6a6;border-radius:99px;padding:5px 13px;font-size:.88rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#403b34;background:#f4f4f2} .ds-stamp--berry{background:#f7e3ec;border-color:#b45f7c;color:#5e1a34} .ds-draftpanel p{margin:10px 0 0;color:#403b34} .ds-draftpanel{border:0;border-top:3px solid #b45f7c;border-radius:0}"
-    },
-    {
-      "name": "Contents Chips",
-      "kind": "chip",
-      "refersTo": "chip",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Legal contents row: the documented pill chip worn as anchors under the On-this-page heading, one chip per clause linking to its clause heading id; anchored headings carry scroll-margin-top 96px so the sticky header never covers them (the margin lives on the clause heading, not the chip).",
-      "html": "<nav class=\"ds-toc\" aria-label=\"Contents\"><a class=\"ds-chip\" href=\"#s1\">Scope of service</a><a class=\"ds-chip\" href=\"#s2\">Your responsibilities</a><a class=\"ds-chip\" href=\"#s3\">Changes and contact</a></nav>",
-      "css": ".ds-toc{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px;font-family:\"Figtree\", system-ui, sans-serif} .ds-toc a{text-decoration:none} .ds-chip{display:inline-flex;align-items:center;gap:8px;background:#f7e3ec;color:#5e1a34;border:1px solid #b45f7c;border-radius:99px;padding:7px 13px;font-size:.88rem;font-weight:700;font-variant-numeric:tabular-nums;text-decoration:none} .ds-chip:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px}"
-    },
-    {
-      "name": "Channel Panel",
-      "kind": "custom",
-      "description": "Migrated white-token system: kontak channels as stacked divider rows (WhatsApp and Email plain top-hairline rows) with the Discord/community channel as the featured card (1px berry-mid border, white, 4px corners). No channel carries a stamp — the featured card's berry Community stamp is gone and its heading, copy, and primary action carry availability in words; forthcoming actions (WhatsApp, Email) are genuinely disabled berry-tint pills.",
-      "html": "<div class=\"ds-changrid\"><article class=\"ds-chanpanel\"><h3>WhatsApp</h3><p>Our WhatsApp number is published here with the live order flow. Until then this button stays honestly disabled — no invented number.</p><button type=\"button\" class=\"ds-btn-chan-disabled\" disabled>WhatsApp opens here once published (prototype)</button></article><article class=\"ds-chanpanel\"><h3>Email</h3><p>Our email address is published here with the live order flow. Until then this button stays honestly disabled — no invented address.</p><button type=\"button\" class=\"ds-btn-chan-disabled\" disabled>Email opens here once published (prototype)</button></article><article class=\"ds-chanpanel\"><h3>Discord community</h3><p>Works today: updates and student Q&amp;A. Datasets and personal data never go there — order questions include your order ID.</p><a class=\"ds-btn-chan-primary\" href=\"#community\">Go to the community</a></article></div>",
-      "css": ".ds-changrid{display:grid;grid-template-columns:1fr;gap:0;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-chanpanel{border:0;border-top:1px solid #e2e2e2;border-radius:0;background:transparent;padding:20px 4px} .ds-chanpanel:nth-child(3){border:1px solid #b45f7c;background:#ffffff;padding:22px;margin-top:18px;border-radius:4px} .ds-chanpanel h3{margin:14px 0 8px;font-size:1.18rem;color:#171512} .ds-chanpanel p{margin:0 0 16px;color:#403b34} .ds-btn[disabled]{background:#f7e3ec;color:#5e1a34;border:1px solid #b45f7c;cursor:not-allowed}"
-    },
-    {
-      "name": "Contact Form Panel",
-      "kind": "custom",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): Kontak form panel composing the documented Pesan field primitives unchanged (field, hint, err, aria-invalid berry-deep border with berry-tint outline, focus to first invalid on submit, demo success swap); the message textarea stands at 110px here versus 84px on pesan. The demo note sits under the submit button before submission — prototype only, nothing is sent. Flat 32px panel (no shadow).",
-      "html": "<div class=\"ds-formpanel\"><div class=\"ds-field\"><label for=\"ds-c-email\">Email</label><input id=\"ds-c-email\" type=\"email\" value=\"name@example\" aria-required=\"true\" aria-describedby=\"ds-c-err\" aria-invalid=\"true\"><p class=\"ds-err\" id=\"ds-c-err\">Enter a valid email address.</p></div><div class=\"ds-field\"><label for=\"ds-c-message\">Message</label><textarea id=\"ds-c-message\" aria-required=\"true\" aria-describedby=\"ds-c-err-message\"></textarea><p class=\"ds-err\" id=\"ds-c-err-message\" hidden>Write your message.</p></div><button type=\"submit\" class=\"ds-btn-send\">Send a message</button><p class=\"ds-hint\">Prototype form — submitting shows a demo confirmation; nothing is sent.</p></div>",
-      "css": ".ds-formpanel{border:1px solid #a6a6a6;border-radius:4px;background:#ffffff;padding:32px;box-shadow:none;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-field{margin-bottom:18px} .ds-field label{display:block;font-weight:700;margin-bottom:7px;color:#171512} .ds-field input[type=\"email\"]{width:100%;border:1px solid #a6a6a6;border-radius:4px;padding:11px 12px;font:inherit;background:#ffffff;color:#171512} .ds-field textarea{width:100%;border:1px solid #a6a6a6;border-radius:4px;padding:11px 12px;font:inherit;background:#ffffff;color:#171512;min-height:110px;resize:vertical} .ds-field input:focus-visible,.ds-field textarea:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px} .ds-field input[aria-invalid=\"true\"],.ds-field textarea[aria-invalid=\"true\"]{border-color:#671e3b;outline:2px solid #f7e3ec} .ds-err{color:#671e3b;font-weight:600;font-size:.92rem;margin:7px 0 0} .ds-hint{color:#403b34;font-size:.9rem;margin:6px 0 0} .ds-btn-send{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font:inherit;font-size:1rem;font-weight:700;cursor:pointer;border:1px solid transparent;background:#8e2f52;color:#ffffff;box-shadow:0 12px 24px rgba(103,30,59,.28);transition:transform .25s cubic-bezier(.22,1,.36,1),background .25s cubic-bezier(.22,1,.36,1)} .ds-btn-send:hover{background:#671e3b;color:#ffffff;transform:translateY(-1px)} .ds-btn-send:focus-visible{outline:3px solid #8e2f52;outline-offset:2px;border-radius:3px}"
-    },
-    {
-      "name": "System Banner Strip",
-      "kind": "custom",
-      "description": "Migrated white-token system (flat panel, 4px corners, no shadow): System-page banner strip (prototype instance only): berry-tint ground (#f7e3ec) with a 1px berry-mid bottom border (#b45f7c), flex row (gap 12px, centred, wrapping) composing the berry EXAMPLE stamp beside berry-ink 600 message text at 0.92rem, padding 10px clamp(18px, 4vw, 44px). Copy contract is deferred production — verbatim example wording, no live-notice claim, no reassurance clause, no dismissal control; site-wide wiring waits for the production data source.",
-      "html": "<div class=\"ds-sysbanner\" role=\"note\"><span class=\"ds-stamp ds-stamp--berry\">Example</span><span>Example banner — in production this strip carries real capacity or incident notices site-wide.</span></div>",
-      "css": ".ds-sysbanner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#f7e3ec;border-bottom:1px solid #b45f7c;padding:10px clamp(18px,4vw,44px);font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;font-size:.92rem;font-weight:600;color:#5e1a34} .ds-stamp{display:inline-block;border:1px solid #a6a6a6;border-radius:99px;padding:5px 13px;font-size:.88rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#403b34;background:#f4f4f2} .ds-stamp--berry{background:#f7e3ec;border-color:#b45f7c;color:#5e1a34}"
-    },
-    {
-      "name": "System Panel Head",
-      "kind": "custom",
-      "description": "Migrated white-token system: System state-panel head (404.html): the documented sheet-white panel shell (1px strong-line border #a6a6a6, 4px corners, 32px padding, no shadow) opened by a .syshead flex row (gap 14px, centred, wrapping, 8px below) whose heading stands alone — all five syspanels are stamp-less as shipped (notfound, error, expired, invalid, maintenance), so no stamp sits beside or above the heading. At 560px and below the row top-aligns and the heading steps to 1.3rem/1.25. The only stamp on this surface is the banner's berry EXAMPLE (see System Banner Strip).",
-      "html": "<div class=\"ds-syspanel\"><div class=\"ds-syshead\"><h2>This page does not exist</h2></div><p>Check the address for typos, or head back home — everything else on this site is one click from the menu above.</p></div>",
-      "css": ".ds-syspanel{border:1px solid #a6a6a6;border-radius:4px;background:#ffffff;padding:32px;box-shadow:none;font-family:\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif;color:#171512} .ds-syshead{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px} .ds-syshead h2{margin:0} @media (max-width:560px){.ds-syshead{align-items:flex-start} .ds-syshead h2{font-size:1.3rem;line-height:1.25}} .ds-syspanel p{margin:0 0 18px;color:#403b34;max-width:62ch}"
-    },
-    {
-      "name": "Brand Mark",
-      "kind": "custom",
-      "refersTo": "",
-      "description": "Geometric brand mark shipped in every header: berry almond leaf (fill #8e2f52) with a white vertical vein, flanked at its base by two berry-mid circles (r3, #b45f7c), 26px beside the 1.22rem/700 Sembery wordmark. Decorative SVG inside the labelled brand link.",
-      "html": "<a class=\"ds-brand\" href=\"index.html\" aria-label=\"Sembery\"><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M16 3C21 8 23 13 21 19C19.5 23 16 25 16 25C16 25 12.5 23 11 19C9 13 11 8 16 3Z\" fill=\"#8e2f52\"/><path d=\"M16 7V22\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"9\" cy=\"25\" r=\"3\" fill=\"#b45f7c\"/><circle cx=\"23\" cy=\"25\" r=\"3\" fill=\"#b45f7c\"/></svg><span>Sembery</span></a>",
-      "css": ".ds-brand{display:inline-flex;align-items:center;gap:9px;font-weight:700;font-size:1.22rem;color:#171512;text-decoration:none;letter-spacing:-.01em} .ds-brand svg{width:26px;height:26px}"
-    },
-    {
-      "name": "Site Header",
-      "kind": "custom",
-      "refersTo": "",
-      "description": "Sticky header on all 17 pages: canonical six-link nav (Results, How it works, Services, About, FAQ, Community; landing adds an in-page The problem anchor and uses in-page Results/Services anchors), slot chip, and small primary CTA (startOrder). Header nav marks the own page with aria-current=page where the link targets it. Landing: rotated paper card (shadow 0 10px 12px rgba(23,21,18,.16)). Migrated pages: flat top:0 bar inside .sheet (bottom hairline, no shadow). At 900px and below both reflow to grid areas brand/menu + chip/cta + nav with the nav behind a Menu button.",
-      "html": "<header class=\"ds-top\"><a class=\"ds-brand\" href=\"index.html\" aria-label=\"Sembery\"><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M16 3C21 8 23 13 21 19C19.5 23 16 25 16 25C16 25 12.5 23 11 19C9 13 11 8 16 3Z\" fill=\"#8e2f52\"/><path d=\"M16 7V22\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" fill=\"none\"/><circle cx=\"9\" cy=\"25\" r=\"3\" fill=\"#b45f7c\"/><circle cx=\"23\" cy=\"25\" r=\"3\" fill=\"#b45f7c\"/></svg><span>Sembery</span></a><nav id=\"main-nav\" aria-label=\"Sections\"><a href=\"index.html#what-you-get\">Results</a><a href=\"cara-kerja.html\">How it works</a><a href=\"layanan.html\">Services</a><a href=\"tentang.html\">About</a><a href=\"faq.html\">FAQ</a><a href=\"komunitas.html\">Community</a></nav><button type=\"button\" class=\"ds-menu-btn\" aria-expanded=\"false\" aria-controls=\"main-nav\">Menu</button><span class=\"ds-chip\">3 slots open · example</span><a class=\"ds-btn-primary ds-btn-sm\" href=\"pesan.html\">Start an order</a></header>",
-      "css": ".ds-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px clamp(18px,4vw,44px);background:#ffffff;border-bottom:1px solid #e2e2e2;font-family:\"Figtree\", system-ui, sans-serif} .ds-top nav{display:flex;gap:4px;flex-wrap:wrap} .ds-top nav a{color:#403b34;text-decoration:none;font-weight:600;font-size:.95rem;padding:8px 11px;border-radius:99px} .ds-top nav a:hover{background:#f4f4f2;color:#5e1a34} .ds-menu-btn{display:none} @media (max-width:900px){.ds-top{display:grid;grid-template-columns:1fr auto;grid-template-areas:\"brand menu\" \"chip cta\" \"nav nav\";row-gap:8px} .ds-menu-btn{display:inline-flex;grid-area:menu;justify-self:end}}"
-    },
-    {
-      "name": "Site Footer",
-      "kind": "custom",
-      "refersTo": "",
-      "description": "Footer on all 17 pages: brand wordmark (1.05rem inline) plus a seven-link Footer nav (Results, How it works, Services, About, FAQ, Community, Contact; Services points at index.html#pricing) and a Legal nav (Terms, Privacy, Lateness and refunds). Footer main nav marks the own page with aria-current=page where its link targets that page (layanan marks header only, its footer Services link anchors to landing pricing); the Legal nav marks its own legal page. Landing: rotated paper scrap; migrated pages: flat bottom bar inside .sheet.",
-      "html": "<footer class=\"ds-bottom\"><a class=\"ds-brand\" style=\"font-size:1.05rem\" href=\"index.html\"><span>Sembery</span></a><nav aria-label=\"Footer\"><a href=\"index.html#what-you-get\">Results</a><a href=\"cara-kerja.html\">How it works</a><a href=\"index.html#pricing\">Services</a><a href=\"tentang.html\">About</a><a href=\"faq.html\">FAQ</a><a href=\"komunitas.html\">Community</a><a href=\"kontak.html\">Contact</a></nav><nav aria-label=\"Legal\"><a href=\"syarat.html\">Terms &amp; conditions</a><a href=\"privasi.html\">Privacy</a><a href=\"kebijakan.html\">Lateness &amp; refunds</a></nav></footer>",
-      "css": ".ds-bottom{border-top:1px solid #e2e2e2;background:#ffffff;padding:22px clamp(18px,4vw,44px);display:flex;flex-wrap:wrap;gap:12px 28px;align-items:baseline;font-family:\"Figtree\", system-ui, sans-serif} .ds-bottom nav{display:flex;flex-wrap:wrap;gap:4px 16px} .ds-bottom a{color:#403b34;text-decoration:none;font-weight:600;font-size:.95rem} .ds-bottom a:hover{color:#5e1a34}"
-    },
-    {
-      "name": "Steps",
-      "kind": "custom",
-      "refersTo": "",
-      "description": "Landing four-step framed row at unequal desktop columns 1fr 1fr 1.6fr 1fr (two-across at 900px, single at 560px): each cell pads 22px 18px behind a left hairline and the berry-tint numeral disc now sits inline with its heading (no disc above), followed by 0.95rem soft-ink text. Distinct from the pesan form stepper pills and the cara-kerja/status timelines (stamp-less; cara-kerja meta carries actor text only). As shipped the third cell's berry-tint ground (.steps li:nth-child(3), background var(--berry-tint) / #f7e3ec) is a final rule appended at the end of the landing page's main stylesheet, so it applies with JS on and the third cell rests on berry-tint while the other cells rest on white.",
-      "html": "<ol class=\"ds-steps\"><li><span class=\"ds-stepn\">1</span><h3>Choose a package</h3><p>Text.</p></li><li><span class=\"ds-stepn\">2</span><h3>Complete the form</h3><p>Text.</p></li><li><span class=\"ds-stepn\">3</span><h3>We process your model</h3><p>Text.</p></li><li><span class=\"ds-stepn\">4</span><h3>Receive results</h3><p>Text.</p></li></ol>",
-      "css": ".ds-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr 1.6fr 1fr;border:1px solid #a6a6a6;border-radius:4px;overflow:hidden;background:#ffffff;font-family:\"Figtree\", system-ui, sans-serif} .ds-steps li{padding:22px 18px;border-left:1px solid #e2e2e2} .ds-steps li:first-child{border-left:0} .ds-stepn{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:50%;background:#f7e3ec;color:#5e1a34;font-weight:700;border:1px solid #b45f7c;margin:0 10px 0 0;vertical-align:-5px;font-variant-numeric:tabular-nums} .ds-steps h3{display:inline;font-size:1.05rem} .ds-steps p{margin:8px 0 0;color:#403b34;font-size:.95rem} @media (max-width:900px){.ds-steps{grid-template-columns:1fr 1fr}} @media (max-width:560px){.ds-steps{grid-template-columns:1fr} .ds-steps li{border-left:0;border-top:1px solid #e2e2e2}} .ds-steps li:nth-child(3){background:#f7e3ec}"
+      "description": "Hairline-ruled accordion row; chevron rotates when open.",
+      "html": "<details class=\"ds-faq\" open><summary class=\"ds-faq-q\">Is this joki?<span class=\"ds-faq-chev\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></span></summary><p class=\"ds-faq-a\">No - we process and review your results; the thesis stays yours.</p></details>",
+      "css": ".ds-faq{border-bottom:1px solid var(--line,rgba(255, 255, 255, 0.08));font-family:var(--font-sans,'Plus Jakarta Sans',system-ui,sans-serif)}.ds-faq-q{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 4px;color:var(--ink,#F3F4F6);font-weight:600;font-size:1.02rem}.ds-faq-q::-webkit-details-marker{display:none}.ds-faq-chev{display:inline-flex;transition:transform 0.18s ease;flex:none}.ds-faq[open] .ds-faq-chev{transform:rotate(180deg)}.ds-faq-q:focus-visible{outline:2px solid var(--ink,#F3F4F6);outline-offset:3px}.ds-faq-a{padding:0 4px 20px;margin:0;max-width:68ch;color:var(--ink-muted,#8B92A5);font-size:15px;line-height:1.65}"
     }
   ],
   "narrative": {
-    "northStar": "Campus Collage",
-    "overview": "A student's thesis desk pinned together — data sheet, SEM photocopy, sticky reminders — refusing both corporate SaaS polish and uncontrolled mess. The desk is flat plain white (#ffffff) with no background gradient, grid, or hairlines on any page. All 17 pages wear the shared white token system: the landing page wears it as rotated taped paper scraps (checksheet -1.2deg, sticky note, CHECKED stampmark, pen-circled flagged cell, photocopy peek), and the other 16 pages keep flat panel structures inside one bordered .sheet container on the same tokens (panels shadowless at 4px corners, 32px primary padding, 16px 18px callouts). Berry (#8e2f52) owns state and action; pen blue (#2456a6) annotates; the geometric brand mark (berry almond leaf, white vein, two berry-mid circles) heads every page. State stamps survive only above counters or paragraphs on live/held and draft surfaces (waiting/klaim/bayar counters, komunitas Discord, legal Draft, pesanan Paid, 404 banner Example) — never as generic labels above headings, and not on kontak channels, timelines, status alerts, bayar outcomes, or 404 syspanels. Voice is calm and verifiable, one Figtree family with tabular figures over the full enumerated size scale; honesty is structural (illustrative captions, Example tag, per-price example suffixes, qualified slots, kraft reported-as-is band); the reviewer stays anonymous; titles use a | separator (landing: Sembery: ...). English default with EN/ID toggle at the bottom (words only, never queue place; Indonesian addresses the visitor as kamu); final-band and legal-hero CTAs use finalOrder (Begin your order / Mulai order kamu).",
+    "northStar": "Inside Your Own SEM Diagram",
+    "overview": "Sembery is a static prototype of 18 built pages (index, layanan, cara-kerja, tentang, faq, komunitas, kontak, pesan, waiting-list, klaim, bayar, pesanan, status, resources, syarat, privasi, kebijakan, 404) generated under docs/WORLD.md as visual law. The thesis is built into the pictures: a student sits inside their own SEM diagram on a huge laptop, a magnifier over a berry branch whose paths are the path model. The system refuses the category defaults of purple-gradient SaaS heroes, stock smiling-student photos and guaranteed-pass claims.\n\nThe character is clean, airy and techy-friendly: white space does the layout work, black line illustration carries the imagery, and one chartreuse accent is rationed to actions and small fills. Colour tokens live in exactly one place (assets/tokens.css); the pages themselves are the component record. Visitor-facing numbers are not visual tokens: prices, capacity, turnaround and contacts have a single data source in assets/config.js, from which the capacity chip, prices and day counts render, with prototype figures labelled as examples. Sections that would need real proof - testimonials, sample results, a publisher strip - stay hidden or absent until real data exists (config flags off in the prototype).\n\nWhere docs/WORLD.md and the build diverge, the build wins in this record: WORLD describes a hero email field, a prompt-style input, a logo strip and a stats row, but the built pages ship none of them (the stats-row styles exist unused in site.css), so they are not recorded as components here. The hex values in tokens.css are estimated from the reference screenshot and still await an eyedropper check before launch; they are recorded as built, not as verified.",
     "keyCharacteristics": [
-      "Flat plain-white desk #ffffff, no background image on any page; theme-color #ffffff; sheetwrap 1180px, wrap 1060px. Landing: each band/header/footer is its own paper scrap. Migrated pages: one flat .sheet container (4px, 1px strong-line edge, no shadow) holds header, sections, footer.",
-      "Berry owns state and action (primary, pressed check, flagged ground, live stamps, featured borders, selected segment, totals, focus); pen blue #2456a6 annotates (circled cell, borderless italic landing check note, FAQ chevron); sticky, tape, and kraft are landing collage materials.",
-      "Collage signature (landing): photocopy peek (2.4deg, z 0) behind taped checksheet (-1.2deg, z 2), sticky note (2.6deg, z 3) overlapping, CHECKED stampmark (-9deg, z 6), pen-circled flag, A–G ruler at 0.88rem soft ink, real table, three checks, illustrative caption.",
-      "Rotations are landing-only and capped at the shipped angles (header -0.3deg, bands ±0.3deg, figbox 1.1deg, packages ±0.5deg, add-ons ±0.4deg, community 0.6deg, final -0.5deg, segment -0.6deg, footer 0.3deg, check note -0.4deg); migrated pages are unrotated.",
-      "Near-sharp paper everywhere, no 6px anywhere: landing bands/checksheet/figbox 3px; header/packages/steps/footer and every migrated panel/input/.sheet 4px; check buttons and stampmark 5px; sticky/photocopy 0px; pills 99px (tags/stamps 5px 10px, line-height 1.2); circles only for step numerals, SEM constructs, and the pen ellipse.",
-      "One family: self-hosted Figtree 400-700 latin/latin-ext; tabular-nums on every number; full used scale enumerated in typography (clamps, 17px body, 2rem prices, 1.6rem mobile display, 1.55rem language title, 1.3/1.25/1.22/1.18/1.12/1.05/1rem, 0.96-0.88rem steps, SVG figure text 15/17/18/19px); pretty paragraphs, balanced headings, 68ch measures on row/panel text.",
-      "Depth is landing-only and softened (header 0 10px 12px, photocopy 0 12px 12px, band 0 14px 12px, figbox 0 14px 12px, checksheet 0 16px 14px, primary 12/18; sticky note keeps 14/28). Migrated panels are flat (shadow none, 1px edge); their buttons keep 12/24 lifts.",
-      "Shared chrome on all 17 pages: geometric brand mark, canonical six-link header nav (aria-current on the own page in the header; footer nav likewise where its link targets the page, legal nav on legal pages), mobile grid areas brand/menu + chip/cta + nav at 900px and below, seven-link footer nav plus legal nav, html scroll-padding-top 88/124px (landing 84/140px).",
-      "Motion decorates, never gates: SEM draw once at 30% visible (1.5s staggered); noscript fallbacks on every page (FAQ answers visible, mobile nav shown, form steps unhidden); fully usable with reduced motion.",
-      "Honest labelling is structural: Example tag, caption, per-price example suffixes, qualified slot chips; document titles use | (landing uses Sembery: ...).",
-      "Rollout complete: all 17 pages wear the white system; sheet-page panel structures are migrated flat panels on shared tokens, documented in the DESIGN.md Appendix."
+      "White ground, black line art, exactly one chartreuse accent",
+      "Large light Plus Jakarta Sans headings over small muted body text",
+      "Flat 1px hairline cards; the only elevation is a soft chartreuse glow",
+      "Dashed chartreuse circuit lines, gears, a magnifier and 4-point sparkles as recurring decor",
+      "The berry branch drawn as the SEM path model: oval berries, thin branch paths, small indicator rectangles"
     ],
     "rules": [
       {
-        "name": "The Active-Cell Rule",
-        "body": "Berry and its ramp (#8e2f52, #671e3b, #5e1a34, #f7e3ec, #b45f7c) mark only what is active, flagged, selected, or actionable: primary action, pressed check, flagged ground, live state stamps, featured package/current-row borders, selected segment, focus ring. Pen blue (#2456a6) annotates (circled cell, borderless italic landing check note, FAQ chevron). Sticky, tape and kraft are materials, not state. Merely-present elements stay in neutral ink and lines.",
+        "name": "The One Chartreuse Rule",
+        "body": "There is exactly one accent (Chartreuse, #E2FF54). It is spent only on primary actions, small fills, chip dots, current-step fills and dashed circuit lines - its rarity is the point. accent-line is the same value under a second token name for borders and circuit strokes.",
         "section": "colors"
       },
       {
-        "name": "The One Accent Rule",
-        "body": "The berry ramp is the only action hue beyond neutral ink grays, collage materials (pen, sticky, tape, kraft) and SEM figure tokens (fig-branch #4a443c, fig-leaf #8a8378, fig-construct #a84a68, fig-tag-stroke #c9b0bc, fig-name #221826, fig-indicator #463a52). No second action accent, purple wash, glass, or decorative body background.",
+        "name": "The Closed Palette Rule",
+        "body": "Colours come only from assets/tokens.css. No gradients, no glass, no dark mode, no second hue: if a colour is not a token there, it does not ship.",
         "section": "colors"
       },
       {
-        "name": "The One-Family Rule",
-        "body": "Figtree is the only typeface — display, body, controls, tables, notes and figure data. Differentiate with weight, tracking, colour and tabular-nums. Never add serif, mono or handwriting faces; annotation is pen colour plus rotation.",
+        "name": "The Light-at-Scale Rule",
+        "body": "Headings scale up by size while staying light (h1 weight 350, h2 weight 380, tight leading); emphasis comes from size and black ink, never from bolding headlines. Body text stays small, muted grey and relaxed.",
         "section": "typography"
       },
       {
-        "name": "The Collage-on-Desk Rule",
-        "body": "Depth is paper stacking on the desk: photocopy z0 behind checksheet z2, sticky z3 overlapping, tape z5/band-tape z3, stampmark z6, each scrap one neutral softened shadow (blurs 20px or less except the sticky note) and one small shipped rotation. Migrated pages stay flat: panels separate by 1px edges and grounds, never shadows. Nothing rotates beyond the shipped angles (landing only) or overlaps without a paper reason.",
+        "name": "The Flat-at-Rest Rule",
+        "body": "Surfaces are flat at rest: white fill, 1px hairline border, no shadow. Shadow appears only as response - the soft chartreuse glow under the primary button and current timeline dot - plus one neutral shadow under the floating help pill, the single built exception.",
         "section": "elevation"
       },
       {
-        "name": "The Near-Sharp Rule",
-        "body": "Landing bands/checksheet/figbox 3px; header/packages/add-ons/steps/community/total/footer and every migrated panel, input, and the .sheet container 4px; check buttons and stampmark 5px; coefficient tags 4px; sticky/photocopy 0px. Pressed/chosen controls are pills at 99px. No 6px radius anywhere. Near-sharp paper, pill controls.",
+        "name": "The Two-Pixel Line Rule",
+        "body": "Illustration lines are drawn at the 2px stroke token (hero art varies roughly 1.5-2.6px); functional icons are one family at 1.5px with rounded caps. Black solidity is reserved for small areas only.",
         "section": "shapes"
       }
     ],
     "dos": [
-      "Do keep the flat plain-white desk on every page; rotated taped scraps (landing, shipped angles only) and flat 1px-edged panels inside .sheet (migrated pages).",
-      "Do reserve berry for action/state and pen blue for annotation (see The Active-Cell Rule).",
-      "Do label illustrative content in the same breath: caption, Example tag, per-price suffixes, qualified slots, until real data replaces them.",
-      "Do set every number in Figtree tabular-nums.",
-      "Do keep the focus ring: 3px berry at 2px offset, white on the berry-deep final band.",
-      "Do let motion decorate only; everything works with JavaScript off (noscript fallbacks) and reduced motion on.",
-      "Do ship English default with EN/ID toggle at the bottom; ID addresses the visitor as kamu; switching changes words only.",
-      "Do state the rollout honestly: all 17 pages wear the white system — landing as collage scraps, the other 16 as flat sheet-page panels on the same tokens."
+      "Do keep the ground void (#090A0F) and let light 2px line art carry the illustration; spend chartreuse (#E2FF54) only on primary actions, small fills, dashed circuit lines and stars.",
+      "Do set headings large, light and tight in Plus Jakarta Sans - h1 clamp(2.4rem, 5vw, 3.9rem) at weight 350 - over small muted body text (15px, line-height 1.65).",
+      "Do build cards as glass surfaces with a 1px rgba(255, 255, 255, 0.08) border, 12px radius and 26px padding.",
+      "Do give the primary button a chartreuse fill, black text, 8px radius and the soft chartreuse glow; pair it with the light-grey secondary button for the alternative action.",
+      "Do draw dashed 2px chartreuse borders for dropzone, batch and circuit boxes and for timeline connectors.",
+      "Do source every shown number - price, slots, days - from assets/config.js, label prototype figures as examples, and hide proof sections until real data exists."
     ],
     "donts": [
-      "Don't claim any page is pending rollout or still wears the retired Checked Sheet palette/tokens (including 6px corners and plum panel shadows); the Appendix values are current white tokens.",
-      "Don't add shadows to migrated panels, tape/rotation to migrated pages, or any decorative body background (grid, hairlines, radial light); the desk is flat white.",
-      "Don't tape package cards (shipped DOM clean; .pkg .tape inert) and don't claim a grain overlay — .grain/.paper-grain are defined but not instantiated in shipped index.html. Don't exceed shipped rotations.",
-      "Don't place the pill state stamp above generic headings; it survives only above counters/paragraphs on live/held and draft surfaces (waiting/klaim/bayar, komunitas Discord, legal Draft, pesanan Paid, 404 banner Example) — not on kontak channels, timelines, status alerts, bayar outcomes, or 404 syspanels.",
-      "Don't add a second action accent, purple wash, glass, or highlight behind the hero claim.",
-      "Don't present testimonials, sample results, slots or prices as real until real data exists.",
-      "Don't promise outcomes; a not-supported hypothesis is still delivered and the kraft band says so.",
-      "Don't hide content behind animation or JavaScript.",
-      "Don't set data in proportional figures or add mono/serif/handwriting faces."
+      "Don't add a second accent, a gradient, glassmorphism or dark mode, or any hue outside the tokens in assets/tokens.css.",
+      "Don't use stock photos, neon or emoji as decoration.",
+      "Don't show fake logos, reviews, counts or scarcity; if the real data is missing, hide the section.",
+      "Don't use purple-gradient SaaS hero defaults or guaranteed-pass claims.",
+      "Don't copy the reference template's logo, brand name, copy or artwork.",
+      "Don't mix icon families; line icons stay one family at 1.5px stroke with rounded caps."
     ]
   }
 }

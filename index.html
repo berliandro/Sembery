@@ -3,701 +3,151 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n="pageTitle">Sembery: SmartPLS results, checked and honest</title>
-<meta name="description" content="SmartPLS (PLS-SEM) processing, expert-reviewed and reported exactly as they are.">
-<meta name="theme-color" content="#ffffff">
-<style>
-
-@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;src:url("assets/fonts/figtree-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;src:url("assets/fonts/figtree-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-:root{
-  --desk:#ffffff; --paper:#ffffff; --paper2:#f4f4f2; --kraft:#eceae6;
-  --ink:#171512; --ink-soft:#403b34; --muted:#6e675d;
-  --line:#e2e2e2; --line-strong:#a6a6a6;
-  --berry:#8e2f52; --berry-deep:#671e3b; --berry-ink:#5e1a34; --berry-tint:#f7e3ec; --berry-mid:#b45f7c;
-  --pen:#2456a6; --sticky:#ffd84d; --tape:rgba(225,225,225,.78);
-  --ease:cubic-bezier(.22,1,.36,1);
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.6;
-  background-color:var(--desk);
-  
-  -webkit-font-smoothing:antialiased;scrollbar-color:#a6a6a6 transparent}
-::-webkit-scrollbar{width:10px}
-::-webkit-scrollbar-thumb{background:#a6a6a6;border-radius:99px;border:2px solid var(--desk)}
-::-webkit-scrollbar-track{background:transparent}
-::selection{background:var(--berry-tint);color:var(--berry-ink)}
-a{color:var(--berry-ink);text-underline-offset:3px;text-decoration-thickness:1px}
-a:hover{color:var(--berry-deep)}
-:focus-visible{outline:3px solid var(--berry);outline-offset:2px;border-radius:3px}
-.skip{position:absolute;left:16px;top:-60px;z-index:100;background:var(--ink);color:#fff;padding:10px 18px;border-radius:99px;transition:top .25s var(--ease)}
-.skip:focus{top:12px;color:#fff}
-.skip:hover{color:#fff}
-.ic{width:1.05em;height:1.05em;flex:none;vertical-align:-.18em}
-.paper-grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.16;z-index:0}
-.grain{position:fixed;inset:0;width:100%;height:100%;opacity:.05;pointer-events:none;z-index:60;mix-blend-mode:multiply}
-.sheetwrap{max-width:1180px;margin:clamp(14px,3vw,38px) auto;padding:0 clamp(10px,2.5vw,28px)}
-.sheet{position:relative}
-.tape{position:absolute;width:104px;height:26px;background:var(--tape);box-shadow:0 2px 5px rgba(23,21,18,.14);z-index:5;pointer-events:none}
-.top{position:sticky;top:10px;z-index:20;display:flex;align-items:center;gap:16px;flex-wrap:nowrap;background:var(--paper);border:1px solid var(--line-strong);border-radius:4px;box-shadow:0 10px 12px rgba(23,21,18,.16);padding:13px clamp(16px,3vw,26px);transform:rotate(-.3deg)}
-.brand{display:inline-flex;align-items:center;gap:9px;font-weight:700;font-size:1.22rem;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
-.brand svg{width:26px;height:26px}
-.top nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
-.top nav a{color:var(--ink-soft);text-decoration:none;font-weight:600;font-size:.95rem;padding:8px 11px;border-radius:99px}
-.top nav a:hover{background:var(--paper2);color:var(--berry-ink)}
-.chip{display:inline-flex;align-items:center;gap:8px;background:var(--berry-tint);color:var(--berry-ink);border:1px solid var(--berry-mid);border-radius:99px;padding:7px 13px;font-size:.88rem;font-weight:700;font-variant-numeric:tabular-nums}
-.btn{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font-weight:700;font-size:1rem;text-decoration:none;border:1px solid transparent;transition:transform .25s var(--ease),background .25s var(--ease),box-shadow .25s var(--ease)}
-.btn-primary{background:var(--berry);color:#fff;box-shadow:0 12px 18px rgba(103,30,59,.30)}
-.btn-primary:hover{background:var(--berry-deep);color:#fff;transform:translateY(-1px) rotate(-.5deg)}
-.btn-ghost{background:#fff;color:var(--berry-ink);border-color:var(--line-strong)}
-.btn-ghost:hover{border-color:var(--berry);color:var(--berry-deep)}
-.btn-sm{padding:9px 18px;font-size:.95rem}
-.menu-btn{display:none;align-items:center;border:1px solid var(--line-strong);background:#fff;color:var(--berry-ink);border-radius:99px;padding:9px 16px;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}
-h1{font-size:clamp(2.3rem,4.6vw,3.3rem);line-height:1.04;letter-spacing:-.028em;font-weight:700;margin:0 0 18px;text-wrap:balance}
-h2{font-size:clamp(1.55rem,3vw,2.15rem);line-height:1.18;letter-spacing:-.02em;font-weight:700;margin:0 0 14px;text-wrap:balance}
-.lede{font-size:1.12rem;color:var(--ink-soft);max-width:60ch;margin:0 0 26px}
-.wrap{max-width:1060px;margin:0 auto}
-.hero>*{min-width:0}
-.hero{display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(28px,4vw,54px);align-items:start;padding:clamp(30px,4.5vw,52px) clamp(8px,2vw,20px) clamp(20px,3vw,34px)}
-.hero-copy{padding-top:clamp(4px,2vw,26px);position:relative}
-.hero-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
-.slotline{display:flex;align-items:center;gap:10px;color:var(--berry-ink);font-weight:700;font-size:.95rem;margin:0 0 20px;font-variant-numeric:tabular-nums}
-.trust{list-style:none;margin:0;padding:18px 0 0;border-top:2px dashed var(--line-strong);display:grid;gap:9px;color:var(--ink-soft);font-size:.95rem}
-.trust li{display:flex;gap:9px;align-items:baseline}
-.trust .ic{color:var(--berry)}
-.collagewrap{position:relative;margin-top:6px}
-.photocopy{position:absolute;top:-96px;right:-14px;width:64%;background:#ffffff;border:1px solid var(--line);box-shadow:0 12px 12px rgba(23,21,18,.18);padding:14px;transform:rotate(2.4deg);z-index:0}
-.photocopy svg{width:100%;height:auto;display:block}
-.checksheet{position:relative;z-index:2;border:1px solid var(--line-strong);border-radius:3px;background:var(--paper);overflow:visible;transform:rotate(-1.2deg);box-shadow:0 16px 14px rgba(23,21,18,.22)}
-.checksheet .tape--tl{top:-22px;left:18px;transform:rotate(-4deg)}
-.checksheet .tape--tr{top:-22px;right:18px;transform:rotate(5deg)}
-.stampmark{position:absolute;left:18px;bottom:-16px;z-index:6;border:2px solid var(--berry);color:var(--berry);border-radius:5px;padding:4px 10px;font-weight:700;letter-spacing:.14em;font-size:.9rem;transform:rotate(-9deg);opacity:.82;pointer-events:none;background:rgba(255,253,247,.55)}
-.stickynote{font-style:italic;position:relative;z-index:3;width:210px;margin:-26px 0 0 auto;transform:rotate(2.6deg);background:var(--sticky);color:var(--ink);font-weight:600;font-size:.93rem;line-height:1.45;padding:16px 16px 14px;box-shadow:0 14px 28px rgba(23,21,18,.22)}
-.stickynote::before{content:"";position:absolute;top:-11px;left:50%;transform:translateX(-50%) rotate(-2deg);width:74px;height:22px;background:var(--tape);box-shadow:0 2px 4px rgba(23,21,18,.15)}
-.ruler{display:flex;justify-content:space-between;padding:7px 12px;background:var(--paper2);border-bottom:1px solid var(--line);color:var(--muted);font-size:.88rem;font-weight:700;letter-spacing:.08em}
-.tablewrap{overflow-x:auto;box-shadow:inset -18px 0 12px -12px rgba(23,21,18,.25);scrollbar-width:thin}
-table{border-collapse:collapse;width:100%;min-width:460px;font-size:.9rem;font-variant-numeric:tabular-nums}
-th,td{border:1px solid var(--line);padding:9px 11px;text-align:center}
-thead th{background:var(--paper2);color:var(--ink-soft);font-weight:700}
-tbody th{background:var(--paper2);color:var(--muted);font-weight:700;text-align:left}
-td.flagged{position:relative;background:var(--berry-tint);color:var(--berry-ink);font-weight:700}
-td.flagged::after{content:"";position:absolute;inset:3px -3px;border:2.5px solid var(--pen);border-radius:50%;transform:rotate(-4deg);pointer-events:none}
-td .ic{color:var(--berry)}
-.checks{list-style:none;margin:0;padding:6px}
-.checkbtn{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:#fff;border:1px solid transparent;border-radius:5px;padding:10px 11px;font:inherit;font-size:.93rem;font-weight:600;color:var(--ink-soft);cursor:pointer}
-.checkbtn:hover{border-color:var(--line)}
-.checkbtn[aria-pressed="true"]{background:var(--berry-tint);border-color:var(--berry-mid);color:var(--berry-ink)}
-.checkbtn .ic{color:var(--berry)}
-.checknote{margin:0 12px 14px;padding:12px 14px;border:0;background:transparent;color:var(--pen);font-style:italic;font-weight:600;font-size:.95rem;transform:rotate(-.4deg)}
-.sheetcap{margin:0;padding:12px 14px 0;color:var(--muted);font-size:.9rem}
-.band{position:relative;background:var(--paper);border:1px solid var(--line-strong);border-radius:3px;box-shadow:0 14px 12px rgba(23,21,18,.18);padding:clamp(34px,5vw,58px) clamp(18px,4vw,44px);margin:clamp(22px,3.5vw,40px) 0;transform:rotate(-.3deg)}
-.band:nth-of-type(even){transform:rotate(.3deg)}
-.band::before{content:"";position:absolute;top:-13px;left:50%;transform:translateX(-50%) rotate(-2deg);width:112px;height:26px;background:var(--tape);box-shadow:0 2px 5px rgba(23,21,18,.14);z-index:3;pointer-events:none}
-.band--tint{background:var(--kraft)}
-.band--cool{background:var(--paper2)}
-.rows{border-top:1px solid var(--line)}
-.row{display:grid;grid-template-columns:minmax(190px,320px) 1fr;gap:8px 30px;padding:20px 4px;border-bottom:1px solid var(--line)}
-.row h3{margin:2px 0 0;font-size:1.18rem;line-height:1.35}
-.row p{margin:0;color:var(--ink-soft)}
-.wy{display:grid;grid-template-columns:.92fr 1.08fr;gap:clamp(26px,4vw,48px);align-items:start}
-.wylist{list-style:none;margin:0;padding:0}
-.wylist li{display:flex;gap:11px;align-items:baseline;padding:13px 2px;border-bottom:1px solid var(--line);font-weight:600;color:var(--ink-soft)}
-.wylist .ic{color:var(--berry)}
-.note{color:var(--muted);font-size:.9rem;margin-top:16px}
-.band--tint .note,.band--tint .figcap{color:var(--ink-soft)}
-.figbox{position:relative;border:1px solid var(--line-strong);border-radius:3px;background:#ffffff;padding:16px;transform:rotate(1.1deg);box-shadow:0 14px 12px rgba(23,21,18,.20)}
-.figbox .tape{top:-13px;left:38px;transform:rotate(-5deg)}
-.figbox svg{width:100%;height:auto;display:block}
-.figcap{margin:10px 2px 0;color:var(--muted);font-size:.88rem}
-.sem-path{fill:none;stroke:#4a443c;stroke-width:3.4;stroke-linecap:round}
-@supports (animation-timing-function:linear){
-  .figbox.run .sem-path{stroke-dasharray:340;stroke-dashoffset:340;animation:draw 1.5s var(--ease) forwards}
-  .figbox.run .sem-path--2{animation-delay:.25s}
-  .figbox.run .sem-path--3{animation-delay:.45s}
-}
-@keyframes draw{to{stroke-dashoffset:0}}
-.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr 1.6fr 1fr;border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;background:#fff}
-.steps li{padding:22px 18px;border-left:1px solid var(--line)}
-.steps li:first-child{border-left:0}
-.stepn{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:50%;background:var(--berry-tint);color:var(--berry-ink);font-weight:700;border:1px solid var(--berry-mid);margin:0 10px 0 0;vertical-align:-5px;font-variant-numeric:tabular-nums}
-.steps h3{margin:0 0 8px;font-size:1.18rem;line-height:1.35}
-.steps p{margin:0;color:var(--ink-soft);font-size:.95rem}
-.packages{display:grid;grid-template-columns:1fr 1.12fr;gap:24px;margin:0 0 18px}
-.pkg{position:relative;border:1px solid var(--line-strong);border-radius:4px;background:#ffffff;overflow:hidden;transform:rotate(-.5deg)}
-.pkg--adv{border:1px solid var(--berry-mid);background:#ffffff;transform:rotate(.5deg)}
-.pkg .tape{top:-2px;left:50%;transform:translateX(-50%) rotate(-2deg);width:92px;height:22px;z-index:6}
-.endlabel{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);font-size:.88rem;font-weight:700;letter-spacing:.04em}
-.endlabel span{padding:8px 12px;border-right:1px solid var(--line);color:var(--ink-soft)}
-.endlabel span:last-child{border-right:0;color:var(--berry-ink)}
-.pkgbody{padding:20px 22px 22px}
-.pkgname{font-size:1.25rem;font-weight:700;margin:0 0 4px}
-.pkgchoice{display:inline-flex;align-items:center;gap:9px;cursor:pointer}
-.pkgchoice input{width:19px;height:19px;accent-color:var(--berry);flex:none}
-.price{font-size:2rem;font-weight:700;letter-spacing:-.02em;margin:10px 0 2px;font-variant-numeric:tabular-nums}
-.price small{font-size:.95rem;font-weight:600;color:var(--muted)}
-.pkg ul{margin:14px 0 0;padding:0;list-style:none}
-.pkg li{display:flex;gap:9px;padding:8px 0;border-top:1px solid var(--line);color:var(--ink-soft);font-size:.96rem}
-.pkg li .ic{color:var(--berry)}
-.tag{display:inline-block;background:#fff;border:1px solid var(--berry-mid);color:var(--berry-ink);border-radius:99px;padding:5px 10px;line-height:1.2;font-size:.88rem;font-weight:700;vertical-align:middle;margin-left:8px}
-.addons{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 18px}
-.addon{display:flex;gap:12px;border:1px solid var(--line-strong);border-radius:4px;background:#ffffff;padding:16px 18px;cursor:pointer;align-items:flex-start;transform:rotate(-.4deg)}
-.addon:nth-child(2){transform:rotate(.4deg)}
-.addon input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--berry);flex:none}
-.addon strong{display:block;font-size:1.05rem}
-.addon span{display:block;color:var(--ink-soft);font-size:.95rem;margin-top:3px}
-.addon b{margin-left:auto;flex:none;font-variant-numeric:tabular-nums;color:var(--berry-ink)}
-.totalbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--line-strong);border-radius:4px;background:var(--paper2);padding:14px 18px;font-variant-numeric:tabular-nums}
-.totalbar strong{font-size:1.3rem;color:var(--berry-ink)}
-.honlist{border-top:1px solid rgba(103,30,59,.28)}
-.honrow{display:grid;grid-template-columns:minmax(200px,340px) 1fr;gap:8px 30px;padding:20px 4px;border-bottom:1px solid rgba(103,30,59,.28)}
-.honrow h3{margin:2px 0 0;font-size:1.18rem}
-.honrow h3 .ic{color:var(--berry)}
-.honrow p{margin:0;color:var(--ink-soft)}
-.faq{border-top:1px solid var(--line);padding-top:8px}
-.faqitem{border-bottom:1px solid var(--line)}
-.faq-q{width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;background:none;border:0;padding:19px 4px;font:inherit;font-weight:700;font-size:1.18rem;color:var(--ink);cursor:pointer;text-align:left}
-.faq-q .ic{color:var(--pen);transition:transform .3s var(--ease)}
-.faq-q[aria-expanded="true"] .ic{transform:rotate(180deg)}
-.faq-a{padding:0 4px 20px;color:var(--ink-soft);max-width:68ch}
-.faq-a p{margin:0}
-.commlist{border:1px solid var(--line-strong);border-radius:4px;background:#ffffff;padding:8px 18px;transform:rotate(.6deg)}
-.commlist li{display:flex;gap:10px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink-soft);font-weight:600;list-style:none}
-.commlist ul{margin:0;padding:0}
-.commlist li:last-child{border-bottom:0}
-.commlist .ic{color:var(--berry)}
-.final{background:var(--berry-deep);color:#fff;border-color:var(--berry-deep);transform:rotate(-.5deg)}
-.final h2{color:#fff}
-.final p{color:#ffffff;max-width:60ch;margin:0 0 24px}
-.final .chip{background:#fff;color:var(--berry-ink);border-color:#fff;margin-left:10px}
-.final .btn{background:#fff;color:var(--berry-deep);box-shadow:0 12px 18px rgba(0,0,0,.25)}
-.final .btn:hover{background:var(--berry-tint)}
-.final :focus-visible{outline-color:#ffffff}
-.langbar{text-align:center}
-.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:99px;padding:4px;background:#ffffff;transform:rotate(-.6deg)}
-.seg button{border:0;background:transparent;font:inherit;font-weight:700;padding:9px 26px;border-radius:99px;cursor:pointer;color:var(--ink-soft)}
-.seg button[aria-pressed="true"]{background:var(--berry);color:#fff}
-.langnote{color:var(--muted);font-size:.92rem;margin:14px auto 0;max-width:56ch}
-.bottom{border-top:1px solid var(--line);padding:30px clamp(18px,4vw,44px) 38px;color:var(--ink-soft);font-size:.95rem;background:var(--paper);border:1px solid var(--line-strong);border-radius:4px;margin:clamp(22px,3.5vw,40px) 0 0;transform:rotate(.3deg)}
-.bottom .wrap{display:flex;gap:18px 34px;flex-wrap:wrap;align-items:baseline}
-.bottom nav{display:flex;gap:16px;flex-wrap:wrap}
-.bottom nav a{color:var(--ink-soft);font-weight:600;text-decoration:none}
-.bottom nav a:hover{color:var(--berry-ink)}
-.footline{flex-basis:100%;margin:8px 0 0;color:var(--muted)}
-.note{color:var(--muted);font-size:.9rem;margin-top:16px}
-@media (min-width:901px){.top nav a{padding:8px 9px}.top .chip{font-size:.88rem;padding:7px 11px}}
-@media (max-width:900px){
-  .hero,.wy{grid-template-columns:1fr}
-  .steps{grid-template-columns:1fr 1fr}
-  .steps li{border-top:1px solid var(--line)}
-  .steps li:nth-child(-n+2){border-top:0}
-  .steps li:nth-child(odd){border-left:0}
-  .packages,.addons{grid-template-columns:1fr}
-  .row,.honrow{grid-template-columns:1fr;gap:4px}
-  .top{top:0;transform:none;display:grid;grid-template-columns:1fr auto;grid-template-areas:"brand menu" "chip cta" "nav nav";row-gap:8px}
-  .brand{grid-area:brand}
-  .top .chip{grid-area:chip;justify-self:start;font-size:.88rem;padding:6px 10px}
-  .top .btn{grid-area:cta;justify-self:end;padding:8px 14px;font-size:.9rem}
-  .menu-btn{display:inline-flex;grid-area:menu;justify-self:end}
-  .top nav{margin-left:0;grid-area:nav;display:none;border-top:1px solid var(--line);padding-top:8px}
-  .top nav.open{display:flex}
-  .top nav a{padding:7px 9px;font-size:.92rem}
-  .hero>*{min-width:0}
-.hero{padding-top:20px}
-  .collagewrap{margin-top:64px}
-  .photocopy{top:-58px;width:52%}
-  .checksheet .tape--tr{top:auto;bottom:-18px;right:26px;width:84px;transform:rotate(4deg)}
-  .stickynote{font-style:italic;position:static;margin:16px 0 0 auto;transform:rotate(1.6deg)}
-}
-@media (max-width:560px){
-  .top{padding:10px 14px}
-  .hero>*{min-width:0}
-.hero{padding-top:12px}
-  h1{font-size:1.6rem}
-  .hero-actions .btn{flex:0 1 auto;padding:11px 16px;font-size:.95rem}
-  .steps{grid-template-columns:1fr}
-  .steps li{border-left:0;border-top:1px solid var(--line)}
-  .steps li:first-child{border-top:0}
-  .figbox svg{min-width:0}
-}
-@media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  *,*::before,*::after{animation:none!important;transition:none!important}
-}
-p,.lede{text-wrap:pretty}h3{text-wrap:balance}.row p,.honrow p,.note{max-width:68ch}.band--cool,.band--tint{padding-top:clamp(48px,6vw,76px);padding-bottom:clamp(48px,6vw,76px)}.ruler,tbody th,.band--cool .note{color:var(--ink-soft)}html{scroll-padding-top:84px}.tablewrap{scroll-padding-inline:14px}.steps li h3{display:inline}@media(max-width:900px){html{scroll-padding-top:140px}}@media(max-width:560px){table{min-width:320px}.figbox{overflow-x:auto}.figbox svg{min-width:460px}}
-.steps li:nth-child(3){background:var(--berry-tint)}.hero+.band{padding-top:clamp(56px,7vw,88px)}
-</style>
-<noscript><style>.faq-a{display:block!important}@media(max-width:900px){.top nav{display:flex!important}.menu-btn{display:none!important}}</style></noscript></head>
+<script>document.documentElement.classList.add("js");</script>
+<title data-title-en="Sembery - SmartPLS results, checked and honest" data-title-id="Sembery - Hasil SmartPLS, diperiksa dan jujur">Sembery - SmartPLS results, checked and honest</title>
+<meta name="description" content="SmartPLS (PLS-SEM) processing for students: reviewer-checked results, reported exactly as they are.">
+<meta name="theme-color" content="#090a0f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23E2FF54%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
 <body>
-<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<a class="skip" href="#main"><span data-id="Lewati ke konten">Skip to content</span></a><header class="top"><div class="wrap top-in"><a class="brand" href="index.html" aria-label="Sembery home"><i data-lucide="grape" class="brand-ic" aria-hidden="true"></i><span>Sembery</span></a><button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav"><span data-id="Menu">Menu</span></button><nav class="main-nav" id="main-nav" aria-label="Main"><a href="layanan.html"><span data-id="Layanan">Services</span></a><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a><a href="tentang.html"><span data-id="Tentang">About</span></a><a href="faq.html"><span data-id="FAQ">FAQ</span></a><a href="komunitas.html"><span data-id="Komunitas">Community</span></a></nav><span class="chip" data-capacity role="status">Slots: check at ordering</span><a class="btn btn-primary btn-sm" href="pesan.html"><span data-id="Pesan sekarang">Order now</span></a></div></header>
 <main id="main">
-<div class="sheetwrap">
-<div class="sheet">
-<header class="top">
-  <a class="brand" href="#top" aria-label="Sembery">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C21 8 23 13 21 19C19.5 23 16 25 16 25C16 25 12.5 23 11 19C9 13 11 8 16 3Z" fill="#8e2f52"/><path d="M16 7V22" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="9" cy="25" r="3" fill="#b45f7c"/><circle cx="23" cy="25" r="3" fill="#b45f7c"/></svg>
-    <span>Sembery</span>
-  </a>
-  <nav id="main-nav" aria-label="Sections">
-    <a href="#problem" data-i18n="navProblem">The problem</a>
-    <a href="#what-you-get" data-i18n="navResults">Results</a>
-    <a href="cara-kerja.html" data-i18n="navHow">How it works</a>
-    <a href="#pricing" data-i18n="navServices">Services</a>
-    <a href="tentang.html" data-i18n="navAbout">About</a>
-    <a href="faq.html" data-i18n="navFaq">FAQ</a>
-    <a href="komunitas.html" data-i18n="navCommunity">Community</a>
-  </nav>
-  <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="main-nav" data-i18n="menuLabel">Menu</button>
-  <span class="chip"><span data-i18n="chipSlots">3 slots open · example</span></span>
-  <a class="btn btn-primary btn-sm" href="#start-order" data-i18n="startOrder">Start an order</a>
-</header>
-<section class="hero" id="top" aria-labelledby="hero-title">
-  <div class="hero-copy">
-    <h1 id="hero-title" data-i18n="heroTitle">Your thesis data, processed in SmartPLS. You just read the results.</h1>
-    <p class="lede" data-i18n="heroSub">We run your collected dataset through SmartPLS (PLS-SEM), an expert reviews the output, and you receive the results, with written interpretation if you choose it.</p>
-    <p class="hero-actions">
-      <a class="btn btn-primary" id="hero-cta" href="#start-order"><span data-i18n="startOrder">Start an order</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
-      <a class="btn btn-ghost" href="cara-kerja.html" data-i18n="heroSecondary">See how it works</a>
-    </p>
-    <p class="slotline"><span data-i18n="trust3">About 5-day standard turnaround · example</span></p>
-    <ul class="trust">
-      <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="trust1">Results reported exactly as they are</span></li>
-      <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="trust2">Your data stays private</span></li>
-    </ul>
-  </div>
-  <div class="collagewrap"><div class="photocopy" aria-hidden="true"><svg viewBox="0 0 300 190" aria-hidden="true"><path d="M24 132 L276 30" fill="none" stroke="#4a443c" stroke-width="3.5" stroke-linecap="round"/><path d="M84 78 L66 56M100 74 L94 46M184 50 L204 34M248 34 L266 22" fill="none" stroke="#4a443c" stroke-width="2.5" stroke-linecap="round"/><circle cx="62" cy="52" r="6" fill="#8a8378"/><circle cx="92" cy="40" r="6" fill="#8a8378"/><circle cx="208" cy="32" r="6" fill="#8a8378"/><circle cx="270" cy="20" r="6" fill="#8a8378"/><circle cx="92" cy="98" r="24" fill="#8e2f52"/><circle cx="168" cy="66" r="21" fill="#a84a68"/><circle cx="236" cy="48" r="18" fill="#b45f7c"/></svg></div><div class="checksheet"><span class="tape tape--tl" aria-hidden="true"></span><span class="tape tape--tr" aria-hidden="true"></span><span class="stampmark" aria-hidden="true">CHECKED</span>
-    <div class="ruler" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span></div>
-    <div class="tablewrap">
-    <table>
-      <caption class="sheetcap" data-i18n="sheetCaption" style="padding-top:12px">Illustrative example, not a real student's data.</caption>
-      <thead><tr><th scope="col" data-i18n="colResp">Respondent</th><th scope="col">DL1</th><th scope="col">DL2</th><th scope="col">LM1</th><th scope="col">LM2</th><th scope="col">AP1</th><th scope="col" data-i18n="colCheck">Check</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">R-001</th><td>5</td><td>4</td><td>5</td><td>4</td><td>5</td><td><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="OK"><path d="M4 12.5l5 5L20 6.5"/></svg></td></tr>
-        <tr><th scope="row">R-002</th><td>4</td><td>5</td><td>4</td><td>5</td><td>4</td><td><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="OK"><path d="M4 12.5l5 5L20 6.5"/></svg></td></tr>
-        <tr><th scope="row">R-003</th><td>5</td><td>4</td><td class="flagged">—</td><td>4</td><td>5</td><td><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Needs attention"><path d="M5 21V4m0 1h11l-2.5 3.5L16 12H5"/></svg></td></tr>
-      </tbody>
-    </table>
-    </div>
-    <ul class="checks">
-      <li><button type="button" class="checkbtn" data-check="header" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="checkHeaderBtn">Header row present</span></button></li>
-      <li><button type="button" class="checkbtn" data-check="empty" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 1h11l-2.5 3.5L16 12H5"/></svg><span data-i18n="checkEmptyBtn">One missing value flagged</span></button></li>
-      <li><button type="button" class="checkbtn" data-check="ids" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="checkIdsBtn">No respondent names found</span></button></li>
-    </ul>
-    <p class="checknote" id="check-note" data-i18n="checkNoteEmpty">LM1 (column D) is missing for R-003. Add the value, or tell us the question was skipped, we check this with you before any payment.</p>
-  </div><aside class="stickynote" data-i18n="stickyNote">Deadline soon? Start with Step 1: slots are checked live.</aside></div>
-</section>
-<section class="band" id="problem" aria-labelledby="problem-title">
-  <div class="wrap">
-    <h2 id="problem-title" data-i18n="probTitle">The hard part is rarely the writing</h2>
-    <p class="lede" data-i18n="probIntro">Most students arrive here with data already collected, and three worries.</p>
-    <div class="rows">
-      <div class="row"><h3 data-i18n="p1t">'What exactly do I run?'</h3><p data-i18n="p1x">Constructs, indicators, paths, knowing the theory is one thing; setting up SmartPLS correctly is another.</p></div>
-      <div class="row"><h3 data-i18n="p2t">'The tool is expensive and fiddly.'</h3><p data-i18n="p2x">SmartPLS licences and the learning curve cost time that a deadline does not give back.</p></div>
-      <div class="row"><h3 data-i18n="p3t">'My deadline is close.'</h3><p data-i18n="p3x">Supervisors, examiners, and revision rounds all wait on the same results.</p></div>
-    </div>
-  </div>
-</section>
-<section class="band band--cool" id="what-you-get" aria-labelledby="wy-title">
-  <div class="wrap wy">
-    <div>
-      <h2 id="wy-title" data-i18n="wyTitle">What you receive</h2>
-      <p class="lede" data-i18n="wyIntro" style="margin-bottom:10px">Output in plain language, ready to read into your results chapter:</p>
-      <ul class="wylist">
-        <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="wy1">Reliability and validity tables</span></li>
-        <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="wy2">Path coefficients and bootstrapping significance</span></li>
-        <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="wy3">R-squared and effect sizes</span></li>
-        <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="wy4">Mediation or moderation, if your model asks for it</span></li>
-        <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="wy5">Optional written interpretation in plain language</span></li>
-      </ul>
-      <p class="note" data-i18n="wyNote">Prototype list, the final list is confirmed with our academic reviewer before orders open.</p>
-    </div>
-    <figure class="figbox" id="figbox" style="margin:0"><span class="tape" aria-hidden="true"></span>
-      <svg viewBox="0 0 640 380" role="img" aria-labelledby="fig-title fig-desc">
-        <title id="fig-title">Example PLS-SEM path model</title>
-        <desc id="fig-desc">Digital Literacy influences Learning Motivation and Academic Performance; Learning Motivation also influences Academic Performance. Coefficients are illustrative.</desc>
-        <defs>
-          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#671e3b"/></marker>
-        </defs>
-        <line x1="148" y1="184" x2="110" y2="140" fill="none" stroke="#4a443c" stroke-width="3" stroke-linecap="round"/>
-        <line x1="160" y1="180" x2="138" y2="122" fill="none" stroke="#4a443c" stroke-width="3" stroke-linecap="round"/>
-        <line x1="388" y1="108" x2="438" y2="84" fill="none" stroke="#4a443c" stroke-width="3" stroke-linecap="round"/>
-        <line x1="508" y1="258" x2="540" y2="250" fill="none" stroke="#4a443c" stroke-width="3" stroke-linecap="round"/>
-        <line x1="404" y1="100" x2="452" y2="66" fill="none" stroke="#4a443c" stroke-width="3" stroke-linecap="round"/>
-        <line x1="512" y1="252" x2="550" y2="228" fill="none" stroke="#4a443c" stroke-width="3" stroke-linecap="round"/>
-        <line x1="212" y1="202" x2="316" y2="150" class="sem-path sem-path--1" marker-end="url(#arr)"/>
-        <line x1="386" y1="176" x2="440" y2="240" class="sem-path sem-path--2" marker-end="url(#arr)"/>
-        <line x1="206" y1="250" x2="422" y2="290" class="sem-path sem-path--3" marker-end="url(#arr)"/>
-        <g><circle cx="104" cy="132" r="17" fill="#8a8378"/><circle cx="132" cy="112" r="14" fill="#8a8378"/><text x="86" y="94" font-size="17" font-weight="600" fill="#463a52">DL1 · DL2</text></g>
-        <g><circle cx="440" cy="80" r="15" fill="#8a8378"/><circle cx="456" cy="62" r="13" fill="#8a8378"/><text x="432" y="46" font-size="17" font-weight="600" fill="#463a52">LM1 · LM2</text></g>
-        <g><circle cx="538" cy="250" r="17" fill="#8a8378"/><circle cx="554" cy="226" r="15" fill="#8a8378"/><text x="510" y="206" font-size="17" font-weight="600" fill="#463a52">AP1 · AP2</text></g>
-        <circle cx="168" cy="222" r="44" fill="#8e2f52"/>
-        <circle cx="360" cy="142" r="42" fill="#a84a68"/>
-        <circle cx="470" cy="280" r="47" fill="#a84a68"/>
-        <text x="168" y="227" text-anchor="middle" font-size="19" font-weight="700" fill="#ffffff">DL</text>
-        <text x="360" y="147" text-anchor="middle" font-size="19" font-weight="700" fill="#ffffff">LM</text>
-        <text x="470" y="285" text-anchor="middle" font-size="19" font-weight="700" fill="#ffffff">AP</text>
-        <text x="64" y="227" text-anchor="middle" font-size="18" font-weight="700" fill="#221826">Digital Literacy</text>
-        <text x="330" y="78" text-anchor="middle" font-size="18" font-weight="700" fill="#221826">Learning Motivation</text>
-        <text x="470" y="354" text-anchor="middle" font-size="18" font-weight="700" fill="#221826">Academic Performance</text>
-        <g><rect x="238" y="150" width="52" height="27" rx="4" fill="#ffffff" stroke="#c9b0bc"/><text x="264" y="169" text-anchor="middle" font-size="15" font-weight="700" fill="#671e3b">0.52</text></g>
-        <g><rect x="408" y="192" width="52" height="27" rx="4" fill="#ffffff" stroke="#c9b0bc"/><text x="434" y="211" text-anchor="middle" font-size="15" font-weight="700" fill="#671e3b">0.31</text></g>
-        <g><rect x="288" y="272" width="52" height="27" rx="4" fill="#ffffff" stroke="#c9b0bc"/><text x="314" y="291" text-anchor="middle" font-size="15" font-weight="700" fill="#671e3b">0.48</text></g>
-      </svg>
-      <figcaption class="figcap" data-i18n="figCaption">Example path model. Coefficients are illustrative, not a real student's results.</figcaption>
-    </figure>
-  </div>
-</section>
-<section class="band" id="how-it-works" aria-labelledby="how-title">
-  <div class="wrap">
-    <h2 id="how-title" data-i18n="howTitle">How Sembery works</h2>
-    <ol class="steps">
-      <li><span class="stepn" aria-hidden="true">1</span><h3 data-i18n="s1t">Choose a package</h3><p data-i18n="s1x">Basic or Advanced, plus interpretation and express only when capacity allows.</p></li>
-      <li><span class="stepn" aria-hidden="true">2</span><h3 data-i18n="s2t">Send your data and model</h3><p data-i18n="s2x">Your collected dataset, constructs, indicators, and the paths to test.</p></li>
-      <li><span class="stepn" aria-hidden="true">3</span><h3 data-i18n="s3t">We process and review</h3><p data-i18n="s3x">SmartPLS processing, data checks, and expert review before anything is sent.</p></li>
-      <li><span class="stepn" aria-hidden="true">4</span><h3 data-i18n="s4t">Receive your results</h3><p data-i18n="s4x">Delivered as-is, with a revision window if something needs correcting.</p></li>
-    </ol>
-  </div>
-</section>
-<section class="band band--cool" id="pricing" aria-labelledby="price-title">
-  <div class="wrap">
-    <h2 id="price-title"><span data-i18n="priceTitle">Example pricing</span><span class="tag" data-i18n="exampleTag">Example</span></h2>
-    <p class="lede" data-i18n="priceIntro">Draft numbers, shown openly as examples until final prices are set. The live calculator arrives with the order form.</p>
-    <div class="packages">
-      <article class="pkg">
-        <div class="endlabel"><span data-i18n="basicStrip">Standard model</span><span data-i18n="resultsTables">Results tables</span></div>
-        <div class="pkgbody">
-          <p class="pkgname"><label class="pkgchoice"><input type="radio" name="pkg" value="1000000" data-name="Basic" checked> Basic</label></p>
-          <p class="price">Rp1.000.000 <small data-i18n="exampleSmall">· example</small></p>
-          <ul>
-            <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="basicFeat1">Core PLS-SEM results</span></li>
-            <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="basicFeat2">Reliability, validity, and path results</span></li>
-            <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="basicFeat3">Delivered as a tidy results pack</span></li>
-          </ul>
-        </div>
-      </article>
-      <article class="pkg pkg--adv">
-        <div class="endlabel"><span data-i18n="advStrip">Complex model</span><span data-i18n="fullTables">Full tables</span></div>
-        <div class="pkgbody">
-          <p class="pkgname"><label class="pkgchoice"><input type="radio" name="pkg" value="1500000" data-name="Advanced"> Advanced</label></p>
-          <p class="price">Rp1.500.000 <small data-i18n="exampleSmall">· example</small></p>
-          <ul>
-            <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="advFeat1">Everything in Basic</span></li>
-            <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="advFeat2">Mediation or moderation where requested</span></li>
-            <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="advFeat3">Express option when capacity allows</span></li>
-          </ul>
-        </div>
-      </article>
-    </div>
-    <div class="addons">
-      <label class="addon"><input type="checkbox" id="add-interp" value="500000"><span><strong data-i18n="addInterpT">Written interpretation</strong><span data-i18n="addInterpX">What the numbers mean, in plain language you can discuss with your supervisor.</span></span><b>+Rp500rb</b></label>
-      <label class="addon"><input type="checkbox" id="add-express"><span><strong data-i18n="addExpressT">Express turnaround</strong><span data-i18n="addExpressX">Shorter wait, only offered when slots allow, never at the cost of honest review. (+25%)</span></span><b>+25%</b></label>
-    </div>
-    <div class="totalbar">
-      <span id="total-label" data-i18n="totalLabel">Example total</span>
-      <strong id="price-total">Rp1.000.000</strong>
-      <span class="chip"><span data-i18n="chipSlots">3 slots open · example</span></span>
-    </div>
-    <p class="note" data-i18n="priceNote">All amounts are draft examples in Indonesian rupiah from one pricing source when it is set. Payment never starts while you are only on the waiting list.</p>
-  </div>
-</section>
-<section class="band band--tint" id="honesty" aria-labelledby="hon-title">
-  <div class="wrap">
-    <h2 id="hon-title" data-i18n="honTitle">Our honesty promise</h2>
-    <div class="honlist">
-      <div class="honrow"><h3><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> <span data-i18n="h1t">Results are reported as they are.</span></h3><p data-i18n="h1x">A hypothesis that is not supported is still a delivered result. We never alter data to change an outcome.</p></div>
-      <div class="honrow"><h3><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> <span data-i18n="h2t">Your thesis stays yours.</span></h3><p data-i18n="h2x">This is an analysis service: we process and review results; we do not write your thesis or collect your data.</p></div>
-      <div class="honrow"><h3><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg> <span data-i18n="h3t">Your data stays private.</span></h3><p data-i18n="h3x">Only the people processing and reviewing your order see it. It is never shared in the community server.</p></div>
-    </div>
-  </div>
-</section>
-<section class="band" id="faq" aria-labelledby="faq-title">
-  <div class="wrap">
-    <h2 id="faq-title" data-i18n="faqTitle">Questions students ask</h2>
-    <p style="margin:0 0 18px"><a href="faq.html" data-i18n="seeAllFaq">See all questions</a></p>
-    <div class="faq">
-      <div class="faqitem">
-        <button type="button" class="faq-q" id="fq1" aria-expanded="false" aria-controls="fa1"><span data-i18n="q1">Do I need SmartPLS myself?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <div class="faq-a" id="fa1" aria-labelledby="fq1" hidden><p data-i18n="a1">No. You send the dataset you already collected and your model; we run SmartPLS and deliver only the results. The software itself never goes to customers.</p></div>
-      </div>
-      <div class="faqitem">
-        <button type="button" class="faq-q" id="fq2" aria-expanded="false" aria-controls="fa2"><span data-i18n="q2">Is this doing my thesis for me?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <div class="faq-a" id="fa2" aria-labelledby="fq2" hidden><p data-i18n="a2">No. Your thesis, your argument, and your collected data stay yours. We process the statistics and report them honestly, including results that do not support a hypothesis.</p></div>
-      </div>
-      <div class="faqitem">
-        <button type="button" class="faq-q" id="fq3" aria-expanded="false" aria-controls="fa3"><span data-i18n="q3">Will my hypotheses be supported?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <div class="faq-a" id="fa3" aria-labelledby="fq3" hidden><p data-i18n="a3">We cannot promise that, and no honest service should. You receive the results exactly as they come out, with the checks explained.</p></div>
-      </div>
-      <div class="faqitem">
-        <button type="button" class="faq-q" id="fq4" aria-expanded="false" aria-controls="fa4"><span data-i18n="q4">How long does it take?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <div class="faq-a" id="fa4" aria-labelledby="fq4" hidden><p data-i18n="a4">The standard example is about five days from confirmed payment and a complete order form. The final turnaround is set openly before orders open.</p></div>
-      </div>
-      <div class="faqitem">
-        <button type="button" class="faq-q" id="fq5" aria-expanded="false" aria-controls="fa5"><span data-i18n="q5">What data can I send?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <div class="faq-a" id="fa5" aria-labelledby="fq5" hidden><p data-i18n="a5">Your already-collected survey data in spreadsheet form, with your model structure: constructs, indicators, and paths to test. Accepted formats are confirmed with the order form.</p></div>
-      </div>
-      <div class="faqitem">
-        <button type="button" class="faq-q" id="fq6" aria-expanded="false" aria-controls="fa6"><span data-i18n="q6">What happens to my data?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <div class="faq-a" id="fa6" aria-labelledby="fq6" hidden><p data-i18n="a6">It is used only to process and review your order, under Indonesia's personal-data law. Retention and deletion details are published with the privacy policy before orders open.</p></div>
-      </div>
-    </div>
-  </div>
-</section>
-<section class="band band--cool" id="community" aria-labelledby="comm-title">
-  <div class="wrap comm">
-    <div>
-      <h2 id="comm-title" data-i18n="commTitle">A small community, on purpose</h2>
-      <p class="lede" data-i18n="commIntro">Our Discord server is for updates and student Q&amp;A, a place to ask before you order, not a place where coursework or datasets change hands.</p>
-      <p class="note" data-i18n="commNote">The invite link is published here once the server opens. Datasets never go through Discord.</p>
-      <p style="margin-top:14px"><a href="komunitas.html" data-i18n="commPage">Visit the community page</a></p>
-    </div>
-    <div class="commlist"><ul>
-      <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="comm1">Order updates and announcements</span></li>
-      <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span data-i18n="comm2">Questions with other students</span></li>
-      <li><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 1h11l-2.5 3.5L16 12H5"/></svg><span data-i18n="comm3">Never share datasets or personal data there</span></li>
-    </ul></div>
-  </div>
-</section>
-<section class="band final" id="start-order" aria-labelledby="final-title">
-  <div class="wrap">
-    <h2 id="final-title" data-i18n="finalTitle">Ready to process your data?</h2>
-    <p data-i18n="finalSub">Start with a package and a real slot check. No payment is taken while slots are full. You join the waiting list instead.</p>
-    <p style="margin:0"><a class="btn" href="#top" data-i18n="finalOrder">Begin your order</a><span class="chip"><span data-i18n="chipSlots">3 slots open · example</span></span></p>
-  </div>
-</section>
-<section class="band langbar" id="language" aria-labelledby="lang-title">
-  <h2 id="lang-title" style="font-size:1.55rem">Language · Bahasa</h2>
-  <div class="seg" role="group" aria-label="Language / Bahasa">
-    <button type="button" id="lang-en" aria-pressed="true">EN</button>
-    <button type="button" id="lang-id" aria-pressed="false">ID</button>
-  </div>
-  <p class="langnote" data-i18n="langNote">Switching changes the words, not your place in any queue. Your choice is remembered on this device.</p>
-</section>
-<footer class="bottom">
-  <div class="wrap">
-    <a class="brand" href="#top" style="font-size:1.05rem"><span>Sembery</span></a>
-    <nav aria-label="Footer">
-      <a href="#what-you-get" data-i18n="navResults">Results</a>
-      <a href="cara-kerja.html" data-i18n="navHow">How it works</a>
-      <a href="#pricing" data-i18n="navServices">Services</a>
-    <a href="tentang.html" data-i18n="navAbout">About</a>
-      <a href="faq.html" data-i18n="navFaq">FAQ</a>
-      <a href="komunitas.html" data-i18n="navCommunity">Community</a>
-      <a href="kontak.html" data-i18n="navContact">Contact</a>
-    </nav>
-    <nav aria-label="Legal">
-      <a href="syarat.html" data-i18n="legalTerms">Terms &amp; conditions</a>
-      <a href="privasi.html" data-i18n="legalPrivacy">Privacy</a>
-      <a href="kebijakan.html" data-i18n="legalRefund">Lateness &amp; refunds</a>
-    </nav>
-    <p class="footline" data-i18n="footLine">Sembery: SmartPLS (PLS-SEM) processing, expert-reviewed and reported as they are.</p>
-    <p class="footline" data-i18n="footNote">Terms, privacy, and contact details are published with the order flow. WhatsApp and email are never collected for any other purpose.</p>
-    <p class="footline">© 2026 Sembery</p>
-  </div>
-</footer>
+<section class="wrap hero">
+<canvas id="ambient-field" aria-hidden="true"></canvas>
+<div class="hero-copy">
+<h1><span data-id="Data skripsi kamu, diolah dengan SmartPLS.">Your thesis data, processed with SmartPLS.</span></h1>
+<p class="lede"><span data-id=" Kirim dataset yang sudah kamu kumpulkan dan model penelitianmu. Kami olah dengan SmartPLS, reviewer memeriksa hasilnya, dan kamu menerima outputnya - dengan interpretasi tertulis jika kamu memilihnya. Estimasi standar sekitar &lt;span data-cfg-days&gt;5&lt;/span&gt; hari (contoh).">Send the dataset you have already collected and your research model. We process it in SmartPLS, a reviewer checks the results, and you receive the output - with a written interpretation if you choose it. Standard turnaround is about <span data-cfg-days>5</span> days (example).</span></p>
+<div class="hero-actions">
+<a class="btn btn-primary" href="pesan.html"><span data-id="Mulai pesan">Start your order</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></a>
+<a class="btn btn-secondary" href="#how"><span data-id="Lihat cara kerja">See how it works</span></a>
 </div>
+<ul class="trust-row">
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Hasil dilaporkan apa adanya - tidak pernah diubah untuk mengubah hasil.">Results reported exactly as they are - never altered to change an outcome.</span></li>
+<li><i data-lucide="shield-check" class="ic " aria-hidden="true"></i><span data-id="Data kamu dijaga dan hanya dipakai untuk pesananmu.">Your data stays private and is only used for your order.</span></li>
+<li><i data-lucide="clock" class="ic " aria-hidden="true"></i><span data-id="Estimasi standar sekitar &lt;span data-cfg-days&gt;5&lt;/span&gt; hari, dihitung dari pembayaran terkonfirmasi dan form lengkap (contoh).">About <span data-cfg-days>5</span>-day standard turnaround, counted from confirmed payment and a complete form (example).</span></li>
+</ul>
 </div>
+<div class="hero-art-col"><div class="hero-artifact"><span class="ambient-orb orb-a" aria-hidden="true"></span><span class="ambient-orb orb-b" aria-hidden="true"></span><div class="artifact artifact-back artifact-a" aria-hidden="true"><div class="artifact-surface"><p class="artifact-head"><i data-lucide="git-branch" class="ic"></i>PATHS</p><p class="artifact-row"><span>Trust</span><i data-lucide="arrow-right" class="ic"></i><span>Satisfaction</span><b>β .42</b></p><p class="artifact-row"><span>Satisfaction</span><i data-lucide="arrow-right" class="ic"></i><span>Loyalty</span><b>β .57</b></p></div></div><div class="artifact artifact-back artifact-b" aria-hidden="true"><div class="artifact-surface"><p class="artifact-head"><i data-lucide="shield-check" class="ic"></i>RELIABILITY</p><div class="tele-row"><span>AVE</span><span class="tele-bar"><span style="width:58%"></span></span><b>.58</b></div><div class="tele-row"><span>CR</span><span class="tele-bar"><span style="width:87%"></span></span><b>.87</b></div></div></div><div class="artifact artifact-main"><div class="artifact-surface"><div class="artifact-top"><span class="artifact-badge"><i data-lucide="activity" class="ic"></i>MODEL OUTPUT</span><span class="artifact-status"><span class="status-dot"></span>IN REVIEW</span></div><p class="artifact-title">Satisfaction <span>4 indicators · example</span></p><div class="tele-row"><span>Loading</span><span class="tele-bar"><span style="width:81%"></span></span><b>.81</b></div><div class="tele-row"><span>AVE</span><span class="tele-bar"><span style="width:58%"></span></span><b>.58</b></div><div class="tele-row"><span>R²</span><span class="tele-bar"><span style="width:47%"></span></span><b>.47</b></div><div class="artifact-foot"><span class="artifact-badge"><i data-lucide="shield-check" class="ic"></i>REVIEWER CHECKED</span><span class="artifact-note">EXAMPLE DATA</span></div></div></div></div></div>
+</section>
+<section class="wrap section-tight"><div class="split">
+<div><h2 data-reveal><span data-id="Mengolah SmartPLS di tengah deadline itu berat.">Running SmartPLS on a deadline is a lot.</span></h2>
+<p><span data-id=" Kebanyakan mahasiswa yang kami dengar sudah melewati bagian tersulit - mengumpulkan responden dan menyusun model. Yang kurang adalah waktu, lisensi software, dan kepercayaan diri soal output apa yang diharapkan pembimbing. Bertanya untuk dibantu bukan hal memalukan, dan tidak boleh terasa seperti berjudi.">Most students we hear from already did the hard part - collecting responses and building a model. What is missing is time, the software licence, and confidence about which output their supervisor expects. Asking for help should not feel embarrassing, and it should never feel like a gamble.</span></p></div>
+<div><ul class="pain-list" data-reveal>
+<li><i data-lucide="x" class="ic " aria-hidden="true"></i><span><strong><span data-id="Model membingungkan.">Model confusion.</span></strong> <span data-id="Konstruk, indikator, dan jalur mudah tertukar saat pertama kali belajar PLS-SEM.">Constructs, indicators and paths are easy to mix up when you are learning PLS-SEM for the first time.</span></span></li>
+<li><i data-lucide="x" class="ic " aria-hidden="true"></i><span><strong><span data-id="Biaya dan kurva belajar tool.">Tool cost and learning curve.</span></strong> <span data-id="SmartPLS powerful, tapi tidak gratis - dan mempelajarinya di bawah tekanan deadline adalah proyek tersendiri.">SmartPLS is powerful, but not free - and learning it under deadline pressure is its own project.</span></span></li>
+<li><i data-lucide="x" class="ic " aria-hidden="true"></i><span><strong><span data-id="Deadline revisi.">Revision deadlines.</span></strong> <span data-id="Hasil sering datang setelah slot konsultasi terakhirmu terlewat.">Results often arrive after the last consultation slot you can still book.</span></span></li>
+</ul></div>
+</div></section>
+<section class="wrap section-tight">
+<h2 data-reveal><span data-id="Yang kamu terima">What you get</span></h2>
+<p class="measure"><span data-id="Daftar deliverable dalam bahasa sehari-hari, diperiksa sebelum dikirim. Daftar pastinya masih OPEN sampai dikonfirmasi reviewer kami; item di bawah ini adalah set standar yang direncanakan.">Plain-language deliverables, checked before delivery. The exact list is OPEN until confirmed with our reviewer; the items below are the planned standard set.</span></p>
+<div class="bento">
+<div class="card" data-reveal style="transition-delay: 0ms"><h3><span data-id="Set output standar">Standard output set</span><span class="tag"><span data-id="Contoh">Example</span></span></h3>
+<ul class="check-list">
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Tabel reliabilitas dan validitas (loading, AVE, composite reliability).">Reliability and validity tables (loadings, AVE, composite reliability).</span></li>
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Validitas diskriminan (Fornell-Larcker dan HTMT).">Discriminant validity (Fornell-Larcker and HTMT).</span></li>
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Koefisien jalur dengan signifikansi bootstrapping (nilai t dan p-value).">Path coefficients with bootstrapping significance (t-values and p-values).</span></li>
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="R-squared, effect size f-squared, dan predictive relevance bila relevan.">R-squared, effect sizes f-squared, and predictive relevance where applicable.</span></li>
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Analisis mediasi atau moderasi, jika modelmu memintanya.">Mediation or moderation analysis, if your model requests it.</span></li>
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Interpretasi tertulis opsional tentang arti angka-angka itu bagi hipotesis kamu.">Optional written interpretation of what the numbers mean for your hypotheses.</span></li>
+</ul></div>
+<div class="card" data-reveal style="transition-delay: 90ms"><h3><span data-id="Bentuk hasilnya">How a result looks</span></h3>
+<p><span data-id="Tabel yang ringkas dan bisa dibaca - bukan dump mentah dari software. Cuplikan ini ilustrasi, bukan hasil mahasiswa asli.">A short, readable table - not a raw software dump. This excerpt is illustrative, not a real student result.</span></p>
+<div class="tblwrap" data-reveal><table><caption><span data-id="Contoh ilustrasi saja">Illustrative example only</span></caption>
+<thead><tr><th><span data-id="Jalur">Path</span></th><th>&beta;</th><th>t</th><th>p</th></tr></thead>
+<tbody>
+<tr><th><span data-id="Kualitas layanan -&amp;gt; Kepuasan">Service quality -&gt; Satisfaction</span></th><td>0.42</td><td>5.31</td><td>&lt; .001</td></tr>
+<tr><th><span data-id="Kepuasan -&amp;gt; Loyalitas">Satisfaction -&gt; Loyalty</span></th><td class="flagged">0.57</td><td>6.84</td><td>&lt; .001</td></tr>
+</tbody></table></div></div>
+</div>
+<figure data-reveal style="margin:26px 0 0"><div class="card fig-scroll" data-reveal style="transition-delay: 180ms"><div class="sem-flow" role="img" aria-label="Illustrative SEM path diagram: Service quality to Satisfaction to Loyalty, Trust below Satisfaction"><div class="sem-row"><div class="sem-node "><p>Service quality</p><div class="sem-inds"><span></span><span></span><span></span></div></div><div class="sem-arrow"><i data-lucide="arrow-right" class="ic"></i><small>β .42</small></div><div class="sem-node accent"><p>Satisfaction</p><div class="sem-inds"><span></span><span></span><span></span></div></div><div class="sem-arrow"><i data-lucide="arrow-right" class="ic"></i><small>β .57</small></div><div class="sem-node "><p>Loyalty</p><div class="sem-inds"><span></span><span></span><span></span></div></div></div><div class="sem-trust"><span class="sem-link"></span><div class="sem-node dashed"><p>Trust</p><div class="sem-inds"><span></span><span></span><span></span></div></div></div></div></div>
+<figcaption style="margin-top:10px"><span data-id="Contoh model jalur. Koefisiennya ilustrasi, bukan hasil mahasiswa asli.">Example path model. Coefficients are illustrative, not a real student results.</span></figcaption></figure>
+</section>
+<section class="wrap section-tight" id="how">
+<h2 data-reveal><span data-id="Cara kerja">How it works</span></h2>
+<ol class="steps">
+<li class="step-card lime" data-reveal><span class="step-num">1</span><h3><span data-id="Pilih paket">Choose a package</span></h3><p><span data-id="Basic atau Advanced, plus interpretasi dan express hanya bila kapasitas memungkinkan. Tidak ada pembayaran saat slot penuh.">Basic or Advanced, plus interpretation and express only when capacity allows. No payment while slots are full.</span></p></li>
+<li class="step-card" data-reveal><span class="step-num">2</span><h3><span data-id="Kirim data dan model">Send data and model</span></h3><p><span data-id="Dataset yang sudah terkumpul, konstruk, indikator, dan jalur yang ingin diuji - lewat form pemesanan terpandu.">Your collected dataset, constructs, indicators and the paths you want tested - through the guided order form.</span></p></li>
+<li class="step-card" data-reveal><span class="step-num">3</span><h3><span data-id="Kami olah dan review">We process and review</span></h3><p><span data-id="Pengolahan di SmartPLS, lalu review independen atas output sebelum sampai ke kamu.">Processing in SmartPLS, then an independent review of the output before anything reaches you.</span></p></li>
+<li class="step-card" data-reveal><span class="step-num">4</span><h3><span data-id="Terima hasil">Receive results</span></h3><p><span data-id="Output hasil olahan - dan interpretasi tertulis bila kamu memesannya - dengan jendela revisi sesuai syarat.">The processed output - and the written interpretation if you ordered it - with a revision window as defined in the terms.</span></p></li>
+</ol>
+<p style="margin-top:20px"><a href="cara-kerja.html"><span data-id="Baca alur lengkapnya">Read the full journey</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></a></p>
+</section>
+<section class="wrap section-tight">
+<h2 data-reveal><span data-id="Contoh harga">Example pricing</span><span class="tag"><span data-id="Contoh, bukan final">Examples, not final</span></span></h2>
+<p class="measure"><span data-id="Angka draf, ditampilkan terbuka sebagai contoh sampai harga final ditetapkan. Semua angka di situs ini berasal dari satu sumber config (assets/config.js pada prototipe).">Draft numbers, shown openly as examples until final prices are set. Every figure on this site comes from one config source (assets/config.js in the prototype).</span></p>
+<div class="pkg-grid">
+<div class="card" data-reveal style="transition-delay: 270ms"><h3>Basic</h3><p class="price"><span data-cfg-price="basic">Rp -</span> <small><span data-id="contoh">example</span></small></p>
+<p><span data-id="Untuk model standar dengan set output inti. Definisi paket masih OPEN sampai dikonfirmasi reviewer kami.">For a standard model with the core output set. Package definitions are OPEN until confirmed with our reviewer.</span></p>
+<p><a class="btn btn-secondary btn-sm" href="layanan.html"><span data-id="Bandingkan paket">Compare packages</span></a></p></div>
+<div class="card featured" data-reveal style="transition-delay: 0ms"><h3>Advanced</h3><p class="price"><span data-cfg-price="advanced">Rp -</span> <small><span data-id="contoh">example</span></small></p>
+<p><span data-id="Untuk model yang lebih kompleks - misalnya mediasi, moderasi, atau multi-group. Definisi OPEN seperti di atas.">For more complex models - for example mediation, moderation or multi-group analysis. Definitions OPEN as above.</span></p>
+<p><a class="btn btn-secondary btn-sm" href="layanan.html"><span data-id="Bandingkan paket">Compare packages</span></a></p></div>
+</div>
+<p style="margin-top:16px"><span class="chip" data-capacity role="status">Slots: check at ordering</span> 
+<span data-id="Add-on: Interpretasi (&lt;span data-cfg-addon=&quot;interpretation&quot;&gt;Rp -&lt;/span&gt; contoh) dan Express (&lt;span data-cfg-addon=&quot;expressPercent&quot;&gt;+25%&lt;/span&gt;, hanya bila kapasitas memungkinkan). Pembayaran tidak pernah dimulai saat kamu baru di waiting list.">Add-ons: Interpretation (<span data-cfg-addon="interpretation">Rp -</span> example) and Express (<span data-cfg-addon="expressPercent">+25%</span>, only when capacity allows). Payment never starts while you are only on the waiting list.</span></p>
+</section>
+<section class="wrap section-tight"><div class="circuit-box" data-reveal><div class="split">
+<div><h2 data-reveal><span data-id="Janji kejujuran kami">Our honesty promise</span></h2>
+<ul class="check-list">
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Hasil dilaporkan apa adanya. Hipotesis yang tidak didukung tetap dihitung sebagai selesai.">Results are reported as they are. A hypothesis that is not supported still counts as delivered.</span></li>
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Kami tidak pernah mengubah data untuk mengubah hasil.">We never alter data to change an outcome.</span></li>
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Data kamu tetap privat, dan ini layanan analisis - skripsi tetap sepenuhnya milikmu.">Your data stays private, and this is an analysis service - the thesis remains entirely yours.</span></li>
+</ul></div>
+<div><div class="circuit-art" role="img" aria-label="Secure data flow illustration"><span class="circuit-node node-l"></span><span class="circuit-node node-r"></span><span class="circuit-medallion"><i data-lucide="shield-check" class="ic"></i></span></div></div>
+</div></div></section>
+<!-- SHOW-WHEN-REAL (keep hidden until verified data exists; config flags are false):
+     publisher / supervisor-referral strip {{PUBLISHER_NAME}}; sample-result teaser linking to a future /contoh-hasil;
+     testimonials (only with at least 3 real, consented testimonials); free-resources teaser (phase 2). -->
+<section class="wrap section-tight">
+<h2 data-reveal><span data-id="Pertanyaan yang paling sering diajukan">Questions students ask first</span></h2>
+<div class="faq" data-reveal>
+<details><summary><span data-id="Apakah ini joki - mengerjakan skripsiku?">Is this joki - doing my thesis for me?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Bukan. Ini layanan pengolahan data: kamu yang mengumpulkan data dan menyusun model, kami yang mengolahnya di SmartPLS dan mereview outputnya. Skripsimu, argumenmu, dan tulisanmu tetap milikmu. Lihat FAQ untuk batas lengkapnya.">No. This is a data-processing service: you collected the data and built the model, we process it in SmartPLS and review the output. Your thesis, arguments and writing remain yours. See the FAQ for the full boundary.</span></p></div></details>
+<details><summary><span data-id="Apakah hipotesis saya akan didukung?">Will my hypotheses be supported?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Kami tidak bisa menjanjikan itu, dan layanan jujur mana pun tidak bisa. Hasil dilaporkan apa adanya; hasil tidak didukung adalah hasil yang sah dan selesai. Kami tidak pernah mengubah data untuk mengubah hasil.">We cannot promise that, and no honest service can. Results are reported as they are; a not-supported result is a valid, delivered result. We never alter data to change an outcome.</span></p></div></details>
+<details><summary><span data-id="Apakah saya perlu lisensi SmartPLS sendiri?">Do I need my own SmartPLS licence?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Tidak perlu. Software tidak pernah diberikan ke pelanggan; kamu menerima hasil olahan (dan interpretasi bila memesannya).">No. The software never goes to customers; you receive processed results (and an interpretation if you order one).</span></p></div></details>
+<details><summary><span data-id="Apa yang perlu saya siapkan?">What do I need to prepare?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Data survei yang sudah terkumpul (Excel atau CSV), modelmu - konstruk, indikator, dan jalur yang diuji - dan output yang kamu harapkan. Form terpandu memandu setiap langkah.">Your collected survey data (Excel or CSV), your model - constructs, indicators and the paths to test - and the output you expect. The guided form walks you through each step.</span></p></div></details>
+<details><summary><span data-id="Berapa lama prosesnya?">How long does it take?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Contoh standar sekitar &lt;span data-cfg-days&gt;5&lt;/span&gt; hari dari pembayaran terkonfirmasi dan form lengkap. Hari kerja vs hari kalender masih OPEN. Express hanya ditawarkan bila kapasitas memungkinkan.">The standard example is about <span data-cfg-days>5</span> days from confirmed payment and a complete order form. Working-versus-calendar days is still OPEN. Express is only offered when capacity allows.</span></p></div></details>
+<details><summary><span data-id="Apa yang terjadi pada data saya?">What happens to my data?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Data hanya dipakai untuk pesananmu, dilihat hanya oleh yang mengolah dan mereview, dan dihapus sesuai aturan retensi di kebijakan privasi (periode OPEN sampai diterbitkan). Dataset tidak pernah lewat Discord.">It is used only for your order, seen only by the people processing and reviewing it, and deleted under the retention rule in the privacy policy (period OPEN until published). Datasets never go through Discord.</span></p></div></details>
+</div>
+<p style="margin-top:18px"><a href="faq.html"><span data-id="Semua pertanyaan">All questions</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></a></p>
+</section>
+<section class="wrap section-tight"><div class="split">
+<div><h2 data-reveal><span data-id="Mahasiswa membantu mahasiswa, di Discord">Students helping students, on Discord</span></h2>
+<p><span data-id="Server komunitas kami untuk pengumuman dan tanya-jawab antar-mahasiswa - diskusi metode, tips tool, dan mencari teman dengan topik serupa. Dataset dan data pribadi tidak boleh ada di sana.">Our community server is for announcements and peer Q and A - methods talk, tool tips, and finding others modelling similar topics. Datasets and personal data never belong there.</span></p>
+<p><a class="btn btn-secondary" href="komunitas.html"><span data-id="Tentang komunitas">About the community</span></a></p></div>
+<div><div class="chat-art" role="img" aria-label="Community chat illustration"><div class="chat-bubble"><span class="chat-dot hot"></span><span class="chat-dot"></span><span class="chat-dot"></span></div><div class="chat-bubble alt"><span class="chat-dot hot"></span><span class="chat-dot"></span><span class="chat-dot"></span></div><i data-lucide="settings" class="chat-gear" aria-hidden="true"></i></div></div>
+</div></section>
+<section class="wrap section-tight final-cta">
+<h2 data-reveal><span data-id="Siap mengolah datamu?">Ready to process your data?</span></h2>
+<p><span data-id="Mulai dari paket dan pengecekan slot asli. Tidak ada pembayaran saat slot penuh - kamu masuk waiting list sebagai gantinya.">Start with a package and a real slot check. No payment is taken while slots are full - you join the waiting list instead.</span></p>
+<div class="hero-actions"><a class="btn btn-primary" href="pesan.html"><span data-id="Mulai pesan">Start your order</span></a>
+<span class="chip" data-capacity role="status">Slots: check at ordering</span></div>
+</section>
 </main>
+<footer class="footer"><div class="wrap"><div class="footer-grid"><div><a class="brand" href="index.html" style="margin-bottom:12px"><i data-lucide="grape" class="brand-ic" aria-hidden="true"></i><span>Sembery</span></a><p><span data-id="Pengolahan SmartPLS (PLS-SEM) untuk mahasiswa: data kamu, hasil yang direview, dilaporkan apa adanya.">SmartPLS (PLS-SEM) processing for students: your data, reviewed results, reported exactly as they are.</span></p><p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p></div><div><h3><span data-id="Jelajahi">Explore</span></h3><ul><li><a href="layanan.html"><span data-id="Layanan">Services</span></a></li><li><a href="cara-kerja.html"><span data-id="Cara kerja">How it works</span></a></li><li><a href="tentang.html"><span data-id="Tentang">About</span></a></li><li><a href="faq.html"><span data-id="FAQ">FAQ</span></a></li><li><a href="komunitas.html"><span data-id="Komunitas">Community</span></a></li><li><a href="resources.html"><span data-id="Template data">Data template</span></a></li><li><a href="status.html"><span data-id="Cek status pesanan">Check order status</span></a></li></ul></div><div><h3><span data-id="Legal">Legal</span></h3><ul><li><a href="syarat.html"><span data-id="Syarat dan ketentuan">Terms and conditions</span></a></li><li><a href="privasi.html"><span data-id="Kebijakan privasi">Privacy policy</span></a></li><li><a href="kebijakan.html"><span data-id="Keterlambatan dan refund">Lateness and refunds</span></a></li></ul></div><div><h3><span data-id="Kontak">Contact</span></h3><ul><li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li><li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">{{WHATSAPP_NUMBER}}</span></a></li><li><a href="komunitas.html">Discord</a></li><li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li></ul><p><span data-id="Kami hanya mengumpulkan yang dibutuhkan pesanan. Lihat kebijakan privasi untuk retensi dan penghapusan.">We only collect what an order needs. See the privacy policy for retention and deletion.</span></p></div></div><div class="footer-bottom"><span><span data-id="Hak cipta">Copyright</span> <span data-cfg="year">2026</span> Sembery. <span data-id="Angka prototipe berlabel contoh sampai data asli live.">Prototype figures are labelled example until real data goes live.</span></span><span class="lang-toggle" role="group" aria-label="Language / Bahasa"><button type="button" id="lang-en" aria-pressed="true">EN</button><button type="button" id="lang-id" aria-pressed="false">ID</button></span></div></div></footer>
+
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="assets/config.js"></script>
+<script src="assets/site.js" defer></script>
 <script>
-(function(){
-  var ID = {
-    pageTitle: "Sembery: Hasil SmartPLS, diperiksa dan apa adanya",
-    skip: "Lewati ke konten",
-    menuLabel: "Menu",
-    navProblem: "Masalahnya",
-    navResults: "Hasil",
-    navHow: "Cara kerja",
-    navServices: "Layanan",
-    navAbout: "Tentang",
-    navFaq: "FAQ",
-    navCommunity: "Komunitas",
-    navContact: "Kontak",
-    chipSlots: "3 slot terbuka · contoh",
-    startOrder: "Mulai pesan", finalOrder: "Mulai order kamu",
-    heroTitle: "Data skripsi kamu, diolah dengan SmartPLS. Kamu tinggal baca hasilnya.",
-    heroSub: "Kami olah dataset yang sudah terkumpul dengan SmartPLS (PLS-SEM), hasilnya diperiksa ahli, lalu kamu terima hasilnya, dengan interpretasi tertulis kalau kamu mau.",
-    heroSecondary: "Lihat cara kerja",
-    trust1: "Hasil dilaporkan apa adanya",
-    trust2: "Data kamu dijaga",
-    trust3: "Estimasi pengerjaan standar 5 hari · contoh",
-    stickyNote: "Deadline dekat? Mulai dari Langkah 1: slot diperiksa langsung.",
-    sheetCaption: "Contoh ilustrasi, bukan data mahasiswa asli.",
-    colResp: "Responden",
-    colCheck: "Cek",
-    checkHeaderBtn: "Baris header lengkap",
-    checkEmptyBtn: "Satu nilai kosong ditandai",
-    checkIdsBtn: "Tidak ada nama responden",
-    checkNoteEmpty: "LM1 (kolom D) untuk R-003 kosong. Lengkapi nilainya, atau bilang pertanyaan itu dilewati, ini kami cek bersama kamu sebelum pembayaran apa pun.",
-    probTitle: "Bagian sulitnya bukan menulis",
-    probIntro: "Kebanyakan mahasiswa datang dengan data yang sudah terkumpul, dan tiga kekhawatiran.",
-    p1t: "'Modelnya harus diolah bagaimana?'",
-    p1x: "Konstruk, indikator, jalur, tahu teorinya satu hal; menyiapkan SmartPLS dengan benar hal lain.",
-    p2t: "'Alatnya mahal dan ribet.'",
-    p2x: "Lisensi SmartPLS dan kurva belajarnya memakan waktu yang tidak dimiliki deadline.",
-    p3t: "'Deadline saya sudah dekat.'",
-    p3x: "Dosen pembimbing, penguji, dan revisi semuanya menunggu hasil yang sama.",
-    wyTitle: "Yang kamu terima",
-    wyIntro: "Output dengan bahasa yang mudah dipahami, siap kamu baca ke dalam bab hasil:",
-    wy1: "Tabel reliabilitas dan validitas",
-    wy2: "Koefisien jalur dan signifikansi bootstrapping",
-    wy3: "R-squared dan ukuran efek",
-    wy4: "Mediasi atau moderasi, kalau modelmu memerlukannya",
-    wy5: "Interpretasi tertulis opsional dengan bahasa yang mudah dipahami",
-    wyNote: "Daftar sementara, daftar final dikonfirmasi dengan peninjau akademik kami sebelum pesanan dibuka.",
-    figCaption: "Contoh model jalur. Koefisiennya ilustrasi, bukan hasil mahasiswa asli.",
-    howTitle: "Cara kerja Sembery",
-    s1t: "Pilih paket",
-    s1x: "Basic atau Advanced, plus interpretasi dan express hanya kalau kapasitas memungkinkan.",
-    s2t: "Kirim data dan modelmu",
-    s2x: "Dataset yang sudah terkumpul, konstruk, indikator, dan jalur yang diuji.",
-    s3t: "Kami olah dan periksa",
-    s3x: "Pengolahan SmartPLS, pemeriksaan data, dan peninjauan ahli sebelum ada yang dikirim.",
-    s4t: "Terima hasilmu",
-    s4x: "Dikirim apa adanya, dengan masa revisi kalau ada yang perlu diperbaiki.",
-    priceTitle: "Contoh harga",
-    exampleTag: "Contoh",
-    exampleSmall: "· contoh",
-    priceIntro: "Angka sementara, ditunjukkan terbuka sebagai contoh sampai harga final ditetapkan. Kalkulator langsungnya hadir bersama formulir pesanan.",
-    basicStrip: "Model standar",
-    resultsTables: "Tabel hasil",
-    advStrip: "Model kompleks",
-    fullTables: "Tabel lengkap",
-    basicFeat1: "Hasil PLS-SEM inti",
-    basicFeat2: "Hasil reliabilitas, validitas, dan jalur",
-    basicFeat3: "Pengiriman sebagai paket hasil yang rapi",
-    advFeat1: "Semua di Basic",
-    advFeat2: "Mediasi atau moderasi bila diminta",
-    advFeat3: "Opsi express bila kapasitas memungkinkan",
-    addInterpT: "Interpretasi tertulis",
-    addInterpX: "Arti angka-angkanya, dengan bahasa mudah yang bisa kamu diskusikan dengan dosen pembimbing.",
-    addExpressT: "Pengerjaan express",
-    addExpressX: "Waktu tunggu lebih singkat, hanya ditawarkan bila slot memungkinkan, tanpa mengurangi pemeriksaan yang jujur. (+25%)",
-    totalLabel: "Total contoh",
-    priceNote: "Semua nominal adalah contoh dalam rupiah dari satu sumber harga ketika sudah ditetapkan. Pembayaran tidak pernah dimulai saat kamu masih di waiting list.",
-    honTitle: "Janji kejujuran kami",
-    h1t: "Hasil dilaporkan apa adanya.",
-    h1x: "Hipotesis yang tidak didukung tetap hasil yang sah dikirim. Kami tidak pernah mengubah data demi mengubah hasil.",
-    h2t: "Skripsimu tetap milikmu.",
-    h2x: "Ini layanan analisis: kami mengolah dan memeriksa hasil; kami tidak menulis skripsimu atau mengumpulkan datamu.",
-    h3t: "Datamu dijaga.",
-    h3x: "Hanya orang yang mengolah dan memeriksa pesananmu yang melihatnya. Data tidak pernah dibagikan di server komunitas.",
-    faqTitle: "Pertanyaan mahasiswa",
-    seeAllFaq: "Lihat semua pertanyaan",
-    q1: "Harus punya SmartPLS sendiri?",
-    a1: "Tidak. Kamu kirim dataset yang sudah terkumpul dan modelmu; kami jalankan SmartPLS dan hanya mengirim hasilnya. Perangkat lunaknya tidak pernah diberikan ke pelanggan.",
-    q2: "Apakah ini mengerjakan skripsimu?",
-    a2: "Tidak. Skripsimu, argumenmu, dan data yang kamu kumpulkan tetap milikmu. Kami mengolah statistiknya dan melaporkannya apa adanya, termasuk hasil yang tidak mendukung hipotesis.",
-    q3: "Apakah hipotesis saya akan didukung?",
-    a3: "Kami tidak bisa menjanjikannya, dan layanan yang jujur tidak akan menjanjikan itu. Kamu menerima hasil persis seperti keluarnya, dengan pemeriksaannya dijelaskan.",
-    q4: "Berapa lama?",
-    a4: "Contoh standarnya sekitar lima hari sejak pembayaran terkonfirmasi dan formulir lengkap. Waktu final ditetapkan terbuka sebelum pesanan dibuka.",
-    q5: "Data apa yang bisa dikirim?",
-    a5: "Data survei yang sudah terkumpul dalam bentuk spreadsheet, beserta struktur modelmu: konstruk, indikator, dan jalur yang diuji. Format yang diterima dikonfirmasi bersama formulir pesanan.",
-    q6: "Data saya diapakan?",
-    a6: "Data hanya digunakan untuk mengolah dan memeriksa pesananmu, sesuai undang-undang data pribadi Indonesia. Detail retensi dan penghapusannya diterbitkan bersama kebijakan privasi sebelum pesanan dibuka.",
-    commTitle: "Komunitas kecil, memang disengaja",
-    commIntro: "Server Discord kami untuk pengumuman dan tanya jawab mahasiswa, tempat bertanya sebelum memesan, bukan tempat tugas atau dataset berpindah tangan.",
-    commNote: "Tautan undangannya diterbitkan di sini begitu server dibuka. Dataset tidak pernah melewati Discord.",
-    commPage: "Lihat halaman komunitas",
-    comm1: "Pengumuman dan update pesanan",
-    comm2: "Tanya jawab dengan mahasiswa lain",
-    comm3: "Jangan pernah membagikan dataset atau data pribadi di sana",
-    finalTitle: "Siap mengolah datamu?",
-    finalSub: "Mulai dari paket dan pemeriksaan slot yang nyata. Tidak ada pembayaran saat slot penuh. Kamu masuk waiting list.",
-    langNote: "Mengganti bahasa tidak mengubah tempatmu dalam antrean mana pun. Pilihanmu diingat di perangkat ini.",
-    footLine: "Sembery: pengolahan SmartPLS (PLS-SEM), diperiksa ahli dan dilaporkan apa adanya.",
-    legalTerms: "Syarat & ketentuan",
-    legalPrivacy: "Privasi",
-    legalRefund: "Keterlambatan & refund",
-    footNote: "Syarat, privasi, dan kontak diterbitkan bersama alur pesanan. WhatsApp dan email tidak pernah dikumpulkan untuk keperluan lain."
-  };
-  var CHECKS = {
-    en: {
-      header: "Every column has a label, so SmartPLS knows what each variable is. Nothing to fix here.",
-      empty: "LM1 (column D) is missing for R-003. Add the value, or tell us the question was skipped, we check this with you before any payment.",
-      ids: "We found no names or other direct identifiers in this example. Data with identifiers is never processed further until they are removed."
-    },
-    id: {
-      header: "Semua kolom punya label, jadi SmartPLS tahu variabelnya masing-masing. Tidak ada yang perlu diperbaiki.",
-      empty: "LM1 (kolom D) untuk R-003 kosong. Lengkapi nilainya, atau bilang pertanyaan itu dilewati, ini kami cek bersama kamu sebelum pembayaran apa pun.",
-      ids: "Kami tidak menemukan nama atau identitas langsung lain di contoh ini. Data yang masih berisi identitas tidak akan kami olah lebih lanjut sebelum identitasnya dihapus."
-    }
-  };
-  var lang = "en";
-  try {
-    var saved = window.localStorage.getItem("sembery-lang");
-    if (saved === "id" || saved === "en") lang = saved;
-  } catch (e) {}
-  var nodes = Array.prototype.slice.call(document.querySelectorAll("[data-i18n]"));
-  nodes.forEach(function (el) { el.setAttribute("data-orig", el.innerHTML); });
-  var currentCheck = "empty";
-  function renderCheck() {
-    var note = document.getElementById("check-note");
-    if (note) note.textContent = CHECKS[lang][currentCheck];
-    document.querySelectorAll(".checkbtn").forEach(function (b) {
-      b.setAttribute("aria-pressed", b.getAttribute("data-check") === currentCheck ? "true" : "false");
+if (!('IntersectionObserver' in window)) {
+  document.querySelectorAll('[data-reveal]').forEach(function (el) { el.classList.add('is-visible'); });
+} else {
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      }
     });
-  }
-  function setLang(next) {
-    lang = next;
-    document.documentElement.lang = next;
-    nodes.forEach(function (el) {
-      var key = el.getAttribute("data-i18n");
-      if (next === "id" && ID[key]) el.innerHTML = ID[key];
-      else el.innerHTML = el.getAttribute("data-orig");
-    });
-    document.getElementById("lang-en").setAttribute("aria-pressed", next === "en" ? "true" : "false");
-    document.getElementById("lang-id").setAttribute("aria-pressed", next === "id" ? "true" : "false");
-    renderCheck();
-    updateTotal();
-    try { window.localStorage.setItem("sembery-lang", next); } catch (e) {}
-  }
-  var menuBtn = document.getElementById("menu-btn");
-  if (menuBtn) {
-    menuBtn.addEventListener("click", function () {
-      var nav = document.getElementById("main-nav");
-      var open = menuBtn.getAttribute("aria-expanded") === "true";
-      menuBtn.setAttribute("aria-expanded", open ? "false" : "true");
-      if (nav) nav.classList.toggle("open", !open);
-    });
-  }
-  document.getElementById("lang-en").addEventListener("click", function () { setLang("en"); });
-  document.getElementById("lang-id").addEventListener("click", function () { setLang("id"); });
-  document.querySelectorAll(".checkbtn").forEach(function (b) {
-    b.addEventListener("click", function () { currentCheck = b.getAttribute("data-check"); renderCheck(); });
-  });
-  document.querySelectorAll(".faq-q").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var panel = document.getElementById(btn.getAttribute("aria-controls"));
-      var open = btn.getAttribute("aria-expanded") === "true";
-      btn.setAttribute("aria-expanded", open ? "false" : "true");
-      if (panel) panel.hidden = open;
-    });
-  });
-  function fmt(n) { return "Rp" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
-  function updateTotal() {
-    var pkg = document.querySelector('input[name="pkg"]:checked');
-    var total = pkg ? parseInt(pkg.getAttribute("value"), 10) : 1000000;
-    if (document.getElementById("add-interp").checked) total += 500000;
-    if (document.getElementById("add-express").checked) total = Math.round(total * 1.25);
-    document.getElementById("price-total").textContent = fmt(total);
-    var lbl = document.getElementById("total-label");
-    if (lbl && pkg) lbl.textContent = (lang === "id" ? "Total contoh" : "Example total") + " (" + pkg.getAttribute("data-name") + ")";
-  }
-  ["add-interp", "add-express"].forEach(function (id) {
-    document.getElementById(id).addEventListener("change", updateTotal);
-  });
-  document.querySelectorAll('input[name="pkg"]').forEach(function (r) { r.addEventListener("change", updateTotal); });
-  var fig = document.getElementById("figbox");
-  if (fig && "IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting) { fig.classList.add("run"); io.unobserve(fig); }
-      });
-    }, { threshold: 0.3 });
-    io.observe(fig);
-  }
-  if (lang !== "en") setLang(lang); else renderCheck();
-})();
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+  document.querySelectorAll('[data-reveal]').forEach(el => observer.observe(el));
+}
 </script>
 </body>
 </html>

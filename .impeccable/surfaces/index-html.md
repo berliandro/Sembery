@@ -5,56 +5,40 @@ primary_target: "index.html"
 related_targets: []
 ---
 
-# Landing page — surface brief
+## Surface brief: index.html (landing)
 
-Mode: Persuade. Scope: landing page only (index.html). Order form,
-checkout, and payment are later surfaces in the recommended order.
-
-Audience and job: deadline-pressured final-year students who already
-have a dataset and model. They must understand the offer, believe the
-honesty proof, see true slot status, and start an order or join the
-waiting list.
-
-Proof and constraints: a working animated SEM figure (coefficients
-labelled as illustrative example), the honesty contract, a 4-step
-process, DRAFT example pricing, and an FAQ. No testimonials or
-invented claims. The reviewer stays anonymous in public copy
-(never Jeremy's mother, never UPH). Pure code and inline SVG; no
-raster images. One sans-serif family throughout (italic/weight for
-pen annotations); no highlight behind the hero title. Responsive,
-accessible contrast, reduced-motion respected. Production stack is
-OPEN; this is a static code-first prototype. English default with
-EN/ID toggle at the bottom of the page.
-
-Unresolved: real slot-status wiring, the CTA destination once the
-order surface exists, final prices.
+Mode: Persuade. Audience: Indonesian students (starting UPH) with collected
+survey data and a PLS-SEM model, on phones, stressed, wary of scams/Judgment.
+Job: in under 30 seconds understand what Sembery does, believe it is legit,
+then order at /pesan or scroll to learn. Proof: honest-results promise,
+reviewer-checked processing, deliverables in plain language. No fabricated
+testimonials, publisher, counts, sample results or scarcity; hidden until real.
 
 ## Direction contract
 
-THESIS: A student's thesis desk pinned together — data sheet, SEM
-photocopy, sticky reminders — refusing both corporate SaaS polish
-and uncontrolled mess; the collage is chaotic in placement, exact
-in execution.
-
-OWN-WORLD: Campus collage on a warm photocopy desk: paper scraps at
-slight rotations held by tape strips, sticky notes, photocopy fibre
-grain, blue and berry pen annotations, circled coefficients, and
-rotated rubber stamps. Berry remains the brand accent; ink is
-plum-black. Rotations are small, consistent, and grid-aligned —
-collage energy with disciplined spacing, never sloppy.
-
-STORY: An anxious student verifies the offer in the first viewport,
-believes expert review plus reported-as-is honesty, checks true
-slots, reads process, price, and fears answered, then starts an
-order or joins the waiting list.
-
-FIRST VIEWPORT: Warm desk ground; left, an oversized plain claim
-(no highlight), two-line sub, primary Start-an-order action with
-live slot note and trust row; right, the taped checked dataset sheet
-rotated -1.2deg in the foreground with a sticky note overlapping its
-corner, a rotated CHECKED stamp, and the flagged cell circled in pen;
-the SEM photocopy peeks behind it.
-
-FORM: seed: none (pinned) "Campus collage" — tape, sticky notes, photocopy texture, hand annotations (user-selected direction), executed clean on a strict spacing grid after the prior world was judged ordinary and sloppy.
-
+THESIS: A student sits inside their own SEM diagram - the berry branch IS
+the path model. Refuses the category default: purple-gradient SaaS hero,
+stock smiling students, and guaranteed-pass claims.
+OWN-WORLD: Near-black void (#090a0f) under a faint graph grid and a
+top-center chartreuse spotlight; Syne 700 display headings, Space Mono
+labels/metadata, Plus Jakarta Sans body; glass cards (1px
+rgba(255,255,255,0.08) border, blur 12px, inset top highlight) and one
+chartreuse accent (#e2ff54). Recognizable content-free: Lucide grape brand mark, tilted
+telemetry panels, CSS SEM nodes/arrows, dashed circuit line.
+STORY: Visitor sees data-in/results-out mechanism immediately, reads the
+honesty promise before any price, checks example pricing and capacity,
+then acts: Mulai Pesan / Begin your order.
+FIRST VIEWPORT: Header (logo, nav, capacity chip, primary button); left:
+large Syne 700 H1 over the
+grid/spotlight void, one-line subhead, chartreuse primary (dark text) +
+elevated secondary CTA, trust
+microcopy; right: three overlapping frosted telemetry panels (model
+output/path/reliability, example-labelled) tilted in perspective over a
+slow accent canvas constellation (#ambient-field). Primary action in hero.
+FORM: seed: none (pinned) - "Reset the visual identity and CSS design
+tokens of this site. Do NOT add animations or SVGs yet."; pinned palette
+--bg-void #090a0f / --accent-primary #e2ff54, "Syne (700) for display
+headings + Space Mono for labels/metadata + Plus Jakarta Sans for body",
+fixed spotlight/grid layer, glass cards with backdrop-filter blur(12px).
+This pinned reset replaces the former docs/WORLD.md white/lime world.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

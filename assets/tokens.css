@@ -1,0 +1,49 @@
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/fonts/plus-jakarta-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Pinned replacement world (see DESIGN.md): near-black void, one
+   chartreuse accent, Syne display / Space Mono labels / Jakarta body.
+   Google Fonts are linked in each page <head>; the self-hosted
+   Plus Jakarta Sans @font-face above remains the body fallback. */
+:root {
+  --bg-void: #090a0f;
+  --bg-surface: #11141d;
+  --bg-elevated: #181c28;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --text-primary: #f3f4f6;
+  --text-muted: #8b92a5;
+  --accent-primary: #e2ff54;
+  --accent-glow: rgba(226, 255, 84, 0.16);
+
+  /* Legacy aliases remapped to the new world; existing components use these names. */
+  --bg: #090a0f;
+  --surface-alt: #11141d;
+  --ink: #f3f4f6;
+  --ink-muted: #8b92a5;
+  --line: rgba(255, 255, 255, 0.08);
+  --accent: #e2ff54;
+  --accent-tint: rgba(226, 255, 84, 0.16);
+  --accent-line: #e2ff54;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-pill: 999px;
+  --stroke: 2px;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Syne", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, "SFMono-Regular", monospace;
+  --maxw: 1180px;
+}
