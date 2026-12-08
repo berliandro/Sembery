@@ -257,8 +257,7 @@ selected), never as resting decoration.
 Radius scale: `sm` 8px (buttons, inputs, chips' small elements),
 `md` 12px (cards, plates, panels), `pill` 999px (capacity chip,
 step dots, status badges). Borders are 1px hairlines everywhere;
-1.5px ink borders are reserved for the featured pricing card and the
-order summary box. 50% radius is reserved for true circles only (status dots, step numerals) and is not a scale step; every other radius in code must be 8px, 12px, or 999px (pill). The index diagram plate clips to `md` radius with
+Borders are 1px hairlines throughout; emphasis comes from background and tint, never a thick colored outline on rounded surfaces. 50% radius is reserved for true circles only (status dots, step numerals) and is not a scale step; every other radius in code must be 8px, 12px, or 999px (pill). The index diagram plate clips to `md` radius with
 an internal 40px coordinate grid.
 
 ## Components
@@ -285,7 +284,7 @@ an internal 40px coordinate grid.
 
 - **Corner Style:** 12px (`--radius-md`).
 - **Background:** glass surface (see Elevation) over `--bg-elevated`.
-- **Border:** 1px hairline; featured card and summary box use 1.5px.
+- **Border:** 1px hairline throughout; featured card and summary box are defined by background/tint, never a thicker outline.
 - **Internal Padding:** 24px (22px summary box).
 - Tables sit in `.tblwrap` (hairline border, own radius, 16px inset
   padding) — never nested inside another card border.
