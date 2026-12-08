@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="840" viewBox="0 0 600 420" role="img" aria-labelledby="fig1-title fig1-desc" focusable="false">
+      <style>text{font-family:Figtree,system-ui,sans-serif}.berry-label{font-weight:700;font-size:15px;fill:#ffffff;text-anchor:middle}.coef{font-weight:700;font-size:15px;fill:#671e3b;text-anchor:middle;font-variant-numeric:tabular-nums}.coef-tag{fill:#fdfcf6;stroke:#d0b2be;stroke-width:1.2}.ind{fill:#ffffff;stroke:#b696a2;stroke-width:1}.ind-label{font-weight:600;font-size:10.5px;fill:#4e2a3a;text-anchor:middle}.path-line{fill:none;stroke:#7e4e44;stroke-width:3.4;stroke-linecap:round}.arrowhead{fill:#671e3b}</style>
+      <title id="fig1-title">Example PLS-SEM path model</title>
+      <desc id="fig1-desc">A PLS-SEM path model drawn as berries on branch strings. Digital Literacy influences Learning Motivation with a coefficient of 0.64 and Academic Performance with 0.28. Learning Motivation influences Academic Performance with 0.71. Coefficients are illustrative examples.</desc>
+      <defs>
+        <path id="p-lm" d="M248 188 C 292 150, 338 128, 376 138" pathLength="1"/>
+        <path id="p-ap" d="M438 162 C 458 205, 424 238, 432 268" pathLength="1"/>
+        <path id="p-direct" d="M244 250 C 292 282, 338 302, 378 314" pathLength="1"/>
+      </defs>
+      <g class="fig-indicators">
+        <rect class="ind" x="62" y="148" width="54" height="21" rx="3"/><text class="ind-label" x="89" y="163">DL1</text>
+        <rect class="ind" x="62" y="184" width="54" height="21" rx="3"/><text class="ind-label" x="89" y="199">DL2</text>
+        <rect class="ind" x="62" y="220" width="54" height="21" rx="3"/><text class="ind-label" x="89" y="235">DL3</text>
+        <path d="M116 158 L168 196 M116 195 L164 215 M116 230 L168 236" stroke="#b696a2" stroke-width="1.1" fill="none"/>
+        <rect class="ind" x="356" y="16" width="48" height="20" rx="3"/><text class="ind-label" x="380" y="30">LM1</text>
+        <rect class="ind" x="414" y="16" width="48" height="20" rx="3"/><text class="ind-label" x="438" y="30">LM2</text>
+        <rect class="ind" x="472" y="16" width="48" height="20" rx="3"/><text class="ind-label" x="496" y="30">LM3</text>
+        <path d="M380 36 L400 76 M438 36 L432 72 M496 36 L458 76" stroke="#b696a2" stroke-width="1.1" fill="none"/>
+        <rect class="ind" x="542" y="272" width="48" height="20" rx="3"/><text class="ind-label" x="566" y="286">AP1</text>
+        <rect class="ind" x="542" y="306" width="48" height="20" rx="3"/><text class="ind-label" x="566" y="320">AP2</text>
+        <rect class="ind" x="542" y="340" width="48" height="20" rx="3"/><text class="ind-label" x="566" y="354">AP3</text>
+        <path d="M542 282 L480 308 M542 316 L482 321 M542 350 L480 336" stroke="#b696a2" stroke-width="1.1" fill="none"/>
+      </g>
+      <use href="#p-lm" class="path-line d1"/>
+      <use href="#p-ap" class="path-line d2"/>
+      <use href="#p-direct" class="path-line d3"/>
+      <g class="berry-breathe">
+        <path d="M198 172 C204 160 216 152 230 152" fill="none" stroke="#7e4e44" stroke-width="3" stroke-linecap="round"/>
+        <path d="M230 152 C244 146 256 150 262 158 C252 168 240 170 230 152 Z" fill="#9c826e"/>
+        <circle cx="210" cy="216" r="48" fill="#8e2f52"/>
+        <ellipse cx="192" cy="195" rx="13" ry="9" fill="#ffffff" opacity=".28" transform="rotate(-24 192 195)"/>
+        <circle cx="230" cy="238" r="3" fill="#ffffff" opacity=".25"/>
+        <text class="construct-label berry-label" x="210" y="208"><tspan x="210">Digital</tspan><tspan x="210" dy="19">Literacy</tspan></text>
+        <path d="M412 74 C414 62 426 56 438 58" fill="none" stroke="#7e4e44" stroke-width="3" stroke-linecap="round"/>
+        <path d="M438 58 C452 52 464 56 470 64 C460 74 448 76 438 58 Z" fill="#9c826e"/>
+        <circle cx="420" cy="115" r="46" fill="#a84a68"/>
+        <ellipse cx="403" cy="96" rx="12" ry="8" fill="#ffffff" opacity=".28" transform="rotate(-24 403 96)"/>
+        <circle cx="438" cy="132" r="3" fill="#ffffff" opacity=".25"/>
+        <text class="construct-label berry-label" x="420" y="108"><tspan x="420">Learning</tspan><tspan x="420" dy="18">Motivation</tspan></text>
+        <path d="M467 287 C474 274 486 266 498 268" fill="none" stroke="#7e4e44" stroke-width="3" stroke-linecap="round"/>
+        <path d="M498 268 C510 260 522 264 528 272 C518 282 506 284 498 268 Z" fill="#9c826e"/>
+        <circle cx="432" cy="322" r="50" fill="#b45f7c"/>
+        <ellipse cx="413" cy="300" rx="13" ry="9" fill="#ffffff" opacity=".28" transform="rotate(-24 413 300)"/>
+        <circle cx="452" cy="344" r="3" fill="#ffffff" opacity=".25"/>
+        <text class="construct-label berry-label" x="432" y="315"><tspan x="432">Academic</tspan><tspan x="432" dy="18">Performance</tspan></text>
+      </g>
+      <polygon class="arrowhead a1" points="380,139 363,142 366,128"/>
+      <polygon class="arrowhead a2" points="433,272 422,258 436,255"/>
+      <polygon class="arrowhead a3" points="382,315 364,318 369,303"/>
+      <g transform="translate(308,142) rotate(-28)"><rect class="coef-tag" x="-17" y="-11" width="34" height="22" rx="3"/><text class="coef" x="0" y="5">0.64</text></g>
+      <g transform="translate(456,214) rotate(76)"><rect class="coef-tag" x="-17" y="-11" width="34" height="22" rx="3"/><text class="coef" x="0" y="5">0.71</text></g>
+      <g transform="translate(308,296) rotate(18)"><rect class="coef-tag" x="-17" y="-11" width="34" height="22" rx="3"/><text class="coef" x="0" y="5">0.28</text></g>
+    </svg>

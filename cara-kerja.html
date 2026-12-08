@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="pageTitle">How Sembery works | Sembery</title>
+<meta name="description" content="The Sembery order journey: payment, data checks, SmartPLS processing, expert review, delivery, and revisions, explained row by row.">
+<meta name="theme-color" content="#ffffff">
+<style>
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;src:url("assets/fonts/figtree-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;src:url("assets/fonts/figtree-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  --bg:#ffffff; --sheet:#ffffff; --sheet2:#f4f4f2; --band:#eceae6;
+  --ink:#171512; --ink-soft:#403b34; --muted:#6e675d;
+  --line:#e2e2e2; --line-strong:#a6a6a6;
+  --berry:#8e2f52; --berry-deep:#671e3b; --berry-ink:#5e1a34;
+  --berry-tint:#f7e3ec; --berry-mid:#b45f7c;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink);
+  font-family:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:17px; line-height:1.6;
+  background-color:var(--bg);
+  
+  
+  -webkit-font-smoothing:antialiased;
+  scrollbar-color:#a6a6a6 transparent;
+}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-thumb{background:#a6a6a6;border-radius:99px;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+::selection{background:var(--berry-tint);color:var(--berry-ink)}
+a{color:var(--berry-ink);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:var(--berry-deep)}
+:focus-visible{outline:3px solid var(--berry);outline-offset:2px;border-radius:3px}
+.skip{position:absolute;left:16px;top:-60px;z-index:100;background:var(--ink);color:#fff;padding:10px 18px;border-radius:99px;transition:top .25s var(--ease)}
+.skip:focus{top:12px;color:#fff}
+.skip:hover{color:#fff}
+.ic{width:1.05em;height:1.05em;flex:none;vertical-align:-.18em}
+.sheetwrap{max-width:1180px;margin:clamp(14px,3vw,38px) auto;padding:0 clamp(10px,2.5vw,28px)}
+.sheet{background:var(--sheet);border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;
+  }
+/* header */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  padding:14px clamp(18px,4vw,44px);background:#ffffff;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:9px;font-weight:700;font-size:1.22rem;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
+.brand svg{width:26px;height:26px}
+.top nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.top nav a{color:var(--ink-soft);text-decoration:none;font-weight:600;font-size:.95rem;padding:8px 11px;border-radius:99px}
+.top nav a:hover{background:var(--sheet2);color:var(--berry-ink)}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--berry-tint);color:var(--berry-ink);
+  border:1px solid var(--berry-mid);border-radius:99px;padding:7px 13px;font-size:.88rem;font-weight:700;font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font-weight:700;font-size:1rem;
+  text-decoration:none;border:1px solid transparent;transition:transform .25s var(--ease),background .25s var(--ease),box-shadow .25s var(--ease)}
+.btn-primary{background:var(--berry);color:#fff;box-shadow:0 12px 24px rgba(103,30,59,.28)}
+.btn-primary:hover{background:var(--berry-deep);color:#fff;transform:translateY(-1px)}
+.btn-ghost{background:#fff;color:var(--berry-ink);border-color:var(--line-strong)}
+.btn-ghost:hover{border-color:var(--berry);color:var(--berry-deep)}
+.btn-sm{padding:9px 18px;font-size:.95rem}
+.menu-btn{display:none;align-items:center;border:1px solid var(--line-strong);background:#fff;color:var(--berry-ink);border-radius:99px;padding:9px 16px;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}
+/* sections */
+.band{padding:clamp(34px,5vw,58px) clamp(18px,4vw,44px);border-top:1px solid var(--line)}
+.band--tint{background:var(--band)}
+.band--cool{background:var(--sheet2)}
+h1{font-size:clamp(2.3rem,4.6vw,3.3rem);line-height:1.12;letter-spacing:-.025em;font-weight:700;margin:0 0 18px;text-wrap:balance}
+h2{font-size:clamp(1.55rem,3vw,2.15rem);line-height:1.2;letter-spacing:-.02em;font-weight:700;margin:0 0 14px;text-wrap:balance}
+.lede{font-size:1.12rem;color:var(--ink-soft);max-width:62ch;margin:0 0 26px}
+.wrap{max-width:1060px;margin:0 auto}
+/* hero */
+.hero{display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(26px,4vw,52px);align-items:start;
+  padding:clamp(30px,4.5vw,52px) clamp(18px,4vw,44px) clamp(36px,5vw,58px)}
+.hero-copy{padding-top:clamp(4px,2vw,26px)}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+.slotline{display:flex;align-items:center;gap:10px;color:var(--berry-ink);font-weight:700;font-size:.95rem;margin:0 0 20px;font-variant-numeric:tabular-nums}
+.trust{list-style:none;margin:0;padding:18px 0 0;border-top:1px solid var(--line);display:grid;gap:9px;color:var(--ink-soft);font-size:.95rem}
+.trust li{display:flex;gap:9px;align-items:baseline}
+.trust .ic{color:var(--berry)}
+/* checked sheet */
+.checksheet{border:1px solid var(--line-strong);border-radius:4px;background:#fff;overflow:hidden;
+  }
+.ruler{display:flex;justify-content:space-between;padding:7px 12px;background:var(--sheet2);border-bottom:1px solid var(--line);
+  color:var(--muted);font-size:.88rem;font-weight:700;letter-spacing:.08em}
+.tablewrap{overflow-x:auto;box-shadow:inset -18px 0 12px -12px rgba(23,21,18,.28);scrollbar-width:thin}
+table{border-collapse:collapse;width:100%;min-width:460px;font-size:.9rem;font-variant-numeric:tabular-nums}
+caption{text-align:left}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:center}
+thead th{background:var(--sheet2);color:var(--ink-soft);font-weight:700}
+tbody th{background:var(--sheet2);color:var(--muted);font-weight:700;text-align:left}
+td.flagged{background:var(--band);outline:2px solid var(--berry);outline-offset:-2px;color:var(--berry-ink);font-weight:700}
+td .ic{color:var(--berry)}
+.checks{list-style:none;margin:0;padding:6px}
+.checks li{margin:0}
+.checkbtn{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:#fff;border:1px solid transparent;
+  border-radius:5px;padding:10px 11px;font:inherit;font-size:.93rem;font-weight:600;color:var(--ink-soft);cursor:pointer}
+.checkbtn:hover{border-color:var(--line)}
+.checkbtn[aria-pressed="true"]{background:var(--berry-tint);border-color:var(--berry-mid);color:var(--berry-ink)}
+.checkbtn .ic{color:var(--berry)}
+.checknote{margin:0 12px 14px;padding:12px 14px;border:1px solid var(--line);border-radius:4px;background:var(--sheet2);color:var(--ink-soft);font-size:.95rem}
+.sheetcap{margin:0;padding:0 14px 14px;color:var(--muted);font-size:.88rem}
+/* ruled rows */
+.rows{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(190px,320px) 1fr;gap:8px 30px;padding:20px 4px;border-bottom:1px solid var(--line)}
+.row h3{margin:2px 0 0;font-size:1.18rem;line-height:1.35}
+.row p{margin:0;color:var(--ink-soft)}
+/* what you get */
+.wy{display:grid;grid-template-columns:.92fr 1.08fr;gap:clamp(26px,4vw,48px);align-items:start}
+.wylist{list-style:none;margin:0;padding:0}
+.wylist li{display:flex;gap:11px;align-items:baseline;padding:13px 2px;border-bottom:1px solid var(--line);font-weight:600;color:var(--ink-soft)}
+.wylist .ic{color:var(--berry)}
+.note{color:var(--muted);font-size:.9rem;margin-top:16px}
+.figbox{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:14px;
+  }
+.figbox svg{width:100%;height:auto;display:block}
+.figcap{margin:10px 2px 0;color:var(--muted);font-size:.88rem}
+.sem-path{fill:none;stroke:#4a443c;stroke-width:3.4;stroke-linecap:round}
+@supports (animation-timing-function:linear){
+  .figbox.run .sem-path{stroke-dasharray:340;stroke-dashoffset:340;animation:draw 1.5s var(--ease) forwards}
+  .figbox.run .sem-path--2{animation-delay:.25s}
+  .figbox.run .sem-path--3{animation-delay:.45s}
+}
+@keyframes draw{to{stroke-dashoffset:0}}
+/* steps */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;background:#fff}
+.steps li{padding:22px 18px;border-left:1px solid var(--line)}
+.steps li:first-child{border-left:0}
+.stepn{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:50%;
+  background:var(--berry-tint);color:var(--berry-ink);font-weight:700;border:1px solid var(--berry-mid);margin-bottom:12px;font-variant-numeric:tabular-nums}
+.steps h3{margin:0 0 8px;font-size:1.18rem;line-height:1.35}
+.steps p{margin:0;color:var(--ink-soft);font-size:.95rem}
+/* pricing */
+.packages{display:grid;grid-template-columns:1fr 1.12fr;gap:18px;margin:0 0 18px}
+.pkg{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:0;overflow:hidden}
+.pkg--adv{border:1px solid var(--berry-mid);background:var(--band)}
+.endlabel{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);font-size:.88rem;font-weight:700;letter-spacing:.04em}
+.endlabel span{padding:8px 12px;border-right:1px solid var(--line);color:var(--ink-soft)}
+.endlabel span:last-child{border-right:0;color:var(--berry-ink)}
+.pkgbody{padding:20px 22px 22px}
+.pkgname{font-size:1.25rem;font-weight:700;margin:0 0 4px}
+.pkgchoice{display:inline-flex;align-items:center;gap:9px;cursor:pointer}
+.pkgchoice input{width:19px;height:19px;accent-color:var(--berry);flex:none}
+.price{font-size:2rem;font-weight:700;letter-spacing:-.02em;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.price small{font-size:.95rem;font-weight:600;color:var(--muted)}
+.pkg ul{margin:14px 0 0;padding:0;list-style:none}
+.pkg li{display:flex;gap:9px;padding:8px 0;border-top:1px solid var(--line);color:var(--ink-soft);font-size:.96rem}
+.pkg li .ic{color:var(--berry)}
+.tag{display:inline-block;background:#fff;border:1px solid var(--berry-mid);color:var(--berry-ink);border-radius:99px;
+  padding:5px 10px;line-height:1.2;font-size:.88rem;font-weight:700;vertical-align:middle;margin-left:8px}
+.addons{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:0 0 18px}
+.addon{display:flex;gap:12px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:16px 18px;cursor:pointer;align-items:flex-start}
+.addon input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--berry);flex:none}
+.addon strong{display:block;font-size:1.05rem}
+.addon span{display:block;color:var(--ink-soft);font-size:.95rem;margin-top:3px}
+.addon b{margin-left:auto;flex:none;font-variant-numeric:tabular-nums;color:var(--berry-ink)}
+.totalbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--line-strong);border-radius:4px;
+  background:var(--sheet2);padding:14px 18px;font-variant-numeric:tabular-nums}
+.totalbar strong{font-size:1.3rem;color:var(--berry-ink)}
+/* honesty */
+.honlist{border-top:1px solid rgba(103,30,59,.28)}
+.honrow{display:grid;grid-template-columns:minmax(200px,340px) 1fr;gap:8px 30px;padding:20px 4px;border-bottom:1px solid rgba(103,30,59,.28)}
+.honrow h3{margin:2px 0 0;font-size:1.18rem}
+.honrow h3 .ic{color:var(--berry)}
+.honrow p{margin:0;color:var(--ink-soft)}
+/* faq */
+.faq{border-top:1px solid var(--line);padding-top:8px}
+.faqitem{border-bottom:1px solid var(--line)}
+.faq-q{width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;background:none;border:0;
+  padding:19px 4px;font:inherit;font-weight:700;font-size:1.05rem;color:var(--ink);cursor:pointer;text-align:left}
+.faq-q .ic{color:var(--berry);transition:transform .3s var(--ease)}
+.faq-q[aria-expanded="true"] .ic{transform:rotate(180deg)}
+.faq-a{padding:0 4px 20px;color:var(--ink-soft);max-width:68ch}
+.faq-a p{margin:0}
+/* community */
+.comm{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(24px,4vw,44px);align-items:start}
+.commlist{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:8px 18px}
+.commlist li{display:flex;gap:10px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink-soft);font-weight:600;list-style:none}
+.commlist ul{margin:0;padding:0}
+.commlist li:last-child{border-bottom:0}
+.commlist .ic{color:var(--berry)}
+/* final cta */
+.final{background:var(--berry-deep);color:#fff;border-top:0}
+.final h2{color:#fff}
+.final p{color:#ffffff;max-width:60ch;margin:0 0 24px}
+.final .chip{background:#fff;color:var(--berry-ink);border-color:#fff;margin-left:10px}
+.final .btn{background:#fff;color:var(--berry-deep);box-shadow:0 12px 24px rgba(0,0,0,.25)}
+.final .btn:hover{background:var(--berry-tint)}
+.final :focus-visible{outline-color:#ffffff}
+/* language */
+.langbar{text-align:center}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:99px;padding:4px;background:#fff}
+.seg button{border:0;background:transparent;font:inherit;font-weight:700;padding:9px 26px;border-radius:99px;cursor:pointer;color:var(--ink-soft)}
+.seg button[aria-pressed="true"]{background:var(--berry);color:#fff}
+.langnote{color:var(--muted);font-size:.92rem;margin:14px auto 0;max-width:56ch}
+/* footer */
+.bottom{border-top:1px solid var(--line);padding:30px clamp(18px,4vw,44px) 38px;color:var(--ink-soft);font-size:.95rem}
+.bottom .wrap{display:flex;gap:18px 34px;flex-wrap:wrap;align-items:baseline}
+.bottom nav{display:flex;gap:16px;flex-wrap:wrap}
+.bottom nav a{color:var(--ink-soft);font-weight:600;text-decoration:none}
+.bottom nav a:hover{color:var(--berry-ink)}
+.footline{flex-basis:100%;margin:8px 0 0;color:var(--muted)}
+@media (max-width:900px){
+  .hero,.wy,.comm{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr 1fr}
+  .steps li{border-top:1px solid var(--line)}
+  .steps li:nth-child(-n+2){border-top:0}
+  .steps li:nth-child(odd){border-left:0}
+  .packages,.addons{grid-template-columns:1fr}
+  .row,.honrow{grid-template-columns:1fr;gap:4px}
+  .top{display:grid;grid-template-columns:1fr auto;grid-template-areas:"brand menu" "chip cta" "nav nav";row-gap:8px}
+  .brand{grid-area:brand}
+  .menu-btn{display:inline-flex;grid-area:menu;justify-self:end}
+  .top .chip{grid-area:chip;justify-self:start;font-size:.88rem;padding:6px 10px}
+  .top .btn{grid-area:cta;justify-self:end;padding:8px 14px;font-size:.9rem}
+  .top nav{margin-left:0;grid-area:nav;display:none;border-top:1px solid var(--line);padding-top:8px}
+  .top nav.open{display:flex}
+  .top nav a{padding:7px 9px;font-size:.92rem}
+  .hero{padding-top:20px}
+}
+@media (max-width:560px){
+  .top{padding:10px 18px}
+  .hero{gap:14px;padding-top:12px}
+  h1{font-size:1.6rem}
+  .lede{font-size:1.12rem}
+  .hero-actions{gap:10px;margin-bottom:12px}
+  .hero-actions .btn{flex:0 1 auto;padding:11px 16px;font-size:.95rem}
+  .slotline{margin-bottom:12px}
+  .trust{padding-top:12px;gap:6px}
+  .steps{grid-template-columns:1fr}
+  .steps li{border-left:0;border-top:1px solid var(--line)}
+  .steps li:first-child{border-top:0}
+  .hero-actions .btn{flex:1 1 auto;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+/* cara-kerja additions (established world) */
+.carahero{padding:clamp(28px,4vw,46px) clamp(18px,4vw,44px) clamp(30px,4vw,48px)}
+.carahero{padding:clamp(26px,4vw,48px) clamp(18px,4vw,44px) clamp(40px,6vw,72px)}
+.timeline{border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;background:#fff}
+.trow{display:grid;grid-template-columns:190px 1fr;gap:10px 28px;padding:22px;border-top:1px solid var(--line)}
+.trow:first-child{border-top:0}
+.tmeta{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.stamp{display:inline-block;border:1px solid var(--line-strong);border-radius:99px;padding:5px 13px;font-size:.88rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:var(--sheet2)}
+.stamp--berry{background:var(--berry-tint);border-color:var(--berry-mid);color:var(--berry-ink)}
+.stamp--loop{border-style:dashed;color:var(--berry-ink);background:#fff}
+.actor{font-size:.88rem;color:var(--muted);font-weight:600}
+.trow h3{margin:2px 0 8px;font-size:1.18rem;line-height:1.35}
+.trow p{margin:0;color:var(--ink-soft);max-width:68ch}
+.loopback{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--berry-ink);font-weight:700;font-size:.92rem}
+.loopback .ic{color:var(--berry)}
+.prepgrid{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(24px,4vw,44px);align-items:start}
+.prepgrid .row{grid-template-columns:1fr;gap:4px}
+.tmpl{border:1px solid var(--line-strong);border-radius:4px;background:#fff;overflow:hidden;}
+.tmpl h3{margin:0;padding:16px 18px 4px;font-size:1.18rem}
+.tmpl .note{padding:0 18px 16px;margin-top:10px}
+.slotcallout{border:1px solid var(--berry-mid);background:var(--band);border-radius:4px;padding:16px 18px;margin-top:22px}
+.slotcallout h3{margin:0 0 8px;font-size:1.18rem}
+.slotcallout p{margin:0;color:var(--ink-soft);max-width:68ch}
+@media (max-width:900px){.prepgrid{grid-template-columns:1fr}}
+@media (max-width:700px){
+  .trow{grid-template-columns:1fr;gap:8px;padding:18px}
+  .tmeta{flex-direction:row;align-items:center;flex-wrap:wrap}
+}
+p,.lede{text-wrap:pretty}h3{text-wrap:balance}.row p,.draftpanel p,.statuspanel p,.claimpanel p,.paypanel p,.panel p,.fixpanel p,.joinpanel p,.botpanel p,.formpanel p,.steppanel p,.note,.trow p{max-width:68ch}.band--cool,.band--tint{padding-top:clamp(48px,6vw,76px);padding-bottom:clamp(48px,6vw,76px)}.ruler,tbody th,.stamp,.band--cool .note,.band--tint .note,.dropzone small{color:var(--ink-soft)}html{scroll-padding-top:88px}.tablewrap{scroll-padding-inline:14px}@media(max-width:900px){html{scroll-padding-top:124px}}@media(max-width:560px){table{min-width:320px}}
+.carahero+.band{padding-top:clamp(56px,7vw,88px)}.slotcallout,.tmpl{border:0;border-radius:0}
+</style>
+<noscript><style>.faq-a{display:block!important}@media(max-width:900px){.top nav{display:flex!important}.menu-btn{display:none!important}}</style></noscript></head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<main id="main">
+<div class="sheetwrap">
+<div class="sheet">
+<header class="top">
+  <a class="brand" href="index.html" aria-label="Sembery">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C21 8 23 13 21 19C19.5 23 16 25 16 25C16 25 12.5 23 11 19C9 13 11 8 16 3Z" fill="#8e2f52"/><path d="M16 7V22" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="9" cy="25" r="3" fill="#b45f7c"/><circle cx="23" cy="25" r="3" fill="#b45f7c"/></svg>
+    <span>Sembery</span>
+  </a>
+  <nav id="main-nav" aria-label="Sections">
+      <a href="index.html#what-you-get" data-i18n="navResults">Results</a>
+      <a href="cara-kerja.html" data-i18n="navHow" aria-current="page">How it works</a>
+      <a href="layanan.html" data-i18n="navServices">Services</a>
+      <a href="tentang.html" data-i18n="navAbout">About</a>
+      <a href="faq.html" data-i18n="navFaq">FAQ</a>
+      <a href="komunitas.html" data-i18n="navCommunity">Community</a>
+    </nav>
+  <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="main-nav" data-i18n="menuLabel">Menu</button>
+  <span class="chip"><span data-i18n="chipSlots">3 slots open · example</span></span>
+  <a class="btn btn-primary btn-sm" href="index.html#start-order" data-i18n="startOrder">Start an order</a>
+</header>
+<section class="carahero" aria-labelledby="cara-title">
+  <div class="wrap">
+    <h1 id="cara-title" data-i18n="caraTitle" style="max-width:22ch">From order to delivered results, with every check along the way.</h1>
+    <p class="lede" data-i18n="caraLede">Here is exactly what happens after you start an order: who does what, what we check, and where the honest-results and waiting-list rules apply.</p>
+    <p class="hero-actions" style="margin-bottom:14px">
+      <a class="btn btn-primary" id="cara-cta" href="index.html#start-order"><span data-i18n="startOrder">Start an order</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      <a class="btn btn-ghost" href="index.html#pricing" data-i18n="ctaPricing">See example pricing</a>
+    </p>
+    <p class="slotline" style="margin-bottom:0"><span data-i18n="trust3">About 5-day standard turnaround · example</span></p>
+  </div>
+</section>
+<section class="band band--cool" aria-labelledby="tl-title">
+  <div class="wrap">
+    <h2 id="tl-title" data-i18n="tlTitle">The journey, row by row</h2>
+    <p class="lede" data-i18n="tlIntro">No hidden steps: every row has a clear owner, and a check before anything is sent to you.</p>
+    <div class="timeline">
+      <div class="trow"><div class="tmeta"><span class="actor" data-i18n="actorYou">You</span></div><div><h3 data-i18n="r1t">Choose a package and complete the order form</h3><p data-i18n="r1x">Five short steps: package, your details, your model and hypotheses, data upload, then review and agree. Your draft saves in your browser as you go.</p></div></div>
+      <div class="trow"><div class="tmeta"><span class="actor" data-i18n="actorYou">You, then us</span></div><div><h3 data-i18n="r2t">Pay, your slot is reserved</h3><p data-i18n="r2x">Only payment methods that are actually enabled are shown. A slot counts as yours only after payment is confirmed; a short hold before that prevents double-selling.</p></div></div>
+      <div class="trow"><div class="tmeta"><span class="actor" data-i18n="actorWe">We</span></div><div><h3 data-i18n="r3t">We check your data before processing</h3><p data-i18n="r3x">Header row present, no empty columns, row count sane, no obvious personal identifiers. If something needs fixing, we tell you exactly what, before processing starts.</p></div></div>
+      <div class="trow"><div class="tmeta"><span class="actor" data-i18n="actorWe">We</span></div><div><h3 data-i18n="r4t">We process your model in SmartPLS</h3><p data-i18n="r4x">Your constructs, indicators, and hypothesized paths run as specified. The numbers come out exactly as the data produces them.</p></div></div>
+      <div class="trow"><div class="tmeta"><span class="actor" data-i18n="actorReviewer">Our reviewer</span></div><div><h3 data-i18n="r5t">An academic reviewer checks every result</h3><p data-i18n="r5x">Nothing is sent unchecked: output tables and, if chosen, the written interpretation are reviewed first.</p></div></div>
+      <div class="trow"><div class="tmeta"><span class="actor" data-i18n="actorWe">We</span></div><div><h3 data-i18n="r6t">You receive your results</h3><p data-i18n="r6x">Delivered as-is, a hypothesis that is not supported still counts as delivered. If you chose interpretation, it arrives with the results.</p></div></div>
+      <div class="trow"><div class="tmeta"><span class="actor" data-i18n="actorYou">You, then us</span></div><div><h3 data-i18n="r7t">Request a revision if needed</h3><p data-i18n="r7x">Tell us what needs correcting. The order loops back to review before anything is re-sent.</p><p class="loopback"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1-1 6M4 4v6h6"/></svg><span data-i18n="loopBack">Loops back to In review</span></p></div></div>
+    </div>
+  </div>
+</section>
+<section class="band" aria-labelledby="prep-title">
+  <div class="wrap">
+    <h2 id="prep-title" data-i18n="prepTitle">What to prepare before ordering</h2>
+    <div class="prepgrid">
+      <div class="rows">
+        <div class="row"><h3 data-i18n="prep1t">Your collected data</h3><p data-i18n="prep1x">Survey data you have already collected, in spreadsheet form. We process existing data, we do not collect responses for you.</p></div>
+        <div class="row"><h3 data-i18n="prep2t">Your model</h3><p data-i18n="prep2x">Constructs, indicators per construct, and the hypothesized paths to test, including mediators or moderators if your model has them.</p></div>
+        <div class="row"><h3 data-i18n="prep3t">Your expected output</h3><p data-i18n="prep3x">Pick what you need from the results list, reliability and validity, path results, R-squared, and more.</p></div>
+      </div>
+      <div class="tmpl">
+        <div class="ruler" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span></div>
+        <h3 data-i18n="tmplTitle">Start from the Sembery template</h3>
+        <div class="tablewrap"><table>
+          <thead><tr><th scope="col" data-i18n="colResp">Respondent</th><th scope="col">DL1</th><th scope="col">DL2</th><th scope="col">LM1</th><th scope="col">LM2</th><th scope="col">AP1</th><th scope="col" data-i18n="colCheck">Check</th></tr></thead>
+          <tbody><tr><th scope="row">R-001</th><td>5</td><td>4</td><td>5</td><td>4</td><td>5</td><td><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="OK"><path d="M4 12.5l5 5L20 6.5"/></svg></td></tr></tbody>
+        </table></div>
+        <p class="note" data-i18n="tmplNote">The Excel file is published with the order form (Step 4), header row and labelled columns ready, no fake download in this prototype.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="band band--cool" aria-labelledby="data-title">
+  <div class="wrap">
+    <h2 id="data-title" data-i18n="dataTitle">What happens to your data</h2>
+    <div class="rows">
+      <div class="row"><h3 data-i18n="data1t">Only the people processing your order see it</h3><p data-i18n="data1x">Your dataset is used to process and review your results. It never goes through Discord, and it is never shared in the community server.</p></div>
+      <div class="row"><h3 data-i18n="data2t">Treated as personal data</h3><p data-i18n="data2x">Orders follow Indonesia's personal-data law (UU PDP 27/2022). How long we keep data and how deletion works is published with the privacy policy before orders open.</p></div>
+      <div class="row"><h3 data-i18n="data3t">Checked before processing</h3><p data-i18n="data3x">In the order form you confirm the data is yours to use and that respondents consented where required, and that no respondent names sit in the file.</p></div>
+    </div>
+  </div>
+</section>
+<section class="band" aria-labelledby="rev-title">
+  <div class="wrap">
+    <h2 id="rev-title" data-i18n="revTitle">Revisions, lateness, and slots</h2>
+    <div class="rows">
+      <div class="row"><h3 data-i18n="rev1t">What counts as a revision</h3><p data-i18n="rev1x">Correcting delivered output or fixing an input mistake is a revision. A new model or new data is a new order. How many revision rounds are included is published openly before orders open.</p></div>
+      <div class="row"><h3 data-i18n="rev2t">When the clock starts, and if we are late</h3><p data-i18n="rev2x">The turnaround clock starts only when payment is confirmed AND the order form is complete. If we miss the promised date, the lateness policy explains the compensation, published before orders open. Waiting-list orders are never "late" before they pay.</p></div>
+    </div>
+    <div class="slotcallout">
+      <h3 data-i18n="slotT">Why slots are capped, and the waiting list</h3>
+      <p data-i18n="slotX">Every result is reviewed by a person, so we only sell slots we can actually review well. When slots are full, the waiting list opens: we notify you by WhatsApp and email when a slot frees up, with a claim link and deadline. No payment is taken while you are only on the waiting list.</p>
+    </div>
+  </div>
+</section>
+<section class="band final" aria-labelledby="cta-title">
+  <div class="wrap">
+    <h2 id="cta-title" data-i18n="ctaTitle">Ready when your data is?</h2>
+    <p data-i18n="ctaSub">Start with a package and a real slot check. No payment is taken while slots are full. You join the waiting list instead.</p>
+    <p style="margin:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn" href="index.html#start-order" data-i18n="finalOrder">Begin your order</a><span class="chip"><span data-i18n="chipSlots">3 slots open · example</span></span></p>
+  </div>
+</section>
+<section class="band langbar" id="language" aria-labelledby="lang-title">
+  <h2 id="lang-title" style="font-size:1.55rem">Language · Bahasa</h2>
+  <div class="seg" role="group" aria-label="Language / Bahasa">
+    <button type="button" id="lang-en" aria-pressed="true">EN</button>
+    <button type="button" id="lang-id" aria-pressed="false">ID</button>
+  </div>
+  <p class="langnote" data-i18n="langNote">Switching changes the words, not your place in any queue. Your choice is remembered on this device.</p>
+</section>
+<footer class="bottom">
+  <div class="wrap">
+    <a class="brand" href="index.html" style="font-size:1.05rem"><span>Sembery</span></a>
+    <nav aria-label="Footer">
+      <a href="index.html#what-you-get" data-i18n="navResults">Results</a>
+      <a href="cara-kerja.html" data-i18n="navHow" aria-current="page">How it works</a>
+      <a href="index.html#pricing" data-i18n="navServices">Services</a>
+      <a href="tentang.html" data-i18n="navAbout">About</a>
+      <a href="faq.html" data-i18n="navFaq">FAQ</a>
+      <a href="komunitas.html" data-i18n="navCommunity">Community</a>
+      <a href="kontak.html" data-i18n="navContact">Contact</a>
+    </nav>
+    <nav aria-label="Legal">
+      <a href="syarat.html" data-i18n="legalTerms">Terms &amp; conditions</a>
+      <a href="privasi.html" data-i18n="legalPrivacy">Privacy</a>
+      <a href="kebijakan.html" data-i18n="legalRefund">Lateness &amp; refunds</a>
+    </nav>
+    <p class="footline" data-i18n="footLine">Sembery: SmartPLS (PLS-SEM) processing, expert-reviewed and reported as they are.</p>
+    <p class="footline" data-i18n="footNote">Terms, privacy, and contact details are published with the order flow. WhatsApp and email are never collected for any other purpose.</p>
+    <p class="footline">© 2026 Sembery</p>
+  </div>
+</footer>
+</div>
+</div>
+</main>
+<script>
+(function(){
+  var ID = {
+    pageTitle: "Cara kerja Sembery | Sembery",
+    skip: "Lewati ke konten",
+    navResults: "Hasil",
+    navHow: "Cara kerja",
+    navServices: "Layanan",
+    navAbout: "Tentang",
+    navFaq: "FAQ",
+    navCommunity: "Komunitas",
+    navContact: "Kontak",
+    menuLabel: "Menu",
+    chipSlots: "3 slot terbuka · contoh",
+    startOrder: "Mulai pesan", finalOrder: "Mulai order kamu",
+    caraTitle: "Dari pesanan sampai hasil terkirim, dengan pemeriksaan di setiap langkah.",
+    caraLede: "Begini persisnya yang terjadi setelah kamu mulai memesan: siapa melakukan apa, apa yang kami periksa, dan di mana aturan hasil apa adanya serta waiting list berlaku.",
+    ctaPricing: "Lihat contoh harga",
+    trust3: "Estimasi pengerjaan standar 5 hari · contoh",
+    tlTitle: "Perjalanan, baris demi baris",
+    tlIntro: "Tidak ada langkah tersembunyi: Setiap baris punya penanggung jawab yang jelas, dan pemeriksaan sebelum hasil apa pun dikirim.",
+    stStart: "Mulai",
+    stPaid: "Dibayar",
+    stCheck: "Diperiksa",
+    stProc: "Diolah",
+    stReview: "Ditelaah",
+    stDelivered: "Terkirim",
+    stRevise: "Revisi",
+    actorYou: "Kamu",
+    actorWe: "Kami",
+    actorReviewer: "Peninjau kami",
+    r1t: "Pilih paket dan lengkapi formulir pesanan",
+    r1x: "Lima langkah singkat: paket, data diri kamu, model dan hipotesis, unggah data, lalu tinjau dan setujui. Draft tersimpan di browser kamu selama mengisi.",
+    r2t: "Bayar, slot kamu diamankan",
+    r2x: "Hanya metode pembayaran yang benar-benar aktif yang ditampilkan. Slot terhitung milikmu hanya setelah pembayaran terkonfirmasi; sebelum itu ada penahanan singkat agar tidak double-selling.",
+    r3t: "Kami memeriksa datamu sebelum mengolah",
+    r3x: "Baris header ada, tidak ada kolom kosong, jumlah baris wajar, tidak ada identitas pribadi yang jelas. Kalau ada yang perlu diperbaiki, kami beri tahu persisnya, sebelum pengolahan dimulai.",
+    r4t: "Kami mengolah modelmu di SmartPLS",
+    r4x: "Konstruk, indikator, dan jalur hipotesis kamu dijalankan sesuai spesifikasi. Angkanya keluar persis seperti dihasilkan data.",
+    r5t: "Peninjau akademik memeriksa setiap hasil",
+    r5x: "Tidak ada yang dikirim tanpa diperiksa: tabel output dan, bila dipilih, interpretasi tertulis ditelaah lebih dulu.",
+    r6t: "Kamu menerima hasilmu",
+    r6x: "Dikirim apa adanya, hipotesis yang tidak didukung tetap terhitung terkirim. Kalau kamu memilih interpretasi, itu ikut bersama hasil.",
+    r7t: "Minta revisi bila perlu",
+    r7x: "Beri tahu kami apa yang perlu diperbaiki. Pesanan kembali ke tahap penelaahan sebelum dikirim ulang.",
+    loopBack: "Kembali ke Ditelaah",
+    prepTitle: "Yang perlu disiapkan sebelum memesan",
+    prep1t: "Datamu yang sudah terkumpul",
+    prep1x: "Data survei yang sudah kamu kumpulkan, dalam bentuk spreadsheet. Kami mengolah data yang ada, kami tidak mengumpulkan jawaban responden untukmu.",
+    prep2t: "Modelmu",
+    prep2x: "Konstruk, indikator per konstruk, dan jalur hipotesis yang diuji, termasuk mediator atau moderator kalau modelmu punya.",
+    prep3t: "Output yang kamu harapkan",
+    prep3x: "Pilih yang kamu butuhkan dari daftar hasil, reliabilitas dan validitas, hasil jalur, R-squared, dan lainnya.",
+    tmplTitle: "Mulai dari template Sembery",
+    colResp: "Responden",
+    colCheck: "Cek",
+    tmplNote: "File Excel-nya diterbitkan bersama formulir pesanan (Langkah 4), dengan baris header dan kolom berlabel yang siap pakai, tidak ada unduhan palsu di prototipe ini.",
+    dataTitle: "Data kamu diapakan",
+    data1t: "Hanya orang yang mengolah pesananmu yang melihatnya",
+    data1x: "Dataset kamu digunakan untuk mengolah dan menelaah hasilmu. Data tidak pernah melewati Discord dan tidak pernah dibagikan di server komunitas.",
+    data2t: "Diperlakukan sebagai data pribadi",
+    data2x: "Pesanan mengikuti undang-undang data pribadi Indonesia (UU PDP 27/2022). Berapa lama data disimpan dan cara penghapusannya diterbitkan bersama kebijakan privasi sebelum pesanan dibuka.",
+    data3t: "Diperiksa sebelum diolah",
+    data3x: "Di formulir pesanan kamu mengonfirmasi data ini hakmu untuk dipakai dan responden setuju bila diperlukan, serta tidak ada nama responden di file.",
+    revTitle: "Revisi, keterlambatan, dan slot",
+    rev1t: "Apa yang termasuk revisi",
+    rev1x: "Memperbaiki output yang dikirim atau kesalahan input termasuk revisi. Model baru atau data baru adalah pesanan baru. Berapa putaran revisi yang termasuk diterbitkan terbuka sebelum pesanan dibuka.",
+    rev2t: "Kapan jam dimulai, dan kalau kami terlambat",
+    rev2x: "Jam pengerjaan hanya dimulai saat pembayaran terkonfirmasi DAN formulir pesanan lengkap. Kalau kami melewati tanggal yang dijanjikan, kebijakan keterlambatan menjelaskan kompensasinya, diterbitkan sebelum pesanan dibuka. Pesanan waiting list tidak pernah 'terlambat' sebelum membayar.",
+    slotT: "Kenapa slot dibatasi, dan waiting list",
+    slotX: "Setiap hasil ditelaah oleh orang, jadi kami hanya menjual slot yang benar-benar bisa kami telaah dengan baik. Saat slot penuh, waiting list dibuka: kami memberitahumu via WhatsApp dan email saat slot kosong, dengan tautan klaim dan deadline. Tidak ada pembayaran saat kamu masih di waiting list.",
+    ctaTitle: "Siap saat datamu siap?",
+    ctaSub: "Mulai dari paket dan pemeriksaan slot yang nyata. Tidak ada pembayaran saat slot penuh. Kamu masuk waiting list.",
+    langNote: "Mengganti bahasa tidak mengubah tempatmu dalam antrean mana pun. Pilihanmu diingat di perangkat ini.",
+    footLine: "Sembery: pengolahan SmartPLS (PLS-SEM), diperiksa ahli dan dilaporkan apa adanya.",
+    legalTerms: "Syarat & ketentuan",
+    legalPrivacy: "Privasi",
+    legalRefund: "Keterlambatan & refund",
+    footNote: "Syarat, privasi, dan kontak diterbitkan bersama alur pesanan. WhatsApp dan email tidak pernah dikumpulkan untuk keperluan lain."
+  };
+  var lang = "en";
+  try {
+    var saved = window.localStorage.getItem("sembery-lang");
+    if (saved === "id" || saved === "en") lang = saved;
+  } catch (e) {}
+  var nodes = Array.prototype.slice.call(document.querySelectorAll("[data-i18n]"));
+  nodes.forEach(function (el) { el.setAttribute("data-orig", el.innerHTML); });
+  function setLang(next) {
+    lang = next;
+    document.documentElement.lang = next;
+    nodes.forEach(function (el) {
+      var key = el.getAttribute("data-i18n");
+      if (next === "id" && ID[key]) el.innerHTML = ID[key];
+      else el.innerHTML = el.getAttribute("data-orig");
+    });
+    document.getElementById("lang-en").setAttribute("aria-pressed", next === "en" ? "true" : "false");
+    document.getElementById("lang-id").setAttribute("aria-pressed", next === "id" ? "true" : "false");
+    try { window.localStorage.setItem("sembery-lang", next); } catch (e) {}
+  }
+  document.getElementById("lang-en").addEventListener("click", function () { setLang("en"); });
+  document.getElementById("lang-id").addEventListener("click", function () { setLang("id"); });
+  var menuBtn = document.getElementById("menu-btn");
+  if (menuBtn) {
+    menuBtn.addEventListener("click", function () {
+      var nav = document.getElementById("main-nav");
+      var open = menuBtn.getAttribute("aria-expanded") === "true";
+      menuBtn.setAttribute("aria-expanded", open ? "false" : "true");
+      if (nav) nav.classList.toggle("open", !open);
+    });
+  }
+  if (lang !== "en") setLang(lang);
+})();
+</script>
+</body>
+</html>

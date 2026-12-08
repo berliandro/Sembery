@@ -1,0 +1,13 @@
+﻿[
+  {
+    "antipattern": "flat-type-hierarchy",
+    "name": "Flat type hierarchy",
+    "description": "Dominant heading and body roles are separated by less than 1.25├ù at every step, leaving the size hierarchy flat. Add at least one stronger size step.",
+    "severity": "advisory",
+    "category": "slop",
+    "file": "D:\\Coding\\Main\\sembery\\pesan.html",
+    "line": 0,
+    "snippet": "Role sizes: body 17px, h2 20.8px, h1 25.6px (largest adjacent step 1.23:1; target 1.25:1; weight separates headings from body text)",
+    "advisory": true
+  }
+]

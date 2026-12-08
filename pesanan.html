@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="pageTitle">Order received (demo) | Sembery</title>
+<meta name="description" content="Your Sembery order confirmation: demo order ID, example dates, and what happens next.">
+<meta name="theme-color" content="#ffffff">
+<style>
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;src:url("assets/fonts/figtree-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;src:url("assets/fonts/figtree-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  --bg:#ffffff; --sheet:#ffffff; --sheet2:#f4f4f2; --band:#eceae6;
+  --ink:#171512; --ink-soft:#403b34; --muted:#6e675d;
+  --line:#e2e2e2; --line-strong:#a6a6a6;
+  --berry:#8e2f52; --berry-deep:#671e3b; --berry-ink:#5e1a34;
+  --berry-tint:#f7e3ec; --berry-mid:#b45f7c;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink);
+  font-family:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:17px; line-height:1.6;
+  background-color:var(--bg);
+  
+  
+  -webkit-font-smoothing:antialiased;
+  scrollbar-color:#a6a6a6 transparent;
+}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-thumb{background:#a6a6a6;border-radius:99px;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+::selection{background:var(--berry-tint);color:var(--berry-ink)}
+a{color:var(--berry-ink);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:var(--berry-deep)}
+:focus-visible{outline:3px solid var(--berry);outline-offset:2px;border-radius:3px}
+.skip{position:absolute;left:16px;top:-60px;z-index:100;background:var(--ink);color:#fff;padding:10px 18px;border-radius:99px;transition:top .25s var(--ease)}
+.skip:focus{top:12px;color:#fff}
+.skip:hover{color:#fff}
+.ic{width:1.05em;height:1.05em;flex:none;vertical-align:-.18em}
+.sheetwrap{max-width:1180px;margin:clamp(14px,3vw,38px) auto;padding:0 clamp(10px,2.5vw,28px)}
+.sheet{background:var(--sheet);border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;
+  }
+/* header */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  padding:14px clamp(18px,4vw,44px);background:#ffffff;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:9px;font-weight:700;font-size:1.22rem;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
+.brand svg{width:26px;height:26px}
+.top nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.top nav a{color:var(--ink-soft);text-decoration:none;font-weight:600;font-size:.95rem;padding:8px 11px;border-radius:99px}
+.top nav a:hover{background:var(--sheet2);color:var(--berry-ink)}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--berry-tint);color:var(--berry-ink);
+  border:1px solid var(--berry-mid);border-radius:99px;padding:7px 13px;font-size:.88rem;font-weight:700;font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font-weight:700;font-size:1rem;
+  text-decoration:none;border:1px solid transparent;transition:transform .25s var(--ease),background .25s var(--ease),box-shadow .25s var(--ease)}
+.btn-primary{background:var(--berry);color:#fff;box-shadow:0 12px 24px rgba(103,30,59,.28)}
+.btn-primary:hover{background:var(--berry-deep);color:#fff;transform:translateY(-1px)}
+.btn-ghost{background:#fff;color:var(--berry-ink);border-color:var(--line-strong)}
+.btn-ghost:hover{border-color:var(--berry);color:var(--berry-deep)}
+.btn-sm{padding:9px 18px;font-size:.95rem}
+.menu-btn{display:none;align-items:center;border:1px solid var(--line-strong);background:#fff;color:var(--berry-ink);border-radius:99px;padding:9px 16px;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}
+/* sections */
+.band{padding:clamp(34px,5vw,58px) clamp(18px,4vw,44px);border-top:1px solid var(--line)}
+.band--tint{background:var(--band)}
+.band--cool{background:var(--sheet2)}
+h1{font-size:clamp(2.3rem,4.6vw,3.3rem);line-height:1.12;letter-spacing:-.025em;font-weight:700;margin:0 0 18px;text-wrap:balance}
+h2{font-size:clamp(1.55rem,3vw,2.15rem);line-height:1.2;letter-spacing:-.02em;font-weight:700;margin:0 0 14px;text-wrap:balance}
+.lede{font-size:1.12rem;color:var(--ink-soft);max-width:62ch;margin:0 0 26px}
+.wrap{max-width:1060px;margin:0 auto}
+/* hero */
+.hero{display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(26px,4vw,52px);align-items:start;
+  padding:clamp(30px,4.5vw,52px) clamp(18px,4vw,44px) clamp(36px,5vw,58px)}
+.hero-copy{padding-top:clamp(4px,2vw,26px)}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+.slotline{display:flex;align-items:center;gap:10px;color:var(--berry-ink);font-weight:700;font-size:.95rem;margin:0 0 20px;font-variant-numeric:tabular-nums}
+.trust{list-style:none;margin:0;padding:18px 0 0;border-top:1px solid var(--line);display:grid;gap:9px;color:var(--ink-soft);font-size:.95rem}
+.trust li{display:flex;gap:9px;align-items:baseline}
+.trust .ic{color:var(--berry)}
+/* checked sheet */
+.checksheet{border:1px solid var(--line-strong);border-radius:4px;background:#fff;overflow:hidden;
+  }
+.ruler{display:flex;justify-content:space-between;padding:7px 12px;background:var(--sheet2);border-bottom:1px solid var(--line);
+  color:var(--muted);font-size:.88rem;font-weight:700;letter-spacing:.08em}
+.tablewrap{overflow-x:auto;box-shadow:inset -18px 0 12px -12px rgba(23,21,18,.28);scrollbar-width:thin}
+table{border-collapse:collapse;width:100%;min-width:460px;font-size:.9rem;font-variant-numeric:tabular-nums}
+caption{text-align:left}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:center}
+thead th{background:var(--sheet2);color:var(--ink-soft);font-weight:700}
+tbody th{background:var(--sheet2);color:var(--muted);font-weight:700;text-align:left}
+td.flagged{background:var(--band);outline:2px solid var(--berry);outline-offset:-2px;color:var(--berry-ink);font-weight:700}
+td .ic{color:var(--berry)}
+.checks{list-style:none;margin:0;padding:6px}
+.checks li{margin:0}
+.checkbtn{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:#fff;border:1px solid transparent;
+  border-radius:5px;padding:10px 11px;font:inherit;font-size:.93rem;font-weight:600;color:var(--ink-soft);cursor:pointer}
+.checkbtn:hover{border-color:var(--line)}
+.checkbtn[aria-pressed="true"]{background:var(--berry-tint);border-color:var(--berry-mid);color:var(--berry-ink)}
+.checkbtn .ic{color:var(--berry)}
+.checknote{margin:0 12px 14px;padding:12px 14px;border:1px solid var(--line);border-radius:4px;background:var(--sheet2);color:var(--ink-soft);font-size:.95rem}
+.sheetcap{margin:0;padding:0 14px 14px;color:var(--muted);font-size:.88rem}
+/* ruled rows */
+.rows{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(190px,320px) 1fr;gap:8px 30px;padding:20px 4px;border-bottom:1px solid var(--line)}
+.row h3{margin:2px 0 0;font-size:1.18rem;line-height:1.35}
+.row p{margin:0;color:var(--ink-soft)}
+/* what you get */
+.wy{display:grid;grid-template-columns:.92fr 1.08fr;gap:clamp(26px,4vw,48px);align-items:start}
+.wylist{list-style:none;margin:0;padding:0}
+.wylist li{display:flex;gap:11px;align-items:baseline;padding:13px 2px;border-bottom:1px solid var(--line);font-weight:600;color:var(--ink-soft)}
+.wylist .ic{color:var(--berry)}
+.note{color:var(--muted);font-size:.9rem;margin-top:16px}
+.figbox{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:14px;
+  }
+.figbox svg{width:100%;height:auto;display:block}
+.figcap{margin:10px 2px 0;color:var(--muted);font-size:.88rem}
+.sem-path{fill:none;stroke:#4a443c;stroke-width:3.4;stroke-linecap:round}
+@supports (animation-timing-function:linear){
+  .figbox.run .sem-path{stroke-dasharray:340;stroke-dashoffset:340;animation:draw 1.5s var(--ease) forwards}
+  .figbox.run .sem-path--2{animation-delay:.25s}
+  .figbox.run .sem-path--3{animation-delay:.45s}
+}
+@keyframes draw{to{stroke-dashoffset:0}}
+/* steps */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;background:#fff}
+.steps li{padding:22px 18px;border-left:1px solid var(--line)}
+.steps li:first-child{border-left:0}
+.stepn{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:50%;
+  background:var(--berry-tint);color:var(--berry-ink);font-weight:700;border:1px solid var(--berry-mid);margin-bottom:12px;font-variant-numeric:tabular-nums}
+.steps h3{margin:0 0 8px;font-size:1.18rem;line-height:1.35}
+.steps p{margin:0;color:var(--ink-soft);font-size:.95rem}
+/* pricing */
+.packages{display:grid;grid-template-columns:1fr 1.12fr;gap:18px;margin:0 0 18px}
+.pkg{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:0;overflow:hidden}
+.pkg--adv{border:1px solid var(--berry-mid);background:var(--band)}
+.endlabel{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);font-size:.88rem;font-weight:700;letter-spacing:.04em}
+.endlabel span{padding:8px 12px;border-right:1px solid var(--line);color:var(--ink-soft)}
+.endlabel span:last-child{border-right:0;color:var(--berry-ink)}
+.pkgbody{padding:20px 22px 22px}
+.pkgname{font-size:1.25rem;font-weight:700;margin:0 0 4px}
+.pkgchoice{display:inline-flex;align-items:center;gap:9px;cursor:pointer}
+.pkgchoice input{width:19px;height:19px;accent-color:var(--berry);flex:none}
+.price{font-size:2rem;font-weight:700;letter-spacing:-.02em;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.price small{font-size:.95rem;font-weight:600;color:var(--muted)}
+.pkg ul{margin:14px 0 0;padding:0;list-style:none}
+.pkg li{display:flex;gap:9px;padding:8px 0;border-top:1px solid var(--line);color:var(--ink-soft);font-size:.96rem}
+.pkg li .ic{color:var(--berry)}
+.tag{display:inline-block;background:#fff;border:1px solid var(--berry-mid);color:var(--berry-ink);border-radius:99px;
+  padding:5px 10px;line-height:1.2;font-size:.88rem;font-weight:700;vertical-align:middle;margin-left:8px}
+.addons{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:0 0 18px}
+.addon{display:flex;gap:12px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:16px 18px;cursor:pointer;align-items:flex-start}
+.addon input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--berry);flex:none}
+.addon strong{display:block;font-size:1.05rem}
+.addon span{display:block;color:var(--ink-soft);font-size:.95rem;margin-top:3px}
+.addon b{margin-left:auto;flex:none;font-variant-numeric:tabular-nums;color:var(--berry-ink)}
+.totalbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--line-strong);border-radius:4px;
+  background:var(--sheet2);padding:14px 18px;font-variant-numeric:tabular-nums}
+.totalbar strong{font-size:1.3rem;color:var(--berry-ink)}
+/* honesty */
+.honlist{border-top:1px solid rgba(103,30,59,.28)}
+.honrow{display:grid;grid-template-columns:minmax(200px,340px) 1fr;gap:8px 30px;padding:20px 4px;border-bottom:1px solid rgba(103,30,59,.28)}
+.honrow h3{margin:2px 0 0;font-size:1.18rem}
+.honrow h3 .ic{color:var(--berry)}
+.honrow p{margin:0;color:var(--ink-soft)}
+/* faq */
+.faq{border-top:1px solid var(--line);padding-top:8px}
+.faqitem{border-bottom:1px solid var(--line)}
+.faq-q{width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;background:none;border:0;
+  padding:19px 4px;font:inherit;font-weight:700;font-size:1.05rem;color:var(--ink);cursor:pointer;text-align:left}
+.faq-q .ic{color:var(--berry);transition:transform .3s var(--ease)}
+.faq-q[aria-expanded="true"] .ic{transform:rotate(180deg)}
+.faq-a{padding:0 4px 20px;color:var(--ink-soft);max-width:68ch}
+.faq-a p{margin:0}
+/* community */
+.comm{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(24px,4vw,44px);align-items:start}
+.commlist{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:8px 18px}
+.commlist li{display:flex;gap:10px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink-soft);font-weight:600;list-style:none}
+.commlist ul{margin:0;padding:0}
+.commlist li:last-child{border-bottom:0}
+.commlist .ic{color:var(--berry)}
+/* final cta */
+.final{background:var(--berry-deep);color:#fff;border-top:0}
+.final h2{color:#fff}
+.final p{color:#ffffff;max-width:60ch;margin:0 0 24px}
+.final .chip{background:#fff;color:var(--berry-ink);border-color:#fff;margin-left:10px}
+.final .btn{background:#fff;color:var(--berry-deep);box-shadow:0 12px 24px rgba(0,0,0,.25)}
+.final .btn:hover{background:var(--berry-tint)}
+.final :focus-visible{outline-color:#ffffff}
+/* language */
+.langbar{text-align:center}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:99px;padding:4px;background:#fff}
+.seg button{border:0;background:transparent;font:inherit;font-weight:700;padding:9px 26px;border-radius:99px;cursor:pointer;color:var(--ink-soft)}
+.seg button[aria-pressed="true"]{background:var(--berry);color:#fff}
+.langnote{color:var(--muted);font-size:.92rem;margin:14px auto 0;max-width:56ch}
+/* footer */
+.bottom{border-top:1px solid var(--line);padding:30px clamp(18px,4vw,44px) 38px;color:var(--ink-soft);font-size:.95rem}
+.bottom .wrap{display:flex;gap:18px 34px;flex-wrap:wrap;align-items:baseline}
+.bottom nav{display:flex;gap:16px;flex-wrap:wrap}
+.bottom nav a{color:var(--ink-soft);font-weight:600;text-decoration:none}
+.bottom nav a:hover{color:var(--berry-ink)}
+.footline{flex-basis:100%;margin:8px 0 0;color:var(--muted)}
+@media (max-width:900px){
+  .hero,.wy,.comm{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr 1fr}
+  .steps li{border-top:1px solid var(--line)}
+  .steps li:nth-child(-n+2){border-top:0}
+  .steps li:nth-child(odd){border-left:0}
+  .packages,.addons{grid-template-columns:1fr}
+  .row,.honrow{grid-template-columns:1fr;gap:4px}
+  .top{display:grid;grid-template-columns:1fr auto;grid-template-areas:"brand menu" "chip cta" "nav nav";row-gap:8px}
+  .brand{grid-area:brand}
+  .menu-btn{display:inline-flex;grid-area:menu;justify-self:end}
+  .top .chip{grid-area:chip;justify-self:start;font-size:.88rem;padding:6px 10px}
+  .top .btn{grid-area:cta;justify-self:end;padding:8px 14px;font-size:.9rem}
+  .top nav{margin-left:0;grid-area:nav;display:none;border-top:1px solid var(--line);padding-top:8px}
+  .top nav.open{display:flex}
+  .top nav a{padding:7px 9px;font-size:.92rem}
+  .hero{padding-top:20px}
+}
+@media (max-width:560px){
+  .top{padding:10px 18px}
+  .hero{gap:14px;padding-top:12px}
+  h1{font-size:1.6rem}
+  .lede{font-size:1.12rem}
+  .hero-actions{gap:10px;margin-bottom:12px}
+  .hero-actions .btn{flex:0 1 auto;padding:11px 16px;font-size:.95rem}
+  .slotline{margin-bottom:12px}
+  .trust{padding-top:12px;gap:6px}
+  .steps{grid-template-columns:1fr}
+  .steps li{border-left:0;border-top:1px solid var(--line)}
+  .steps li:first-child{border-top:0}
+  .hero-actions .btn{flex:1 1 auto;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+[hidden]{display:none!important}
+.carahero{padding:clamp(26px,4vw,48px) clamp(18px,4vw,44px) clamp(40px,6vw,72px)}
+.stamp{display:inline-block;border:1px solid var(--line-strong);border-radius:99px;padding:5px 13px;font-size:.88rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:var(--sheet2)}
+.stamp--berry{background:var(--berry-tint);border-color:var(--berry-mid);color:var(--berry-ink)}
+.confpanel{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:32px;}
+.sumrow{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.95rem;align-items:baseline}
+.sumrow b{font-variant-numeric:tabular-nums;text-align:right}
+.sumtotal{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:14px 0 2px}
+.sumtotal strong{font-size:1.3rem;color:var(--berry-ink);font-variant-numeric:tabular-nums}
+.hint{color:var(--muted);font-size:.9rem;margin:6px 0 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:560px){.sumrow{flex-wrap:wrap}}
+.orderid{font-size:1.3rem;font-weight:700;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.fixpanel{border:1px solid var(--berry-mid);background:var(--band);border-radius:4px;padding:16px 18px;margin-top:18px}
+.fixpanel h3{margin:14px 0 8px}
+.fixpanel p{margin:0;color:var(--ink-soft)}
+p,.lede{text-wrap:pretty}h3{text-wrap:balance}.row p,.draftpanel p,.statuspanel p,.claimpanel p,.paypanel p,.panel p,.fixpanel p,.joinpanel p,.botpanel p,.formpanel p,.steppanel p,.note,.trow p{max-width:68ch}.band--cool,.band--tint{padding-top:clamp(48px,6vw,76px);padding-bottom:clamp(48px,6vw,76px)}.ruler,tbody th,.stamp,.band--cool .note,.band--tint .note,.dropzone small{color:var(--ink-soft)}html{scroll-padding-top:88px}.tablewrap{scroll-padding-inline:14px}@media(max-width:900px){html{scroll-padding-top:124px}}@media(max-width:560px){table{min-width:320px}}
+.carahero+.band{padding-top:clamp(56px,7vw,88px)}.fixpanel{border:0;border-radius:0}
+</style>
+<noscript><style>.faq-a{display:block!important}@media(max-width:900px){.top nav{display:flex!important}.menu-btn{display:none!important}}</style></noscript></head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<main id="main">
+<div class="sheetwrap">
+<div class="sheet">
+<header class="top">
+  <a class="brand" href="index.html" aria-label="Sembery">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C21 8 23 13 21 19C19.5 23 16 25 16 25C16 25 12.5 23 11 19C9 13 11 8 16 3Z" fill="#8e2f52"/><path d="M16 7V22" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="9" cy="25" r="3" fill="#b45f7c"/><circle cx="23" cy="25" r="3" fill="#b45f7c"/></svg>
+    <span>Sembery</span>
+  </a>
+  <nav id="main-nav" aria-label="Sections">
+      <a href="index.html#what-you-get" data-i18n="navResults">Results</a>
+      <a href="cara-kerja.html" data-i18n="navHow">How it works</a>
+      <a href="layanan.html" data-i18n="navServices">Services</a>
+      <a href="tentang.html" data-i18n="navAbout">About</a>
+      <a href="faq.html" data-i18n="navFaq">FAQ</a>
+      <a href="komunitas.html" data-i18n="navCommunity">Community</a>
+    </nav>
+  <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="main-nav" data-i18n="menuLabel">Menu</button>
+  <span class="chip"><span data-i18n="chipSlots">3 slots open · example</span></span>
+  <a class="btn btn-primary btn-sm" href="pesan.html" data-i18n="startOrder">Start an order</a>
+</header>
+<section class="carahero" aria-labelledby="pesanan-title">
+  <div class="wrap">
+    <h1 id="pesanan-title" data-i18n="pesananTitle" style="max-width:24ch">Payment received (demo)</h1>
+    <p class="lede" id="pesanan-lede" data-i18n="pesananLede">Keep this page open or copy your order ID, you will need it to check your status. This prototype took no real payment.</p>
+    <p class="hero-actions" id="pesanan-actions" style="margin-bottom:14px">
+      <a class="btn btn-primary" id="pesanan-cta" href="#conf-panel"><span data-i18n="seeDetails">See your order details</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      <a class="btn btn-ghost" href="status.html" data-i18n="navStatus">Check status</a>
+    </p>
+    <p class="slotline" id="pesanan-slotline" style="margin-bottom:0"><span data-i18n="trust3">About 5-day standard turnaround · example</span></p>
+  </div>
+</section>
+<section class="band band--cool" aria-labelledby="conf-title">
+  <div class="wrap">
+    <h2 id="conf-title" data-i18n="confTitle">Your order</h2>
+    <div class="confpanel" id="conf-panel">
+      <span class="stamp" data-i18n="stampPaid">Paid</span>
+      <div class="sumrow" style="margin-top:14px;border-top:1px solid var(--line)"><span data-i18n="orderIdLabel">Order ID (demo)</span><b><span class="orderid" id="order-id">DEMO-000000</span> <button type="button" class="btn btn-ghost btn-sm" id="copy-btn" data-i18n="copyBtn">Copy</button><span class="sr" role="status" id="copy-status"></span></b></div>
+      <div class="sumrow"><span data-i18n="sumPackage">Package</span><b><span>Basic</span> · <span data-amt="basic">Rp1.000.000</span></b></div>
+      <div class="sumrow"><span data-i18n="addInterpT">Written interpretation</span><b data-amt="interpretation">Rp500.000</b></div>
+      <div class="sumtotal"><span data-i18n="totalLabel">Example total</span><strong id="pay-total">Rp1.500.000</strong></div>
+      <div class="sumrow"><span data-i18n="startLabel">Estimated start (example)</span><b id="start-date">—</b></div>
+      <div class="sumrow"><span data-i18n="deliveryLabel">Estimated delivery (example)</span><b id="delivery-date">—</b></div>
+      <p class="hint" data-i18n="demoNote">Prototype figures from the example config, your real order ID, dates, and total will come from your confirmed order.</p>
+      <p style="margin:18px 0 0;display:flex;gap:10px;flex-wrap:wrap"><a class="btn btn-primary" id="status-link" href="status.html" data-i18n="navStatus">Check status</a><a class="btn btn-ghost" href="komunitas.html" data-i18n="communityBtn">See the community</a></p>
+    </div>
+    <div class="fixpanel" id="fix-panel" hidden>
+      <h3 data-i18n="fixTitle">One data fix is needed first (demo)</h3>
+      <p data-i18n="fixX">Demo data-check issue: one column needs a header label before processing can start. In production the exact fix appears here with a re-upload link, nothing is processed until your data passes the check.</p>
+      <p style="margin:16px 0 0"><a class="btn btn-ghost" href="pesan.html?step=4" data-i18n="fixBtn">Fix and re-upload (demo)</a></p>
+    </div>
+    <h2 style="margin-top:40px" data-i18n="nextTitle">What happens next</h2>
+    <div class="rows">
+      <div class="row"><h3 data-i18n="next1t">Data check, then processing</h3><p data-i18n="next1x">We check your file first, then run your model in SmartPLS exactly as specified.</p></div>
+      <div class="row"><h3 data-i18n="next2t">Expert review</h3><p data-i18n="next2x">An academic reviewer checks the results before anything is delivered to you.</p></div>
+      <div class="row"><h3 data-i18n="next3t">Track anytime</h3><p data-i18n="next3x">Use your order ID and email on the status page to follow progress, no login needed.</p></div>
+    </div>
+  </div>
+</section>
+<section class="band langbar" id="language" aria-labelledby="lang-title">
+  <h2 id="lang-title" style="font-size:1.55rem">Language · Bahasa</h2>
+  <div class="seg" role="group" aria-label="Language / Bahasa">
+    <button type="button" id="lang-en" aria-pressed="true">EN</button>
+    <button type="button" id="lang-id" aria-pressed="false">ID</button>
+  </div>
+  <p class="langnote" data-i18n="langNote">Switching changes the words, not your place in any queue. Your choice is remembered on this device.</p>
+</section>
+<footer class="bottom">
+  <div class="wrap">
+    <a class="brand" href="index.html" style="font-size:1.05rem"><span>Sembery</span></a>
+    <nav aria-label="Footer">
+      <a href="index.html#what-you-get" data-i18n="navResults">Results</a>
+      <a href="cara-kerja.html" data-i18n="navHow">How it works</a>
+      <a href="index.html#pricing" data-i18n="navServices">Services</a>
+      <a href="tentang.html" data-i18n="navAbout">About</a>
+      <a href="faq.html" data-i18n="navFaq">FAQ</a>
+      <a href="komunitas.html" data-i18n="navCommunity">Community</a>
+      <a href="kontak.html" data-i18n="navContact">Contact</a>
+    </nav>
+    <nav aria-label="Legal">
+      <a href="syarat.html" data-i18n="legalTerms">Terms &amp; conditions</a>
+      <a href="privasi.html" data-i18n="legalPrivacy">Privacy</a>
+      <a href="kebijakan.html" data-i18n="legalRefund">Lateness &amp; refunds</a>
+    </nav>
+    <p class="footline" data-i18n="footLine">Sembery: SmartPLS (PLS-SEM) processing, expert-reviewed and reported as they are.</p>
+    <p class="footline" data-i18n="footNote">Terms, privacy, and contact details are published with the order flow. WhatsApp and email are never collected for any other purpose.</p>
+    <p class="footline">© 2026 Sembery</p>
+  </div>
+</footer>
+</div>
+</div>
+</main>
+<script>
+(function(){
+  var CONFIG = { basic: 1000000, interpretation: 500000, standardDays: 5 };
+  var STR = {
+    en: { fixT: "We need one fix first (demo)", fixL: "Payment is recorded in this demo, but processing waits until your data passes its check. The exact fix is listed below.", copied: "Copied", copyFailed: "Copy failed, select the ID and copy manually." },
+    id: { fixT: "Kami perlu satu perbaikan dulu (demo)", fixL: "Pembayaran tercatat di demo ini, tetapi pengolahan menunggu datamu lolos pemeriksaan. Perbaikan tepatnya ada di bawah.", copied: "Tersalin", copyFailed: "Penyalinan gagal, pilih ID dan salin manual." }
+  };
+  var ID = {
+    pageTitle: "Pesanan diterima (demo) | Sembery",
+    skip: "Lewati ke konten",
+    navResults: "Hasil",
+    navHow: "Cara kerja",
+    navServices: "Layanan",
+    navAbout: "Tentang",
+    navFaq: "FAQ",
+    navCommunity: "Komunitas",
+    navContact: "Kontak",
+    menuLabel: "Menu",
+    chipSlots: "3 slot terbuka · contoh",
+    startOrder: "Mulai pesan",
+    pesananTitle: "Pembayaran diterima (demo)",
+    pesananLede: "Biarkan halaman ini terbuka atau salin ID pesananmu, kamu membutuhkannya untuk memeriksa status. Prototipe ini tidak mengambil pembayaran nyata.",
+    seeDetails: "Lihat detail pesananmu",
+    navStatus: "Cek status",
+    trust3: "Estimasi pengerjaan standar 5 hari · contoh",
+    confTitle: "Pesananmu",
+    stampPaid: "Dibayar",
+    orderIdLabel: "ID pesanan (demo)",
+    copyBtn: "Salin",
+    sumPackage: "Paket",
+    addInterpT: "Interpretasi tertulis",
+    totalLabel: "Total contoh",
+    startLabel: "Estimasi mulai (contoh)",
+    deliveryLabel: "Estimasi terkirim (contoh)",
+    demoNote: "Angka prototipe dari config contoh. ID pesanan, tanggal, dan total nyatamu akan berasal dari pesanan terkonfirmasimu.",
+    communityBtn: "Lihat komunitasnya",
+    stampFix: "Perlu perbaikan",
+    fixTitle: "Satu perbaikan data diperlukan dulu (demo)",
+    fixX: "Masalah pemeriksaan data demo: satu kolom perlu label header sebelum pengolahan dimulai. Di produksi perbaikan tepatnya tampil di sini dengan tautan unggah ulang, tidak ada yang diolah sampai datamu lolos pemeriksaan.",
+    fixBtn: "Perbaiki dan unggah ulang (demo)",
+    nextTitle: "Apa selanjutnya",
+    next1t: "Pemeriksaan data, lalu pengolahan",
+    next1x: "Kami memeriksa filemu dulu, lalu menjalankan modelmu di SmartPLS persis seperti yang ditentukan.",
+    next2t: "Penelaahan ahli",
+    next2x: "Peninjau akademik memeriksa hasil sebelum apa pun dikirim kepadamu.",
+    next3t: "Lacak kapan saja",
+    next3x: "Gunakan ID pesanan dan emailmu di halaman status untuk mengikuti kemajuan, tanpa login.",
+    langNote: "Mengganti bahasa tidak mengubah tempatmu dalam antrean mana pun. Pilihanmu diingat di perangkat ini.",
+    footLine: "Sembery: pengolahan SmartPLS (PLS-SEM), diperiksa ahli dan dilaporkan apa adanya.",
+    legalTerms: "Syarat & ketentuan",
+    legalPrivacy: "Privasi",
+    legalRefund: "Keterlambatan & refund",
+    footNote: "Syarat, privasi, dan kontak diterbitkan bersama alur pesanan. WhatsApp dan email tidak pernah dikumpulkan untuk keperluan lain."
+  };
+  var lang = "en";
+  try {
+    var saved = window.localStorage.getItem("sembery-lang");
+    if (saved === "id" || saved === "en") lang = saved;
+  } catch (e) {}
+  var nodes = Array.prototype.slice.call(document.querySelectorAll("[data-i18n]"));
+  nodes.forEach(function (el) { el.setAttribute("data-orig", el.innerHTML); });
+  function $(id) { return document.getElementById(id); }
+  function fmt(n) { return "Rp" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function fmtDate(d) { return d.toLocaleDateString(lang === "id" ? "id-ID" : "en-GB", { day: "numeric", month: "short", year: "numeric" }); }
+  var params = new URLSearchParams(window.location.search);
+  var orderId = params.get("order") || "DEMO-000000";
+  var needsFix = params.get("state") === "needsfix";
+  function renderDates() {
+    var today = new Date();
+    var delivery = new Date(today.getTime());
+    delivery.setDate(delivery.getDate() + CONFIG.standardDays);
+    $("start-date").textContent = fmtDate(today);
+    $("delivery-date").textContent = fmtDate(delivery);
+  }
+  function fillAmounts() {
+    document.querySelectorAll("[data-amt]").forEach(function (el) {
+      var k = el.getAttribute("data-amt");
+      if (CONFIG[k]) el.textContent = fmt(CONFIG[k]);
+    });
+    $("pay-total").textContent = fmt(CONFIG.basic + CONFIG.interpretation);
+  }
+  function applyHero() {
+    if (needsFix) {
+      $("pesanan-title").textContent = STR[lang].fixT;
+      $("pesanan-lede").textContent = STR[lang].fixL;
+    }
+  }
+  function setLang(next) {
+    lang = next;
+    document.documentElement.lang = next;
+    nodes.forEach(function (el) {
+      var key = el.getAttribute("data-i18n");
+      if (next === "id" && ID[key]) el.innerHTML = ID[key];
+      else el.innerHTML = el.getAttribute("data-orig");
+    });
+    $("lang-en").setAttribute("aria-pressed", next === "en" ? "true" : "false");
+    $("lang-id").setAttribute("aria-pressed", next === "id" ? "true" : "false");
+    fillAmounts();
+    renderDates();
+    applyHero();
+    try { window.localStorage.setItem("sembery-lang", next); } catch (e) {}
+  }
+  $("lang-en").addEventListener("click", function () { setLang("en"); });
+  $("lang-id").addEventListener("click", function () { setLang("id"); });
+  var menuBtn = $("menu-btn");
+  if (menuBtn) {
+    menuBtn.addEventListener("click", function () {
+      var nav = $("main-nav");
+      var open = menuBtn.getAttribute("aria-expanded") === "true";
+      menuBtn.setAttribute("aria-expanded", open ? "false" : "true");
+      if (nav) nav.classList.toggle("open", !open);
+    });
+  }
+  $("order-id").textContent = orderId;
+  $("status-link").setAttribute("href", "status.html?order=" + encodeURIComponent(orderId));
+  $("hero-status-link").setAttribute("href", "status.html?order=" + encodeURIComponent(orderId));
+  fillAmounts();
+  renderDates();
+  if (needsFix) {
+    $("fix-panel").hidden = false;
+    $("pesanan-cta").setAttribute("href", "#fix-panel");
+    applyHero();
+  }
+  var copyTimer = null;
+  function canonicalCopyLabel() { return lang === "id" ? ID.copyBtn : $("copy-btn").getAttribute("data-orig"); }
+  function showCopied() {
+    var btn = $("copy-btn");
+    btn.textContent = STR[lang].copied;
+    $("copy-status").textContent = STR[lang].copied;
+    if (copyTimer) window.clearTimeout(copyTimer);
+    copyTimer = window.setTimeout(function () { btn.textContent = canonicalCopyLabel(); copyTimer = null; }, 1800);
+  }
+  function showCopyFailed() {
+    $("copy-btn").textContent = canonicalCopyLabel();
+    $("copy-status").textContent = STR[lang].copyFailed;
+  }
+  $("copy-btn").addEventListener("click", function () {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(orderId).then(showCopied, function () { fallbackCopy(showCopied, showCopyFailed); });
+    } else fallbackCopy(showCopied, showCopyFailed);
+  });
+  function fallbackCopy(onOk, onFail) {
+    var range = document.createRange();
+    range.selectNodeContents($("order-id"));
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    if (ok) { sel.removeAllRanges(); onOk(); } else onFail();
+  }
+  if (lang !== "en") setLang(lang);
+})();
+</script>
+</body>
+</html>

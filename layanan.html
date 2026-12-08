@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="pageTitle">Services and pricing | Sembery</title>
+<meta name="description" content="Sembery packages: Basic and Advanced PLS-SEM processing, optional interpretation and express, with a working example price calculator.">
+<meta name="theme-color" content="#ffffff">
+<style>
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;src:url("assets/fonts/figtree-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;src:url("assets/fonts/figtree-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  --bg:#ffffff; --sheet:#ffffff; --sheet2:#f4f4f2; --band:#eceae6;
+  --ink:#171512; --ink-soft:#403b34; --muted:#6e675d;
+  --line:#e2e2e2; --line-strong:#a6a6a6;
+  --berry:#8e2f52; --berry-deep:#671e3b; --berry-ink:#5e1a34;
+  --berry-tint:#f7e3ec; --berry-mid:#b45f7c;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink);
+  font-family:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:17px; line-height:1.6;
+  background-color:var(--bg);
+  
+  
+  -webkit-font-smoothing:antialiased;
+  scrollbar-color:#a6a6a6 transparent;
+}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-thumb{background:#a6a6a6;border-radius:99px;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+::selection{background:var(--berry-tint);color:var(--berry-ink)}
+a{color:var(--berry-ink);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:var(--berry-deep)}
+:focus-visible{outline:3px solid var(--berry);outline-offset:2px;border-radius:3px}
+.skip{position:absolute;left:16px;top:-60px;z-index:100;background:var(--ink);color:#fff;padding:10px 18px;border-radius:99px;transition:top .25s var(--ease)}
+.skip:focus{top:12px;color:#fff}
+.skip:hover{color:#fff}
+.ic{width:1.05em;height:1.05em;flex:none;vertical-align:-.18em}
+.sheetwrap{max-width:1180px;margin:clamp(14px,3vw,38px) auto;padding:0 clamp(10px,2.5vw,28px)}
+.sheet{background:var(--sheet);border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;
+  }
+/* header */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  padding:14px clamp(18px,4vw,44px);background:#ffffff;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:9px;font-weight:700;font-size:1.22rem;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
+.brand svg{width:26px;height:26px}
+.top nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.top nav a{color:var(--ink-soft);text-decoration:none;font-weight:600;font-size:.95rem;padding:8px 11px;border-radius:99px}
+.top nav a:hover{background:var(--sheet2);color:var(--berry-ink)}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--berry-tint);color:var(--berry-ink);
+  border:1px solid var(--berry-mid);border-radius:99px;padding:7px 13px;font-size:.88rem;font-weight:700;font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;gap:9px;border-radius:99px;padding:13px 24px;font-weight:700;font-size:1rem;
+  text-decoration:none;border:1px solid transparent;transition:transform .25s var(--ease),background .25s var(--ease),box-shadow .25s var(--ease)}
+.btn-primary{background:var(--berry);color:#fff;box-shadow:0 12px 24px rgba(103,30,59,.28)}
+.btn-primary:hover{background:var(--berry-deep);color:#fff;transform:translateY(-1px)}
+.btn-ghost{background:#fff;color:var(--berry-ink);border-color:var(--line-strong)}
+.btn-ghost:hover{border-color:var(--berry);color:var(--berry-deep)}
+.btn-sm{padding:9px 18px;font-size:.95rem}
+.menu-btn{display:none;align-items:center;border:1px solid var(--line-strong);background:#fff;color:var(--berry-ink);border-radius:99px;padding:9px 16px;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}
+/* sections */
+.band{padding:clamp(34px,5vw,58px) clamp(18px,4vw,44px);border-top:1px solid var(--line)}
+.band--tint{background:var(--band)}
+.band--cool{background:var(--sheet2)}
+h1{font-size:clamp(2.3rem,4.6vw,3.3rem);line-height:1.12;letter-spacing:-.025em;font-weight:700;margin:0 0 18px;text-wrap:balance}
+h2{font-size:clamp(1.55rem,3vw,2.15rem);line-height:1.2;letter-spacing:-.02em;font-weight:700;margin:0 0 14px;text-wrap:balance}
+.lede{font-size:1.12rem;color:var(--ink-soft);max-width:62ch;margin:0 0 26px}
+.wrap{max-width:1060px;margin:0 auto}
+/* hero */
+.hero{display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(26px,4vw,52px);align-items:start;
+  padding:clamp(30px,4.5vw,52px) clamp(18px,4vw,44px) clamp(36px,5vw,58px)}
+.hero-copy{padding-top:clamp(4px,2vw,26px)}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+.slotline{display:flex;align-items:center;gap:10px;color:var(--berry-ink);font-weight:700;font-size:.95rem;margin:0 0 20px;font-variant-numeric:tabular-nums}
+.trust{list-style:none;margin:0;padding:18px 0 0;border-top:1px solid var(--line);display:grid;gap:9px;color:var(--ink-soft);font-size:.95rem}
+.trust li{display:flex;gap:9px;align-items:baseline}
+.trust .ic{color:var(--berry)}
+/* checked sheet */
+.checksheet{border:1px solid var(--line-strong);border-radius:4px;background:#fff;overflow:hidden;
+  }
+.ruler{display:flex;justify-content:space-between;padding:7px 12px;background:var(--sheet2);border-bottom:1px solid var(--line);
+  color:var(--muted);font-size:.88rem;font-weight:700;letter-spacing:.08em}
+.tablewrap{overflow-x:auto;box-shadow:inset -18px 0 12px -12px rgba(23,21,18,.28);scrollbar-width:thin}
+table{border-collapse:collapse;width:100%;min-width:460px;font-size:.9rem;font-variant-numeric:tabular-nums}
+caption{text-align:left}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:center}
+thead th{background:var(--sheet2);color:var(--ink-soft);font-weight:700}
+tbody th{background:var(--sheet2);color:var(--muted);font-weight:700;text-align:left}
+td.flagged{background:var(--band);outline:2px solid var(--berry);outline-offset:-2px;color:var(--berry-ink);font-weight:700}
+td .ic{color:var(--berry)}
+.checks{list-style:none;margin:0;padding:6px}
+.checks li{margin:0}
+.checkbtn{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:#fff;border:1px solid transparent;
+  border-radius:5px;padding:10px 11px;font:inherit;font-size:.93rem;font-weight:600;color:var(--ink-soft);cursor:pointer}
+.checkbtn:hover{border-color:var(--line)}
+.checkbtn[aria-pressed="true"]{background:var(--berry-tint);border-color:var(--berry-mid);color:var(--berry-ink)}
+.checkbtn .ic{color:var(--berry)}
+.checknote{margin:0 12px 14px;padding:12px 14px;border:1px solid var(--line);border-radius:4px;background:var(--sheet2);color:var(--ink-soft);font-size:.95rem}
+.sheetcap{margin:0;padding:0 14px 14px;color:var(--muted);font-size:.88rem}
+/* ruled rows */
+.rows{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(190px,320px) 1fr;gap:8px 30px;padding:20px 4px;border-bottom:1px solid var(--line)}
+.row h3{margin:2px 0 0;font-size:1.18rem;line-height:1.35}
+.row p{margin:0;color:var(--ink-soft)}
+/* what you get */
+.wy{display:grid;grid-template-columns:.92fr 1.08fr;gap:clamp(26px,4vw,48px);align-items:start}
+.wylist{list-style:none;margin:0;padding:0}
+.wylist li{display:flex;gap:11px;align-items:baseline;padding:13px 2px;border-bottom:1px solid var(--line);font-weight:600;color:var(--ink-soft)}
+.wylist .ic{color:var(--berry)}
+.note{color:var(--muted);font-size:.9rem;margin-top:16px}
+.figbox{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:14px;
+  }
+.figbox svg{width:100%;height:auto;display:block}
+.figcap{margin:10px 2px 0;color:var(--muted);font-size:.88rem}
+.sem-path{fill:none;stroke:#4a443c;stroke-width:3.4;stroke-linecap:round}
+@supports (animation-timing-function:linear){
+  .figbox.run .sem-path{stroke-dasharray:340;stroke-dashoffset:340;animation:draw 1.5s var(--ease) forwards}
+  .figbox.run .sem-path--2{animation-delay:.25s}
+  .figbox.run .sem-path--3{animation-delay:.45s}
+}
+@keyframes draw{to{stroke-dashoffset:0}}
+/* steps */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;background:#fff}
+.steps li{padding:22px 18px;border-left:1px solid var(--line)}
+.steps li:first-child{border-left:0}
+.stepn{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:50%;
+  background:var(--berry-tint);color:var(--berry-ink);font-weight:700;border:1px solid var(--berry-mid);margin-bottom:12px;font-variant-numeric:tabular-nums}
+.steps h3{margin:0 0 8px;font-size:1.18rem;line-height:1.35}
+.steps p{margin:0;color:var(--ink-soft);font-size:.95rem}
+/* pricing */
+.packages{display:grid;grid-template-columns:1fr 1.12fr;gap:18px;margin:0 0 18px}
+.pkg{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:0;overflow:hidden}
+.pkg--adv{border:1px solid var(--berry-mid);background:var(--band)}
+.endlabel{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);font-size:.88rem;font-weight:700;letter-spacing:.04em}
+.endlabel span{padding:8px 12px;border-right:1px solid var(--line);color:var(--ink-soft)}
+.endlabel span:last-child{border-right:0;color:var(--berry-ink)}
+.pkgbody{padding:20px 22px 22px}
+.pkgname{font-size:1.25rem;font-weight:700;margin:0 0 4px}
+.pkgchoice{display:inline-flex;align-items:center;gap:9px;cursor:pointer}
+.pkgchoice input{width:19px;height:19px;accent-color:var(--berry);flex:none}
+.price{font-size:2rem;font-weight:700;letter-spacing:-.02em;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.price small{font-size:.95rem;font-weight:600;color:var(--muted)}
+.pkg ul{margin:14px 0 0;padding:0;list-style:none}
+.pkg li{display:flex;gap:9px;padding:8px 0;border-top:1px solid var(--line);color:var(--ink-soft);font-size:.96rem}
+.pkg li .ic{color:var(--berry)}
+.tag{display:inline-block;background:#fff;border:1px solid var(--berry-mid);color:var(--berry-ink);border-radius:99px;
+  padding:5px 10px;line-height:1.2;font-size:.88rem;font-weight:700;vertical-align:middle;margin-left:8px}
+.addons{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:0 0 18px}
+.addon{display:flex;gap:12px;border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:16px 18px;cursor:pointer;align-items:flex-start}
+.addon input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--berry);flex:none}
+.addon strong{display:block;font-size:1.05rem}
+.addon span{display:block;color:var(--ink-soft);font-size:.95rem;margin-top:3px}
+.addon b{margin-left:auto;flex:none;font-variant-numeric:tabular-nums;color:var(--berry-ink)}
+.totalbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--line-strong);border-radius:4px;
+  background:var(--sheet2);padding:14px 18px;font-variant-numeric:tabular-nums}
+.totalbar strong{font-size:1.3rem;color:var(--berry-ink)}
+/* honesty */
+.honlist{border-top:1px solid rgba(103,30,59,.28)}
+.honrow{display:grid;grid-template-columns:minmax(200px,340px) 1fr;gap:8px 30px;padding:20px 4px;border-bottom:1px solid rgba(103,30,59,.28)}
+.honrow h3{margin:2px 0 0;font-size:1.18rem}
+.honrow h3 .ic{color:var(--berry)}
+.honrow p{margin:0;color:var(--ink-soft)}
+/* faq */
+.faq{border-top:1px solid var(--line);padding-top:8px}
+.faqitem{border-bottom:1px solid var(--line)}
+.faq-q{width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;background:none;border:0;
+  padding:19px 4px;font:inherit;font-weight:700;font-size:1.05rem;color:var(--ink);cursor:pointer;text-align:left}
+.faq-q .ic{color:var(--berry);transition:transform .3s var(--ease)}
+.faq-q[aria-expanded="true"] .ic{transform:rotate(180deg)}
+.faq-a{padding:0 4px 20px;color:var(--ink-soft);max-width:68ch}
+.faq-a p{margin:0}
+/* community */
+.comm{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(24px,4vw,44px);align-items:start}
+.commlist{border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:8px 18px}
+.commlist li{display:flex;gap:10px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink-soft);font-weight:600;list-style:none}
+.commlist ul{margin:0;padding:0}
+.commlist li:last-child{border-bottom:0}
+.commlist .ic{color:var(--berry)}
+/* final cta */
+.final{background:var(--berry-deep);color:#fff;border-top:0}
+.final h2{color:#fff}
+.final p{color:#ffffff;max-width:60ch;margin:0 0 24px}
+.final .chip{background:#fff;color:var(--berry-ink);border-color:#fff;margin-left:10px}
+.final .btn{background:#fff;color:var(--berry-deep);box-shadow:0 12px 24px rgba(0,0,0,.25)}
+.final .btn:hover{background:var(--berry-tint)}
+.final :focus-visible{outline-color:#ffffff}
+/* language */
+.langbar{text-align:center}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:99px;padding:4px;background:#fff}
+.seg button{border:0;background:transparent;font:inherit;font-weight:700;padding:9px 26px;border-radius:99px;cursor:pointer;color:var(--ink-soft)}
+.seg button[aria-pressed="true"]{background:var(--berry);color:#fff}
+.langnote{color:var(--muted);font-size:.92rem;margin:14px auto 0;max-width:56ch}
+/* footer */
+.bottom{border-top:1px solid var(--line);padding:30px clamp(18px,4vw,44px) 38px;color:var(--ink-soft);font-size:.95rem}
+.bottom .wrap{display:flex;gap:18px 34px;flex-wrap:wrap;align-items:baseline}
+.bottom nav{display:flex;gap:16px;flex-wrap:wrap}
+.bottom nav a{color:var(--ink-soft);font-weight:600;text-decoration:none}
+.bottom nav a:hover{color:var(--berry-ink)}
+.footline{flex-basis:100%;margin:8px 0 0;color:var(--muted)}
+@media (max-width:900px){
+  .hero,.wy,.comm{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr 1fr}
+  .steps li{border-top:1px solid var(--line)}
+  .steps li:nth-child(-n+2){border-top:0}
+  .steps li:nth-child(odd){border-left:0}
+  .packages,.addons{grid-template-columns:1fr}
+  .row,.honrow{grid-template-columns:1fr;gap:4px}
+  .top{display:grid;grid-template-columns:1fr auto;grid-template-areas:"brand menu" "chip cta" "nav nav";row-gap:8px}
+  .brand{grid-area:brand}
+  .menu-btn{display:inline-flex;grid-area:menu;justify-self:end}
+  .top .chip{grid-area:chip;justify-self:start;font-size:.88rem;padding:6px 10px}
+  .top .btn{grid-area:cta;justify-self:end;padding:8px 14px;font-size:.9rem}
+  .top nav{margin-left:0;grid-area:nav;display:none;border-top:1px solid var(--line);padding-top:8px}
+  .top nav.open{display:flex}
+  .top nav a{padding:7px 9px;font-size:.92rem}
+  .hero{padding-top:20px}
+}
+@media (max-width:560px){
+  .top{padding:10px 18px}
+  .hero{gap:14px;padding-top:12px}
+  h1{font-size:1.6rem}
+  .lede{font-size:1.12rem}
+  .hero-actions{gap:10px;margin-bottom:12px}
+  .hero-actions .btn{flex:0 1 auto;padding:11px 16px;font-size:.95rem}
+  .slotline{margin-bottom:12px}
+  .trust{padding-top:12px;gap:6px}
+  .steps{grid-template-columns:1fr}
+  .steps li{border-left:0;border-top:1px solid var(--line)}
+  .steps li:first-child{border-top:0}
+  .hero-actions .btn{flex:1 1 auto;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+.carahero{padding:clamp(26px,4vw,48px) clamp(18px,4vw,44px) clamp(40px,6vw,72px)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.comparewrap{position:relative;border:1px solid var(--line-strong);border-radius:4px;overflow:hidden;background:#fff;padding:10px}
+.comparewrap table{min-width:600px;table-layout:fixed}
+.comparewrap th:first-child,.comparewrap td:first-child{text-align:left}
+.comparewrap tbody th{text-align:left;background:#fff;color:var(--ink-soft)}
+.cellok{color:var(--berry)}
+.cellno{color:var(--muted)}
+.addoncell{display:inline-block;border:1px solid var(--berry-mid);background:var(--berry-tint);color:var(--berry-ink);border-radius:99px;padding:5px 10px;line-height:1.2;font-size:.88rem;font-weight:700}
+.calc{padding:0}
+.calcgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.calcfs{border:1px solid var(--line);border-radius:4px;padding:16px;margin:0}
+.calcfs legend{font-weight:700;padding:0 8px;color:var(--ink-soft)}
+.calcfs .pkgchoice{display:flex;padding:10px 4px;font-weight:600}
+.calcfs .pkgchoice b{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--berry-ink)}
+.calcfs .addon{border:0;padding:10px 4px}
+.staterow{display:flex;gap:14px;align-items:baseline;border:1px solid var(--line-strong);border-radius:4px;background:#fff;padding:16px 18px;margin-top:12px}
+.staterow.is-current{border:1px solid var(--berry-mid);background:var(--band)}
+.staterow h3{margin:0;font-size:1.18rem;min-width:190px}
+.staterow p{margin:0;color:var(--ink-soft)}
+@media (max-width:900px){.calcgrid{grid-template-columns:1fr}.staterow{flex-wrap:wrap}}
+@media (max-width:560px){.hero-actions .btn{flex:1 1 100%;justify-content:center}.calcfs .addon b{margin-left:0;flex-basis:100%;text-align:right}.comparewrap table{min-width:480px}}
+p,.lede{text-wrap:pretty}h3{text-wrap:balance}.row p,.draftpanel p,.statuspanel p,.claimpanel p,.paypanel p,.panel p,.fixpanel p,.joinpanel p,.botpanel p,.formpanel p,.steppanel p,.note,.trow p{max-width:68ch}.band--cool,.band--tint{padding-top:clamp(48px,6vw,76px);padding-bottom:clamp(48px,6vw,76px)}.ruler,tbody th,.stamp,.band--cool .note,.band--tint .note,.dropzone small{color:var(--ink-soft)}html{scroll-padding-top:88px}.tablewrap{scroll-padding-inline:14px}@media(max-width:900px){html{scroll-padding-top:124px}}@media(max-width:560px){table{min-width:320px}}
+.carahero+.band{padding-top:clamp(56px,7vw,88px)}.comparewrap{border:0;border-radius:0}
+</style>
+<noscript><style>.faq-a{display:block!important}@media(max-width:900px){.top nav{display:flex!important}.menu-btn{display:none!important}}</style></noscript></head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<main id="main">
+<div class="sheetwrap">
+<div class="sheet">
+<header class="top">
+  <a class="brand" href="index.html" aria-label="Sembery">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C21 8 23 13 21 19C19.5 23 16 25 16 25C16 25 12.5 23 11 19C9 13 11 8 16 3Z" fill="#8e2f52"/><path d="M16 7V22" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="9" cy="25" r="3" fill="#b45f7c"/><circle cx="23" cy="25" r="3" fill="#b45f7c"/></svg>
+    <span>Sembery</span>
+  </a>
+  <nav id="main-nav" aria-label="Sections">
+      <a href="index.html#what-you-get" data-i18n="navResults">Results</a>
+      <a href="cara-kerja.html" data-i18n="navHow">How it works</a>
+      <a href="layanan.html" data-i18n="navServices" aria-current="page">Services</a>
+      <a href="tentang.html" data-i18n="navAbout">About</a>
+      <a href="faq.html" data-i18n="navFaq">FAQ</a>
+      <a href="komunitas.html" data-i18n="navCommunity">Community</a>
+    </nav>
+  <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="main-nav" data-i18n="menuLabel">Menu</button>
+  <span class="chip"><span data-i18n="chipSlots">3 slots open · example</span></span>
+  <a class="btn btn-primary btn-sm" href="index.html#start-order" data-i18n="startOrder">Start an order</a>
+</header>
+<section class="carahero" aria-labelledby="layanan-title">
+  <div class="wrap">
+    <h1 id="layanan-title" data-i18n="layTitle" style="max-width:24ch">Services and pricing, in plain language</h1>
+    <p class="lede" data-i18n="layLede">What each package includes, what the add-ons add, and what your total would be, every number labelled as an example until final prices are set openly.</p>
+    <p class="hero-actions" style="margin-bottom:14px">
+      <a class="btn btn-primary" id="layanan-cta" href="index.html#start-order"><span data-i18n="startOrder">Start an order</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+      <a class="btn btn-ghost" href="#calculator" data-i18n="ctaCalc">Try the calculator</a>
+    </p>
+    <p class="slotline" style="margin-bottom:0"><span data-i18n="trust3">About 5-day standard turnaround · example</span></p>
+  </div>
+</section>
+<section class="band band--cool" aria-labelledby="cmp-title">
+  <div class="wrap">
+    <h2 id="cmp-title"><span data-i18n="cmpTitle">Basic or Advanced?</span><span class="tag" data-i18n="exampleTag">Example</span></h2>
+    <p class="lede" data-i18n="cmpIntro">Same honest processing either way, the difference is model complexity and how much output your model needs.</p>
+    <div class="comparewrap tablewrap"><table>
+      <thead><tr><th scope="col" data-i18n="thFeature">What's included</th><th scope="col">Basic</th><th scope="col">Advanced</th></tr></thead>
+      <tbody>
+        <tr><th scope="row" data-i18n="feat1">Core PLS-SEM results</th><td><svg class="ic cellok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="sr" data-i18n="includedWord">Included</span></td><td><svg class="ic cellok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="sr" data-i18n="includedWord">Included</span></td></tr>
+        <tr><th scope="row" data-i18n="feat2">Reliability and validity tables</th><td><svg class="ic cellok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="sr" data-i18n="includedWord">Included</span></td><td><svg class="ic cellok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="sr" data-i18n="includedWord">Included</span></td></tr>
+        <tr><th scope="row" data-i18n="feat3">Path coefficients and significance</th><td><svg class="ic cellok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="sr" data-i18n="includedWord">Included</span></td><td><svg class="ic cellok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="sr" data-i18n="includedWord">Included</span></td></tr>
+        <tr><th scope="row" data-i18n="feat4">R-squared and effect sizes</th><td><svg class="ic cellok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="sr" data-i18n="includedWord">Included</span></td><td><svg class="ic cellok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="sr" data-i18n="includedWord">Included</span></td></tr>
+        <tr><th scope="row" data-i18n="feat5">Mediation or moderation where requested</th><td><svg class="ic cellno" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg><span class="sr" data-i18n="notIncludedWord">Not included</span></td><td><svg class="ic cellok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><span class="sr" data-i18n="includedWord">Included</span></td></tr>
+        <tr><th scope="row" data-i18n="feat6">Written interpretation</th><td><span class="addoncell" data-i18n="addonWord">Add-on</span></td><td><span class="addoncell" data-i18n="addonWord">Add-on</span></td></tr>
+        <tr><th scope="row" data-i18n="feat7">Express turnaround (when slots allow)</th><td><span class="addoncell" data-i18n="addonWord">Add-on</span></td><td><span class="addoncell" data-i18n="addonWord">Add-on</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note" data-i18n="cmpNote">Prototype definitions, final package definitions and the exact deliverables list are confirmed with our academic reviewer before orders open.</p>
+  </div>
+</section>
+<section class="band" aria-labelledby="addons-title">
+  <div class="wrap">
+    <h2 id="addons-title" data-i18n="addonsTitle">Add-ons, only if they apply</h2>
+    <div class="rows">
+      <div class="row"><h3 data-i18n="addInterpT">Written interpretation</h3><p><span data-i18n="addInterpX">A plain-language explanation of what your numbers mean, what is significant, what is not, and what to discuss with your supervisor.</span> <span class="note" data-i18n="addInterpNote" style="display:block;margin-top:8px">An example excerpt will appear here once a real, consented one exists.</span></p></div>
+      <div class="row"><h3 data-i18n="addExpressT">Express turnaround</h3><p data-i18n="addExpressX">A shorter wait, offered only when slots allow (+25% example). Review quality never drops to go faster.</p></div>
+    </div>
+  </div>
+</section>
+<section class="band band--tint" aria-labelledby="calc-title">
+  <div class="wrap">
+    <h2 id="calc-title" data-i18n="calcTitle">Estimate your total</h2>
+    <p class="lede" data-i18n="calcIntro">The same logic order Step 1 will use. Change anything and the example total updates.</p>
+    <div class="calc" id="calculator">
+      <div class="calcgrid">
+        <fieldset class="calcfs"><legend data-i18n="calcPkg">Package</legend>
+          <label class="pkgchoice"><input type="radio" name="pkg" value="1000000" data-name="Basic" data-key="basic" checked><span>Basic</span><b data-amt="basic">Rp1.000.000</b></label>
+          <label class="pkgchoice"><input type="radio" name="pkg" value="1500000" data-name="Advanced" data-key="advanced"><span>Advanced</span><b data-amt="advanced">Rp1.500.000</b></label>
+        </fieldset>
+        <fieldset class="calcfs"><legend data-i18n="calcAddons">Add-ons</legend>
+          <label class="addon"><input type="checkbox" id="add-interp"><span><strong data-i18n="addInterpT">Written interpretation</strong><span data-i18n="addInterpShort">What the numbers mean, in plain language.</span></span><b data-amt="interpretation" data-short="1">+Rp500rb</b></label>
+          <label class="addon"><input type="checkbox" id="add-express"><span><strong data-i18n="addExpressT">Express turnaround</strong><span data-i18n="addExpressXShort">Only when slots allow (+25% example).</span></span><b data-pct="1">+25%</b></label>
+        </fieldset>
+      </div>
+      <div class="totalbar">
+        <span id="total-label" data-i18n="totalLabel">Example total</span>
+        <strong id="price-total">Rp1.000.000</strong>
+        <span class="chip"><span data-i18n="chipSlots">3 slots open · example</span></span>
+      </div>
+      <p class="note" data-i18n="calcNote">Express is unavailable when slots are full, the calculator will disable it then. Shown enabled here in the open example state.</p>
+    </div>
+  </div>
+</section>
+<section class="band" aria-labelledby="turn-title">
+  <div class="wrap">
+    <h2 id="turn-title" data-i18n="turnTitle">Turnaround</h2>
+    <div class="rows">
+      <div class="row"><h3 data-i18n="turn1t">Standard, about 5 days (example)</h3><p data-i18n="turn1x">The clock starts only when payment is confirmed AND the order form is complete.</p></div>
+      <div class="row"><h3 data-i18n="turn2t">Express, shorter, when offered</h3><p data-i18n="turn2x">Exact express days are published with the final pricing, we will not guess them here.</p></div>
+      <div class="row"><h3 data-i18n="turn3t">Working or calendar days?</h3><p data-i18n="turn3x">Whether the count uses working or calendar days is decided openly before orders open, and written on this page, not buried in terms.</p></div>
+    </div>
+  </div>
+</section>
+<section class="band band--cool" aria-labelledby="notin-title">
+  <div class="wrap">
+    <h2 id="notin-title" data-i18n="notinTitle">What is not included</h2>
+    <ul class="wylist">
+      <li><svg class="ic cellno" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg><span data-i18n="notin1">We do not collect your data for you, you send data you already collected.</span></li>
+      <li><svg class="ic cellno" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg><span data-i18n="notin2">We do not write your thesis, chapters, or arguments.</span></li>
+      <li><svg class="ic cellno" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg><span data-i18n="notin3">We never alter data to change an outcome.</span></li>
+      <li><svg class="ic cellno" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg><span data-i18n="notin4">We cannot guarantee significant or supported hypotheses, results are reported as they are.</span></li>
+    </ul>
+    <h2 id="cap-title" data-i18n="capTitle" style="margin-top:44px">Capacity right now</h2>
+    <p class="lede" data-i18n="capIntro">Slots are real and reserved only after payment is confirmed. This prototype shows the designed states with example numbers.</p>
+    <div class="staterow is-current"><h3><span data-i18n="stateOpenT">Open</span> <span class="tag" data-i18n="stateCurrent">Shown now (example)</span></h3><p data-i18n="stateOpenX">3 of 5 slots open in this example, ordering proceeds normally.</p></div>
+    <div class="staterow"><h3 data-i18n="stateLastT">Last slots</h3><p data-i18n="stateLastX">Nearly full: the chip turns urgent, and ordering still proceeds.</p></div>
+    <div class="staterow"><h3 data-i18n="stateFullT">Full, waiting list open</h3><p data-i18n="stateFullX">Ordering switches to the waiting list: the real earliest start estimate is shown, and no payment is taken.</p></div>
+  </div>
+</section>
+<section class="band" aria-labelledby="pfaq-title">
+  <div class="wrap">
+    <h2 id="pfaq-title" data-i18n="faqTitle">Pricing questions</h2>
+    <div class="faq">
+      <div class="faqitem">
+        <button type="button" class="faq-q" id="fq1" aria-expanded="false" aria-controls="fa1"><span data-i18n="pq1">Are these final prices?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="faq-a" id="fa1" aria-labelledby="fq1" hidden><p data-i18n="pa1">No. Every amount on this page is a draft example, labelled as such. Final prices are published openly here before orders open, and only ever from one pricing source.</p></div>
+      </div>
+      <div class="faqitem">
+        <button type="button" class="faq-q" id="fq2" aria-expanded="false" aria-controls="fa2"><span data-i18n="pq2">What does the interpretation add-on include?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="faq-a" id="fa2" aria-labelledby="fq2" hidden><p data-i18n="pa2">A written explanation of your results in plain language: which paths are significant, what the effect sizes mean, and what to watch in your discussion. No excerpt is shown until a real, consented one exists.</p></div>
+      </div>
+      <div class="faqitem">
+        <button type="button" class="faq-q" id="fq3" aria-expanded="false" aria-controls="fa3"><span data-i18n="pq3">When is express available?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="faq-a" id="fa3" aria-labelledby="fq3" hidden><p data-i18n="pa3">Only when slot capacity allows, the calculator will disable it when slots are full. The example is +25%; the final percentage is set with final pricing.</p></div>
+      </div>
+      <div class="faqitem">
+        <button type="button" class="faq-q" id="fq4" aria-expanded="false" aria-controls="fa4"><span data-i18n="pq4">When does the turnaround clock start?</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="faq-a" id="fa4" aria-labelledby="fq4" hidden><p data-i18n="pa4">Only when payment is confirmed AND your order form is complete. Whether days are working or calendar days is published before orders open.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="band final" aria-labelledby="cta-title">
+  <div class="wrap">
+    <h2 id="cta-title" data-i18n="ctaTitle">Ready when your data is?</h2>
+    <p data-i18n="ctaSub">Start with a package and a real slot check. No payment is taken while slots are full. You join the waiting list instead.</p>
+    <p style="margin:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn" href="index.html#start-order" data-i18n="finalOrder">Begin your order</a><span class="chip"><span data-i18n="chipSlots">3 slots open · example</span></span></p>
+  </div>
+</section>
+<section class="band langbar" id="language" aria-labelledby="lang-title">
+  <h2 id="lang-title" style="font-size:1.55rem">Language · Bahasa</h2>
+  <div class="seg" role="group" aria-label="Language / Bahasa">
+    <button type="button" id="lang-en" aria-pressed="true">EN</button>
+    <button type="button" id="lang-id" aria-pressed="false">ID</button>
+  </div>
+  <p class="langnote" data-i18n="langNote">Switching changes the words, not your place in any queue. Your choice is remembered on this device.</p>
+</section>
+<footer class="bottom">
+  <div class="wrap">
+    <a class="brand" href="index.html" style="font-size:1.05rem"><span>Sembery</span></a>
+    <nav aria-label="Footer">
+      <a href="index.html#what-you-get" data-i18n="navResults">Results</a>
+      <a href="cara-kerja.html" data-i18n="navHow">How it works</a>
+      <a href="index.html#pricing" data-i18n="navServices">Services</a>
+      <a href="tentang.html" data-i18n="navAbout">About</a>
+      <a href="faq.html" data-i18n="navFaq">FAQ</a>
+      <a href="komunitas.html" data-i18n="navCommunity">Community</a>
+      <a href="kontak.html" data-i18n="navContact">Contact</a>
+    </nav>
+    <nav aria-label="Legal">
+      <a href="syarat.html" data-i18n="legalTerms">Terms &amp; conditions</a>
+      <a href="privasi.html" data-i18n="legalPrivacy">Privacy</a>
+      <a href="kebijakan.html" data-i18n="legalRefund">Lateness &amp; refunds</a>
+    </nav>
+    <p class="footline" data-i18n="footLine">Sembery: SmartPLS (PLS-SEM) processing, expert-reviewed and reported as they are.</p>
+    <p class="footline" data-i18n="footNote">Terms, privacy, and contact details are published with the order flow. WhatsApp and email are never collected for any other purpose.</p>
+    <p class="footline">© 2026 Sembery</p>
+  </div>
+</footer>
+</div>
+</div>
+</main>
+<script>
+(function(){
+  var CONFIG = { basic: 1000000, advanced: 1500000, interpretation: 500000, expressPercent: 25 };
+  var ID = {
+    pageTitle: "Layanan dan harga | Sembery",
+    skip: "Lewati ke konten",
+    navResults: "Hasil",
+    navHow: "Cara kerja",
+    navServices: "Layanan",
+    navAbout: "Tentang",
+    navFaq: "FAQ",
+    navCommunity: "Komunitas",
+    navContact: "Kontak",
+    menuLabel: "Menu",
+    chipSlots: "3 slot terbuka · contoh",
+    startOrder: "Mulai pesan", finalOrder: "Mulai order kamu",
+    layTitle: "Layanan dan harga, dengan bahasa yang mudah dipahami",
+    layLede: "Yang termasuk di tiap paket, apa tambahan opsionalnya, dan berapa totalmu kira-kira, setiap angka dilabeli contoh sampai harga final ditetapkan terbuka.",
+    ctaCalc: "Coba kalkulatornya",
+    trust3: "Estimasi pengerjaan standar 5 hari · contoh",
+    cmpTitle: "Basic atau Advanced?",
+    exampleTag: "Contoh",
+    cmpIntro: "Pengolahan jujur yang sama di keduanya, bedanya di kompleksitas model dan seberapa banyak output yang dibutuhkan modelmu.",
+    thFeature: "Yang termasuk",
+    feat1: "Hasil PLS-SEM inti",
+    feat2: "Tabel reliabilitas dan validitas",
+    feat3: "Koefisien jalur dan signifikansi",
+    feat4: "R-squared dan ukuran efek",
+    feat5: "Mediasi atau moderasi bila diminta",
+    feat6: "Interpretasi tertulis",
+    feat7: "Pengerjaan express (bila slot memungkinkan)",
+    includedWord: "Termasuk",
+    notIncludedWord: "Tidak termasuk",
+    addonWord: "Tambahan",
+    cmpNote: "Definisi sementara, definisi paket final dan daftar output yang tepat dikonfirmasi dengan peninjau akademik kami sebelum pesanan dibuka.",
+    addonsTitle: "Tambahan, hanya bila relevan",
+    addInterpT: "Interpretasi tertulis",
+    addInterpX: "Penjelasan dengan bahasa mudah tentang arti angkamu, mana yang signifikan, mana yang tidak, dan apa yang perlu didiskusikan dengan dosen pembimbing.",
+    addInterpNote: "Contoh kutipannya akan muncul di sini begitu contoh nyata dengan izin tersedia.",
+    addExpressT: "Pengerjaan express",
+    addExpressX: "Waktu tunggu lebih singkat, hanya ditawarkan bila slot memungkinkan (+25% contoh). Kualitas penelaahan tidak pernah dikurangi demi kecepatan.",
+    addExpressXShort: "Hanya bila slot memungkinkan (+25% contoh).",
+    addInterpShort: "Artinya dengan bahasa yang mudah dipahami.",
+    calcTitle: "Perkirakan totalmu",
+    calcIntro: "Logika yang sama dengan yang akan dipakai Langkah 1 formulir pesanan. Ubah apa pun dan total contohnya terupdate.",
+    calcPkg: "Paket",
+    calcAddons: "Tambahan",
+    totalLabel: "Total contoh",
+    calcNote: "Express tidak tersedia saat slot penuh, kalkulator akan menonaktifkannya saat itu. Di sini ditampilkan aktif dalam keadaan contoh terbuka.",
+    turnTitle: "Waktu pengerjaan",
+    turn1t: "Standar, sekitar 5 hari (contoh)",
+    turn1x: "Jam dimulai hanya saat pembayaran terkonfirmasi DAN formulir pesanan lengkap.",
+    turn2t: "Express, lebih singkat, bila ditawarkan",
+    turn2x: "Jumlah hari express yang tepat diterbitkan bersama harga final, kami tidak akan menebaknya di sini.",
+    turn3t: "Hari kerja atau hari kalender?",
+    turn3x: "Hitungan hari kerja atau kalender diputuskan terbuka sebelum pesanan dibuka, dan ditulis di halaman ini, bukan disembunyikan di syarat.",
+    notinTitle: "Yang tidak termasuk",
+    notin1: "Kami tidak mengumpulkan datamu untukmu, kamu mengirim data yang sudah terkumpul.",
+    notin2: "Kami tidak menulis skripsi, bab, atau argumenmu.",
+    notin3: "Kami tidak pernah mengubah data demi mengubah hasil.",
+    notin4: "Kami tidak bisa menjamin hipotesis yang signifikan atau didukung, hasil dilaporkan apa adanya.",
+    capTitle: "Kapasitas saat ini",
+    capIntro: "Slot nyata dan hanya diamankan setelah pembayaran terkonfirmasi. Prototipe ini menampilkan keadaan yang dirancang dengan angka contoh.",
+    stateOpenT: "Terbuka",
+    stateCurrent: "Ditampilkan sekarang (contoh)",
+    stateOpenX: "3 dari 5 slot terbuka di contoh ini, pemesanan berjalan normal.",
+    stateLastT: "Slot terakhir",
+    stateLastX: "Hampir penuh: chip menjadi mendesak, dan pemesanan tetap berjalan.",
+    stateFullT: "Penuh, waiting list dibuka",
+    stateFullX: "Pemesanan beralih ke waiting list: estimasi mulai paling awal yang nyata ditampilkan, dan tidak ada pembayaran yang diambil.",
+    faqTitle: "Pertanyaan harga",
+    pq1: "Apakah ini harga final?",
+    pa1: "Belum. Setiap nominal di halaman ini adalah contoh sementara, dilabeli sebagai contoh. Harga final diterbitkan terbuka di sini sebelum pesanan dibuka, dan hanya dari satu sumber harga.",
+    pq2: "Interpretasi tambahannya mencakup apa?",
+    pa2: "Penjelasan tertulis atas hasilmu dengan bahasa mudah: jalur mana yang signifikan, arti ukuran efeknya, dan apa yang perlu diperhatikan di pembahasan. Tidak ada kutipan yang ditampilkan sampai contoh nyata dengan izin tersedia.",
+    pq3: "Express tersedia kapan?",
+    pa3: "Hanya bila kapasitas slot memungkinkan, kalkulator akan menonaktifkannya saat slot penuh. Contohnya +25%; persentase final ditetapkan bersama harga final.",
+    pq4: "Jam pengerjaan mulai kapan?",
+    pa4: "Hanya saat pembayaran terkonfirmasi DAN formulir pesananmu lengkap. Hari kerja atau kalender diterbitkan sebelum pesanan dibuka.",
+    ctaTitle: "Siap saat datamu siap?",
+    ctaSub: "Mulai dari paket dan pemeriksaan slot yang nyata. Tidak ada pembayaran saat slot penuh. Kamu masuk waiting list.",
+    langNote: "Mengganti bahasa tidak mengubah tempatmu dalam antrean mana pun. Pilihanmu diingat di perangkat ini.",
+    footLine: "Sembery: pengolahan SmartPLS (PLS-SEM), diperiksa ahli dan dilaporkan apa adanya.",
+    legalTerms: "Syarat & ketentuan",
+    legalPrivacy: "Privasi",
+    legalRefund: "Keterlambatan & refund",
+    footNote: "Syarat, privasi, dan kontak diterbitkan bersama alur pesanan. WhatsApp dan email tidak pernah dikumpulkan untuk keperluan lain."
+  };
+  var lang = "en";
+  try {
+    var saved = window.localStorage.getItem("sembery-lang");
+    if (saved === "id" || saved === "en") lang = saved;
+  } catch (e) {}
+  var nodes = Array.prototype.slice.call(document.querySelectorAll("[data-i18n]"));
+  nodes.forEach(function (el) { el.setAttribute("data-orig", el.innerHTML); });
+  function fmt(n) { return "Rp" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function fillAmounts() {
+    document.querySelectorAll('input[name="pkg"][data-key]').forEach(function (r) {
+      var k = r.getAttribute("data-key");
+      if (CONFIG[k]) r.setAttribute("value", String(CONFIG[k]));
+    });
+    document.querySelectorAll("[data-amt]").forEach(function (el) {
+      var key = el.getAttribute("data-amt");
+      if (!CONFIG[key]) return;
+      el.textContent = el.getAttribute("data-short") ? "+Rp" + Math.round(CONFIG[key] / 1000) + "rb" : fmt(CONFIG[key]);
+    });
+    document.querySelectorAll("[data-pct]").forEach(function (el) {
+      el.textContent = "+" + CONFIG.expressPercent + "%";
+    });
+  }
+  function updateTotal() {
+    var pkg = document.querySelector('input[name="pkg"]:checked');
+    var total = pkg ? parseInt(pkg.getAttribute("value"), 10) : CONFIG.basic;
+    if (document.getElementById("add-interp").checked) total += CONFIG.interpretation;
+    if (document.getElementById("add-express").checked) total = Math.round(total * (1 + CONFIG.expressPercent / 100));
+    document.getElementById("price-total").textContent = fmt(total);
+    var lbl = document.getElementById("total-label");
+    if (lbl && pkg) lbl.textContent = (lang === "id" ? "Total contoh" : "Example total") + " (" + pkg.getAttribute("data-name") + ")";
+  }
+  function setLang(next) {
+    lang = next;
+    document.documentElement.lang = next;
+    nodes.forEach(function (el) {
+      var key = el.getAttribute("data-i18n");
+      if (next === "id" && ID[key]) el.innerHTML = ID[key];
+      else el.innerHTML = el.getAttribute("data-orig");
+    });
+    document.getElementById("lang-en").setAttribute("aria-pressed", next === "en" ? "true" : "false");
+    document.getElementById("lang-id").setAttribute("aria-pressed", next === "id" ? "true" : "false");
+    updateTotal();
+    try { window.localStorage.setItem("sembery-lang", next); } catch (e) {}
+  }
+  document.getElementById("lang-en").addEventListener("click", function () { setLang("en"); });
+  document.getElementById("lang-id").addEventListener("click", function () { setLang("id"); });
+  var menuBtn = document.getElementById("menu-btn");
+  if (menuBtn) {
+    menuBtn.addEventListener("click", function () {
+      var nav = document.getElementById("main-nav");
+      var open = menuBtn.getAttribute("aria-expanded") === "true";
+      menuBtn.setAttribute("aria-expanded", open ? "false" : "true");
+      if (nav) nav.classList.toggle("open", !open);
+    });
+  }
+  document.querySelectorAll(".faq-q").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var panel = document.getElementById(btn.getAttribute("aria-controls"));
+      var open = btn.getAttribute("aria-expanded") === "true";
+      btn.setAttribute("aria-expanded", open ? "false" : "true");
+      if (panel) panel.hidden = open;
+    });
+  });
+  ["add-interp", "add-express"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", updateTotal);
+  });
+  document.querySelectorAll('input[name="pkg"]').forEach(function (r) { r.addEventListener("change", updateTotal); });
+  fillAmounts();
+  updateTotal();
+  if (lang !== "en") setLang(lang);
+})();
+</script>
+</body>
+</html>
