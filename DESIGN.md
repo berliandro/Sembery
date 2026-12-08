@@ -357,6 +357,7 @@ workbench of measurement and path tables.
 - **Don't** auto-scroll text or logos (marquees/tickers): content sits still at the reader's pace — the only ambient motion is diagram-internal (canvas impulse flow), frozen under reduced motion.
 - **Don't** dash every sentence together: separate thoughts get full stops (commas/colons inside a sentence); em-dashes stay rare and mostly for label separators and table null markers.
 - **Don't** sell with generic marketing claims (supercharged, world-class, enterprise-grade, seamless, unlock): say what people can do and what improves, in plain words — fastest/best only with a concrete reason attached.
+- **Don't** write in slogan cadence ("Not a feature. A platform."): state distinctions directly and explain them when they matter — never stack short contrast fragments as a rhythm.
 - **Don't** bounce or overshoot easings (elastic/back/spring curves): transitions settle quickly with plain `ease`/`ease-out` or the single `cubic-bezier(0.22, 1, 0.36, 1)` button curve — no dialog or control springs past its rest state.
 - **Don't** repeat the same label in several slots of one container: say it once where it matters (amounts may recur only as line item + total in summaries; table data repetition is data, not labels).
 - **Don't** nest cards inside cards: one container level per region, with inner structure carried by spacing and hairline dividers (deliverables file rows are ruled rows inside their panels, never mini-boxes).
