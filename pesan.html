@@ -68,11 +68,11 @@
 <div class="step-panel" data-step="1">
 <h2><span data-id="Langkah 1 - Paket dan kapasitas">Step 1 - Package and capacity</span></h2>
 <p><span class="chip" data-capacity role="status">Slots: check at ordering</span></p>
-<p><span data-id="Bila slot penuh saat kamu mencapai langkah terakhir, aksi utama berubah menjadi masuk waiting list - hanya kontak dan minat paket, tanpa data dan tanpa pembayaran. Angka di bawah adalah contoh berlabel pada prototipe ini.">If slots are full when you reach the final step, the primary action becomes joining the waiting list instead - contact details and package interest only, no data and no payment. The figures below are labelled examples in this prototype.</span></p>
+<p><span data-id="Bila slot penuh sebelum pembayaran, kamu bisa masuk waiting list gratis &mdash; tidak ada pembayaran yang diambil.">If slots fill before payment, you can join the waiting list free instead &mdash; no payment is taken.</span></p>
 <div class="choice-stack">
-<label class="choice-row"><input type="radio" name="pkg" value="basic" data-pkg="basic" data-pkg-en="Basic" data-pkg-id="Basic" checked><span class="grow"><strong>Basic</strong><br><span data-id="Model standar, set output inti.">Standard model, core output set.</span></span><span class="amt" data-cfg-price="basic">Rp -</span></label>
-<label class="choice-row"><input type="radio" name="pkg" value="advanced" data-pkg="advanced" data-pkg-en="Advanced" data-pkg-id="Advanced"><span class="grow"><strong>Advanced</strong><br><span data-id="Model kompleks - mediasi, moderasi, multi-group.">Complex model - mediation, moderation, multi-group.</span></span><span class="amt" data-cfg-price="advanced">Rp -</span></label>
-<label class="choice-row"><input type="checkbox" data-addon="interpretation"><span class="grow"><strong><span data-id="Interpretasi tertulis">Written interpretation</span></strong><br><span data-id="Penjelasan hasilmu dengan bahasa sehari-hari.">Plain-language explanation of your results.</span></span><span class="amt">+<span data-cfg-addon="interpretation">Rp -</span></span></label>
+<label class="choice-row"><input type="radio" name="pkg" value="basic" data-pkg="basic" data-pkg-en="Basic" data-pkg-id="Basic" checked><span class="grow"><strong>Basic</strong><br><span data-id="Model standar, set output inti.">Standard model, core output set.</span></span><span class="amt" data-cfg-price="basic">Rp1.000.000</span></label>
+<label class="choice-row"><input type="radio" name="pkg" value="advanced" data-pkg="advanced" data-pkg-en="Advanced" data-pkg-id="Advanced"><span class="grow"><strong>Advanced</strong><br><span data-id="Model kompleks - mediasi, moderasi, multi-group.">Complex model - mediation, moderation, multi-group.</span></span><span class="amt" data-cfg-price="advanced">Rp1.500.000</span></label>
+<label class="choice-row"><input type="checkbox" data-addon="interpretation"><span class="grow"><strong><span data-id="Interpretasi tertulis">Written interpretation</span></strong><br><span data-id="Penjelasan hasilmu dengan bahasa sehari-hari.">Plain-language explanation of your results.</span></span><span class="amt">+<span data-cfg-addon="interpretation">Rp500.000</span></span></label>
 <label class="choice-row"><input type="checkbox" data-addon="express"><span class="grow"><strong><span data-id="Express">Express turnaround</span></strong><br><span data-id="Hanya bila kapasitas memungkinkan.">Only when capacity allows.</span></span><span class="amt"><span data-cfg-addon="expressPercent">+25%</span></span></label>
 </div>
 <div class="step-actions"><span></span><button type="button" class="btn btn-primary" data-go="next"><span data-id="Berikutnya">Next</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></button></div>
@@ -134,10 +134,10 @@
 <h2><span data-id="Langkah 4 - Unggah datamu">Step 4 - Upload your data</span></h2>
 <p><a class="btn btn-secondary btn-sm" href="resources.html#template"><i data-lucide="download" class="ic " aria-hidden="true"></i> <span data-id="Unduh template data Sembery">Download the Sembery data template</span></a></p>
 <div class="dropzone">
-<p><strong><span data-id="Jatuhkan file .xlsx atau .csv di sini, atau pilih file">Drop your .xlsx or .csv here, or choose a file</span></strong></p>
+<p><strong><span data-id="Unggah file .csv atau .xlsx (maks. 10 MB). Hapus kolom nama, NIM, atau nomor telepon responden sebelum mengunggah.">Upload .csv or .xlsx (max 10 MB). Remove respondent names, NIM, or phone numbers before uploading.</span></strong></p>
 <input type="file" id="data-file" name="data-file" accept=".xlsx,.csv" required>
 <p id="file-info" aria-live="polite"></p>
-<p><span data-id="Maks {filemb} MB (contoh).">Max <span data-cfg-filemb>10</span> MB (example).</span></p>
+
 </div>
 <h3><span data-id="Pemeriksaan saat diterima">Checks that run on receipt</span></h3>
 <ul class="check-list">
@@ -164,24 +164,25 @@
 <dt><strong><span data-id="File data yang diunggah">Uploaded data file</span></strong></dt><dd><span id="summary-file">-</span> <button type="button" class="btn btn-secondary btn-sm" data-jump="4"><span data-id="Ubah">Edit</span></button></dd>
 <dt><strong><span data-id="Estimasi mulai">Estimated start</span></strong></dt><dd><span id="est-start">-</span></dd>
 <dt><strong><span data-id="Estimasi selesai">Estimated delivery</span></strong></dt><dd><span id="est-due">-</span> (<span data-id="sekitar ">about </span><span data-cfg-days>5</span> <span data-id="hari dari mulai (contoh)">days from start (example)</span>)</dd>
-<dt><strong><span data-id="Total (contoh)">Total (example)</span></strong></dt><dd><span data-summary-total>Rp -</span></dd>
+<dt><strong><span data-id="Total (contoh)">Total (example)</span></strong></dt><dd><span data-summary-total>Rp1.000.000</span></dd>
 <dt><strong><span data-id="Kapasitas">Capacity</span></strong></dt><dd><span class="chip" data-capacity role="status">Slots: check at ordering</span></dd>
 </dl>
 <label class="check-line"><input type="checkbox" required><span><span data-id="Saya menyetujui syarat dan kebijakan privasi (draf, ditandai demikian di halamannya).">I agree to the terms and privacy policy (drafts, marked as such on their pages).</span></span></label>
 <label class="check-line"><input type="checkbox" required><span><span data-id="Saya memahami hasil dilaporkan apa adanya dan hipotesis tidak dijamin didukung.">I understand results are reported as they are and hypotheses are not guaranteed to be supported.</span></span></label>
 <label class="check-line"><input type="checkbox" required><span><span data-id="Saya berhak memakai data ini dan responden memberi persetujuan bila diperlukan.">I have the right to use this data and respondents gave consent where required.</span></span></label>
 <div class="step-actions"><span></span><button type="submit" class="btn btn-primary"><span data-id="Buat pesanan dan lanjut bayar">Create order and continue to payment</span></button></div>
+<p style="margin-top:10px"><span data-id="Slotmu baru terkunci setelah pembayaran terkonfirmasi. Bila slot penuh lebih dulu, kamu ditawari waiting list &mdash; tanpa biaya.">Your slot is reserved only after payment is confirmed. If slots fill first, you are offered the waiting list instead &mdash; no charge.</span></p>
 </div>
 </form>
 </div>
 <aside class="order-side">
-<div class="summary-box"><span data-total-label><span data-id="Total contoh">Example total</span></span><div class="total" data-total>Rp -</div>
+<div class="summary-box"><span data-total-label><span data-id="Total contoh">Example total</span></span><div class="total" data-total>Rp1.000.000</div>
 <ul class="summary-lines">
-<li><span><span data-id="Paket">Package</span></span><span data-line-package>Rp -</span></li>
-<li><span><span data-id="Interpretasi">Interpretation</span></span><span data-line-interpretation>Rp -</span></li>
+<li><span><span data-id="Paket">Package</span></span><span data-line-package>Rp1.000.000</span></li>
+<li><span><span data-id="Interpretasi">Interpretation</span></span><span data-line-interpretation>Rp0</span></li>
 <li><span><span data-id="Express">Express</span></span><span data-line-express>+0%</span></li>
 </ul></div>
-<div class="card"><h3><span data-id="Butuh bantuan?">Need help?</span></h3><p><span data-id="WhatsApp kami di ">WhatsApp us at </span><span data-cfg="whatsapp">To be announced at launch</span><span data-id=" - pertanyaan pesanan tercepat dengan ID pesananmu, yang muncul setelah Langkah 5."> - order questions are fastest with your order ID, which appears after Step 5.</span></p><p><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></p></div>
+<div class="card"><h3><span data-id="Butuh bantuan?">Need help?</span></h3><p><span data-id="WhatsApp kami di ">WhatsApp us at </span><span data-cfg="whatsapp">Opens at public launch</span><span data-id=" - pertanyaan pesanan tercepat dengan ID pesananmu, yang muncul setelah Langkah 5."> - order questions are fastest with your order ID, which appears after Step 5.</span></p><p><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></p></div>
 <div class="notice"><p><span data-id="Demo prototipe: mengirim membuat ID pesanan demo di browser ini dan lanjut ke halaman pembayaran demo. Tidak ada pembayaran yang diproses dan tidak ada data yang meninggalkan perangkatmu.">Prototype demo: submitting creates a demo order ID in this browser and continues to a demo payment page. No payment is processed and no data leaves your device.</span></p></div>
 </aside>
 </div></div>
@@ -204,7 +205,7 @@
           <span>Sembery</span>
         </a>
         <p><span data-id="Pengolahan SmartPLS (PLS-SEM) untuk mahasiswa: data kamu, hasil yang direview, dilaporkan apa adanya.">SmartPLS (PLS-SEM) processing for students: your data, reviewed results, reported exactly as they are.</span></p>
-        <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
+        <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">While you focus on writing, we process your data.</span></em></p>
       </div>
       <div>
         <h2><span data-id="Jelajahi">Explore</span></h2>
@@ -229,15 +230,15 @@
       <div>
         <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
-          <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
+          <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.id</a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">Opens at public launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
-      <span><span data-id="Hak cipta">Copyright</span> <span data-cfg="year">2026</span> Sembery. <span data-id="Angka prototipe berlabel contoh sampai data asli live.">Prototype figures are labelled example until real data goes live.</span></span>
+      <span><span data-id="Hak cipta">Copyright</span> <span data-cfg="year">2026</span> Sembery. <span data-id="Angka yang ditampilkan adalah contoh pratinjau sampai harga final dikonfirmasi.">Figures shown are preview examples until final pricing is confirmed.</span></span>
       <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
         <button type="button" id="lang-en" aria-pressed="true">EN</button>
         <button type="button" id="lang-id" aria-pressed="false">ID</button>

@@ -33,8 +33,8 @@ window.SEMBERY_CONFIG = {
   retentionPeriod: "Deleted 30 days after final delivery, or immediately upon request",
   acceptedFormats: [".xlsx", ".csv"],
   contacts: {
-    email: "halo@sembery.example",
-    whatsappDisplay: "To be announced at launch",
+    email: "halo@sembery.id",
+    whatsappDisplay: "Opens at public launch",
     whatsappLink: "#kontak",
     responseHours: "Within 1 business day (Mon-Sat, 09:00-18:00 WIB)",
     discordNote: "internal"

@@ -62,7 +62,7 @@ const FOOTER = `\n<footer class="footer">
           <span>Sembery</span>
         </a>
         <p><span data-id="Pengolahan SmartPLS (PLS-SEM) untuk mahasiswa: data kamu, hasil yang direview, dilaporkan apa adanya.">SmartPLS (PLS-SEM) processing for students: your data, reviewed results, reported exactly as they are.</span></p>
-        <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
+        <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">While you focus on writing, we process your data.</span></em></p>
       </div>
       <div>
         <h2><span data-id="Jelajahi">Explore</span></h2>
@@ -87,15 +87,15 @@ const FOOTER = `\n<footer class="footer">
       <div>
         <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
-          <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
+          <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.id</a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">Opens at public launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
-      <span><span data-id="Hak cipta">Copyright</span> <span data-cfg="year">2026</span> Sembery. <span data-id="Angka prototipe berlabel contoh sampai data asli live.">Prototype figures are labelled example until real data goes live.</span></span>
+      <span><span data-id="Hak cipta">Copyright</span> <span data-cfg="year">2026</span> Sembery. <span data-id="Angka yang ditampilkan adalah contoh pratinjau sampai harga final dikonfirmasi.">Figures shown are preview examples until final pricing is confirmed.</span></span>
       <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
         <button type="button" id="lang-en" aria-pressed="true">EN</button>
         <button type="button" id="lang-id" aria-pressed="false">ID</button>
@@ -116,10 +116,10 @@ const PAGES = [
     <div>
       <span class="eyebrow"><span data-id="Layanan Analisis PLS-SEM">PLS-SEM Analysis Service</span></span>
       <h1><span data-id="Data skripsi kamu, diolah dengan SmartPLS.">Your thesis data, processed with SmartPLS.</span></h1>
-      <p class="lede"><span data-id="Kirim dataset dan model strukturalmu. Terima output SmartPLS 4 yang lengkap, uji diagnostik, serta panduan tertulis yang mudah dipahami untuk sidang skripsimu.">Send your dataset and structural model. Receive complete SmartPLS 4 output, diagnostic checks, and a plain-language walkthrough written so you can defend every number in your viva.</span></p>
+      <p class="lede"><span data-id="Kirim dataset dan model strukturalmu. Terima output SmartPLS 4 lengkap, uji diagnostik, dan panduan tertulis agar kamu siap mempertahankan setiap angka saat sidang.">Send your dataset and structural model. Receive complete SmartPLS 4 output, diagnostic checks, and a plain-language walkthrough written so you can defend every number in your defense.</span></p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="pesan.html"><span data-id="Mulai pesan">Start your order</span> <i data-lucide="arrow-right" class="ic" aria-hidden="true"></i></a>
-        <a class="btn btn-secondary" href="#how"><span data-id="Lihat cara kerja">See how it works</span></a>
+        <a href="#how"><span data-id="Lihat cara kerja">See how it works</span></a>
       </div>
       <ul class="trust-row">
         <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Hasil dilaporkan apa adanya &mdash; tidak pernah diubah untuk mengubah hasil.">Results reported exactly as they are &mdash; never altered to change an outcome.</span></li>
@@ -177,7 +177,7 @@ const PAGES = [
       </div>
       <div class="sem-foot">
         <span><i data-lucide="shield-check" class="ic" aria-hidden="true"></i> <span data-id="HASIL TERVERIFIKASI">REVIEWED OUTPUT</span></span>
-        <span data-id="HIPOTESIS DITOLAK TETAP DILAPORKAN">UNSUPPORTED PATHS REPORTED HONESTLY</span>
+        <span data-id="SEMUA JALUR DILAPORKAN LENGKAP">UNSUPPORTED PATHS REPORTED HONESTLY</span>
       </div>
     </div>
   </section>
@@ -203,7 +203,7 @@ const PAGES = [
     <p class="measure"><span data-id="Daftar deliverable dalam bahasa sehari-hari, diperiksa sebelum dikirim. Item di bawah ini adalah set standar yang kami rencanakan.">Plain-language deliverables, checked before delivery. The items below are the standard set we plan to deliver.</span></p>
     <div class="bento" style="margin-top:22px">
       <div class="card">
-        <h3><span data-id="Set output standar">Standard output set</span><span class="tag"><span data-id="Contoh">Example</span></span></h3>
+        <h3><span data-id="Set output standar">Standard output set</span> <span class="tag"><span data-id="Contoh">Example</span></span></h3>
         <ul class="check-list">
           <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Tabel reliabilitas dan validitas (loading, AVE, composite reliability).">Reliability and validity tables (loadings, AVE, composite reliability).</span></li>
           <li><i data-lucide="check" class="ic" aria-hidden="true"></i><span data-id="Validitas diskriminan (Fornell-Larcker dan HTMT).">Discriminant validity (Fornell-Larcker and HTMT).</span></li>
@@ -232,41 +232,41 @@ const PAGES = [
 
   <section class="wrap section-tight" id="how">
     <h2><span data-id="Cara kerja">How it works</span></h2>
-    <ol class="steps">
+    <ul class="steps">
       <li class="step-card lime"><span class="step-num">1</span><h3><span data-id="Pilih paket">Choose a package</span></h3><p><span data-id="Basic atau Advanced, plus interpretasi dan express hanya bila kapasitas memungkinkan. Tidak ada pembayaran saat slot penuh.">Basic or Advanced, plus interpretation and express only when capacity allows. No payment while slots are full.</span></p></li>
       <li class="step-card"><span class="step-num">2</span><h3><span data-id="Kirim data dan model">Send data and model</span></h3><p><span data-id="Dataset yang sudah terkumpul, konstruk, indikator, dan jalur yang ingin diuji &mdash; lewat form pemesanan terpandu.">Your collected dataset, constructs, indicators, and the paths you want tested &mdash; through the guided order form.</span></p></li>
       <li class="step-card"><span class="step-num">3</span><h3><span data-id="Kami olah dan review">We process and review</span></h3><p><span data-id="Pengolahan di SmartPLS, lalu review independen atas output sebelum sampai ke kamu.">Processing in SmartPLS, then an independent review of the output before anything reaches you.</span></p></li>
       <li class="step-card"><span class="step-num">4</span><h3><span data-id="Terima hasil">Receive results</span></h3><p><span data-id="Output hasil olahan &mdash; dan interpretasi tertulis bila kamu memesannya &mdash; dengan jendela revisi sesuai syarat.">The processed output &mdash; and written interpretation if ordered &mdash; with a revision window as defined in the terms.</span></p></li>
-    </ol>
+    </ul>
     <p style="margin-top:20px"><a href="cara-kerja.html"><span data-id="Baca alur lengkapnya">Read the full journey</span> <i data-lucide="arrow-right" class="ic" aria-hidden="true"></i></a></p>
   </section>
 
   <section class="wrap section-tight">
-    <h2><span data-id="Contoh harga">Example pricing</span><span class="tag"><span data-id="Contoh, bukan final">Examples, not final</span></span></h2>
+    <h2><span data-id="Contoh harga">Example pricing</span> <span class="tag"><span data-id="Contoh, bukan final">Examples, not final</span></span></h2>
     <p class="measure"><span data-id="Angka draf, ditampilkan terbuka sebagai contoh sampai harga final ditetapkan. ">Draft numbers, shown openly as examples until final prices are set. </span></p>
     <div class="pkg-grid" style="margin-top:20px">
       <div class="card">
         <h3>Basic</h3>
-        <p class="price"><span data-cfg-price="basic">Rp -</span> <small><span data-id="contoh">example</span></small></p>
+        <p class="price"><span data-cfg-price="basic">Rp1.000.000</span> <small><span data-id="contoh">example</span></small></p>
         <p><span data-id="Untuk model standar dengan set output inti.">For a standard model with the core output set.</span></p>
         <p style="margin-bottom:0"><a class="btn btn-secondary btn-sm" href="layanan.html"><span data-id="Bandingkan paket">Compare packages</span></a></p>
       </div>
       <div class="card featured">
         <h3>Advanced</h3>
-        <p class="price"><span data-cfg-price="advanced">Rp -</span> <small><span data-id="contoh">example</span></small></p>
+        <p class="price"><span data-cfg-price="advanced">Rp1.500.000</span> <small><span data-id="contoh">example</span></small></p>
         <p><span data-id="Untuk model yang lebih kompleks &mdash; misalnya mediasi, moderasi, atau multi-group.">For more complex models &mdash; for example mediation, moderation, or multi-group analysis.</span></p>
         <p style="margin-bottom:0"><a class="btn btn-secondary btn-sm" href="layanan.html"><span data-id="Bandingkan paket">Compare packages</span></a></p>
       </div>
     </div>
     <p style="margin-top:16px">
       <span class="chip" data-capacity role="status">Slots: check at ordering</span>
-      <span data-id="Add-on: Interpretasi ({addonInterp} contoh) dan Express ({addonExpress}, hanya bila kapasitas memungkinkan).">Add-ons: Interpretation (<span data-cfg-addon="interpretation">Rp -</span> example) and Express (<span data-cfg-addon="expressPercent">+25%</span>, only when capacity allows).</span>
+      <span data-id="Add-on: Interpretasi ({addonInterp} contoh) dan Express ({addonExpress}, hanya bila kapasitas memungkinkan).">Add-ons: Interpretation (<span data-cfg-addon="interpretation">Rp500.000</span> example) and Express (<span data-cfg-addon="expressPercent">+25%</span>, only when capacity allows).</span>
     </p>
   </section>
 
   <section class="wrap section-tight">
     <div class="circuit-box">
-      <h2><span data-id="Pelaporan statistik menyeluruh">Complete statistical reporting</span></h2><p><span data-id="Pelaporan statistik menyeluruh &mdash; Kami melaporkan hasil bootstrapping dan kriteria kelayakan model untuk setiap jalur, baik signifikan maupun tidak. Nilai p yang tidak signifikan adalah temuan riset yang wajar dan tetap dihitung sebagai pengiriman selesai.">Complete statistical reporting &mdash; We report full bootstrapping and quality criteria for every path&mdash;significant or not. Non-significant p-values are normal empirical findings and count as a completed delivery.</span></p>
+      <h2><span data-id="Pelaporan statistik menyeluruh">Complete statistical reporting</span></h2><p><span data-id="Kami melaporkan hasil bootstrapping dan kriteria kelayakan model untuk setiap jalur, baik signifikan maupun tidak. Nilai p yang tidak signifikan adalah temuan riset yang wajar dan tetap dihitung sebagai pengiriman selesai.">We report full bootstrapping and quality criteria for every path&mdash;significant or not. Non-significant p-values are normal empirical findings and count as a completed delivery.</span></p>
     </div>
   </section>
 
@@ -290,7 +290,7 @@ const PAGES = [
     <p><span data-id="Mulai dari paket dan pengecekan slot asli. Tidak ada pembayaran saat slot penuh &mdash; kamu masuk waiting list sebagai gantinya.">Start with a package and a real slot check. No payment is taken while slots are full &mdash; you join the waiting list instead.</span></p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="pesan.html"><span data-id="Mulai pesan">Start your order</span></a>
-      <span class="chip" data-capacity role="status">Slots: check at ordering</span>
+      
     </div>
   </section>
 `,
@@ -300,7 +300,7 @@ const PAGES = [
     titleEn: "Services and pricing - Sembery",
     titleId: "Layanan dan harga - Sembery",
     titleText: "Services and pricing - Sembery",
-    desc: "SmartPLS (PLS-SEM) packages and example pricing, with the honest-results promise up front.",
+    desc: "SmartPLS (PLS-SEM) packages and example pricing, with deliverables and turnaround stated up front.",
     main: `
 <section class="wrap section-tight">
 <h1><span data-id="Layanan dan harga">Services and pricing</span></h1>
@@ -308,14 +308,14 @@ const PAGES = [
 <p><span data-id="Tarif di bawah ini adalah simulasi pratinjau; harga final akan dikonfirmasi sebelum pemesanan dibuka.">Draft pricing shown below for preview purposes; final rates will be confirmed before orders open.</span></p>
 <h2><span data-id="Paket">Packages</span></h2>
 <div class="pkg-grid" style="margin-top:24px">
-<div class="card"><h3>Basic</h3><p class="price"><span data-cfg-price="basic">Rp -</span> <small><span data-id="contoh">example</span></small></p><p><span data-id="Evaluasi outer model (outer loading, AVE, CR, HTMT) dan bootstrapping inner model beserta file ekspor tabel SmartPLS.">Measurement model (outer loading, AVE, CR, HTMT) and structural path bootstrapping with raw SmartPLS export tables.</span></p></div>
-<div class="card featured"><h3>Advanced</h3><p class="price"><span data-cfg-price="advanced">Rp -</span> <small><span data-id="contoh">example</span></small></p><p><span data-id="Semua fitur Basic, ditambah uji mediasi/moderasi, effect size (f&sup2;), predictive relevance (Q&sup2;), serta panduan interpretasi tertulis.">Everything in Basic, plus mediation/moderation testing, effect size (f&sup2;), predictive relevance (Q&sup2;), and a written interpretation guide.</span></p></div>
+<div class="card"><h3>Basic</h3><p class="price"><span data-cfg-price="basic">Rp1.000.000</span> <small><span data-id="contoh">example</span></small></p><p><span data-id="Evaluasi outer model (outer loading, AVE, CR, HTMT) dan bootstrapping inner model (5.000 subsampel) beserta file ekspor tabel SmartPLS.">Measurement model (outer loading, AVE, CR, HTMT) and structural path bootstrapping (5,000 subsamples) with raw SmartPLS export tables.</span></p></div>
+<div class="card featured"><h3>Advanced</h3><p class="price"><span data-cfg-price="advanced">Rp1.500.000</span> <small><span data-id="contoh">example</span></small></p><p><span data-id="Semua fitur Basic, ditambah uji mediasi/moderasi, effect size (f&sup2;), predictive relevance (Q&sup2;), serta panduan interpretasi tertulis.">Everything in Basic, plus mediation/moderation testing, effect size (f&sup2;), predictive relevance (Q&sup2;), and a written interpretation guide.</span></p></div>
 </div>
 </section>
 <section class="wrap section-tight"><div class="split">
 <div><h2><span data-id="Add-on">Add-ons</span></h2>
 <div class="choice-stack">
-<div class="card"><h3><span data-id="Interpretasi tertulis">Written interpretation</span> <span class="amt">+<span data-cfg-addon="interpretation">Rp -</span></span></h3><p><span data-id="Penjelasan bahasa sehari-hari atas tabel dan jalurmu: mana yang signifikan, mana yang tidak, dan cara melaporkannya dengan jujur di bab hasil. Contoh cuplikan akan diterbitkan di sini hanya bila ada yang asli dan dianonimkan.">A plain-language explanation of your tables and paths: what is significant, what is not, and how to report it honestly in your results chapter. An example excerpt will be published here only when a real, anonymised one exists.</span></p></div>
+<div class="card"><h3><span data-id="Interpretasi tertulis">Written interpretation</span> <span class="amt">+<span data-cfg-addon="interpretation">Rp500.000</span></span></h3><p><span data-id="Penjelasan bahasa sehari-hari atas tabel dan jalurmu: mana yang signifikan, mana yang tidak, dan cara melaporkannya dengan jujur di bab hasil. Contoh cuplikan akan diterbitkan di sini hanya bila ada yang asli dan dianonimkan.">A plain-language explanation of your tables and paths: what is significant, what is not, and how to report it honestly in your results chapter. An example excerpt will be published here only when a real, anonymised one exists.</span></p></div>
 <div class="card"><h3><span data-id="Turnaround express">Express turnaround</span> <span class="amt"><span data-cfg-addon="expressPercent">+25%</span></span></h3><p><span data-id="Waktu tunggu lebih singkat, hanya ditawarkan bila kapasitas memungkinkan dan tidak pernah mengorbankan review yang jujur.">A shorter wait, offered only when capacity allows and never at the cost of honest review.</span></p></div>
 </div></div>
 <div><h2><span data-id="Waktu pengerjaan">Turnaround</span></h2>
@@ -337,17 +337,17 @@ const PAGES = [
 <div class="split" data-calculator>
 <div class="choice-stack">
 <h3><span data-id="Paket">Package</span></h3>
-<label class="choice-row"><input type="radio" name="pkg" value="basic" data-pkg="basic" data-pkg-en="Basic" data-pkg-id="Basic" checked><span class="grow"><strong>Basic</strong><br><span data-id="Model standar, set output inti.">Standard model, core output set.</span></span><span class="amt" data-cfg-price="basic">Rp -</span></label>
-<label class="choice-row"><input type="radio" name="pkg" value="advanced" data-pkg="advanced" data-pkg-en="Advanced" data-pkg-id="Advanced"><span class="grow"><strong>Advanced</strong><br><span data-id="Model kompleks, mis. mediasi atau moderasi.">Complex model, e.g. mediation or moderation.</span></span><span class="amt" data-cfg-price="advanced">Rp -</span></label>
+<label class="choice-row"><input type="radio" name="pkg" value="basic" data-pkg="basic" data-pkg-en="Basic" data-pkg-id="Basic" checked><span class="grow"><strong>Basic</strong><br><span data-id="Model standar, set output inti.">Standard model, core output set.</span></span><span class="amt" data-cfg-price="basic">Rp1.000.000</span></label>
+<label class="choice-row"><input type="radio" name="pkg" value="advanced" data-pkg="advanced" data-pkg-en="Advanced" data-pkg-id="Advanced"><span class="grow"><strong>Advanced</strong><br><span data-id="Model kompleks, mis. mediasi atau moderasi.">Complex model, e.g. mediation or moderation.</span></span><span class="amt" data-cfg-price="advanced">Rp1.500.000</span></label>
 <h3><span data-id="Add-on">Add-ons</span></h3>
-<label class="choice-row"><input type="checkbox" data-addon="interpretation"><span class="grow"><strong><span data-id="Interpretasi tertulis">Written interpretation</span></strong></span><span class="amt">+<span data-cfg-addon="interpretation">Rp -</span></span></label>
+<label class="choice-row"><input type="checkbox" data-addon="interpretation"><span class="grow"><strong><span data-id="Interpretasi tertulis">Written interpretation</span></strong></span><span class="amt">+<span data-cfg-addon="interpretation">Rp500.000</span></span></label>
 <label class="choice-row"><input type="checkbox" data-addon="express"><span class="grow"><strong><span data-id="Express">Express turnaround</span></strong><br><span data-id="Hanya bila kapasitas memungkinkan.">Only when capacity allows.</span></span><span class="amt"><span data-cfg-addon="expressPercent">+25%</span></span></label>
 </div>
 <div><div class="summary-box"><span data-total-label><span data-id="Total contoh">Example total</span></span>
-<div class="total" data-total>Rp -</div>
+<div class="total" data-total>Rp1.000.000</div>
 <ul class="summary-lines">
-<li><span><span data-id="Paket">Package</span></span><span data-line-package>Rp -</span></li>
-<li><span><span data-id="Interpretasi">Interpretation</span></span><span data-line-interpretation>Rp -</span></li>
+<li><span><span data-id="Paket">Package</span></span><span data-line-package>Rp1.000.000</span></li>
+<li><span><span data-id="Interpretasi">Interpretation</span></span><span data-line-interpretation>Rp0</span></li>
 <li><span><span data-id="Express">Express</span></span><span data-line-express>+0%</span></li>
 </ul></div>
 <p><span data-id="Logika yang sama dengan Langkah 1 form pemesanan. Hanya angka contoh draf.">Same logic as Step 1 of the order form. Draft example figures only.</span></p>
@@ -380,7 +380,7 @@ const PAGES = [
     main: `
 <section class="wrap section-tight">
 <h1><span data-id="Cara kerja">How it works</span></h1>
-<p class="lede measure"><span data-id="Dari pemesanan sampai hasil: siapa mengerjakan apa, berapa waktumu, dan di mana batas jujurnya.">From order to results: who does what, what it costs you in time, and where the honest boundaries are.</span></p>
+<p class="lede measure"><span data-id="Dari pemesanan sampai hasil: siapa mengerjakan apa, berapa waktumu, dan di mana batas cakupannya.">From order to results: who does what, what it costs you in time, and where the honest boundaries are.</span></p>
 <h2><span data-id="Perjalananmu, langkah demi langkah">Your journey, step by step</span></h2>
 <ol class="timeline">
 <li class="done"><span class="dot">1</span><div><h3><span data-id="Pesan dan pilih paket">Order and choose a package</span></h3><p><span data-id="Pilih Basic atau Advanced, tambah interpretasi atau express bila ditawarkan, dan cek kapasitas live. Draf tersimpan otomatis di browser saat mengisi form terpandu.">Pick Basic or Advanced, add interpretation or express if offered, and check live capacity. Draft autosaves in your browser while you fill the guided form.</span></p></div></li>
@@ -413,7 +413,7 @@ const PAGES = [
 <div><h2><span data-id="Revisi">Revisions</span></h2>
 <p><span data-id="Revisi yang termasuk: 1 revisi yang selaras dengan cakupan awal, dalam 7 hari setelah pengiriman. Revisi artinya memperbaiki pengolahan kami terhadap brief awal &mdash; misalnya indikator yang salah spesifikasi dari yang sudah kamu daftarkan. Data baru, model berubah, atau hipotesis baru dihitung pesanan baru.">Included revisions: 1 scope-aligned revision within 7 days of delivery. A revision means correcting our processing against the original brief &mdash; for example an indicator misspecified relative to what you registered. New data, a changed model, or a new hypothesis counts as a new order.</span></p></div>
 <div><h2><span data-id="Keterlambatan, slot, dan waiting list">Lateness, slots and the waiting list</span></h2>
-<p><span data-id="Kuota yang dibuka menyesuaikan kapasitas reviewer yang tersedia agar setiap pesanan selesai tepat waktu. Saat slot penuh kamu bisa masuk waiting list gratis; kami kabari saat slot terbuka, dengan jendela klaim ({claim} jam) untuk konfirmasi sebelum orang berikutnya dikabari. Bila kami terlambat setelah jam mulai, kebijakan keterlambatan menentukan kompensasimu.">Open slots reflect actual reviewer capacity so every delivery meets its scheduled deadline. When slots are full you can join the waiting list free; we notify you when a slot opens, with a claim window (<span data-cfg-claim>48</span> hours) to confirm before the next person is notified. If we are late after the clock starts, the lateness policy defines your compensation.</span></p>
+<p><span data-id="Kuota yang dibuka menyesuaikan kapasitas reviewer aktif agar setiap pesanan selesai tepat waktu. Saat slot penuh kamu bisa masuk waiting list gratis; kami kabari saat slot terbuka, dengan jendela klaim ({claim} jam) untuk konfirmasi sebelum orang berikutnya dikabari. Bila kami terlambat setelah jam mulai, kebijakan keterlambatan menentukan kompensasimu.">Open slots reflect active reviewer bandwidth so every order ships on schedule. When slots are full you can join the waiting list free; we notify you when a slot opens, with a claim window (<span data-cfg-claim>48</span> hours) to confirm before the next person is notified. If we are late after the clock starts, the lateness policy defines your compensation.</span></p>
 <p><a href="kebijakan.html"><span data-id="Kebijakan keterlambatan dan refund">Lateness and refund policy</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></a></p></div>
 </div>
 <p style="margin-top:26px"><a class="btn btn-primary" href="pesan.html"><span data-id="Mulai pesan">Start your order</span></a></p>
@@ -448,15 +448,15 @@ const PAGES = [
 <div class="grid-3">
 <div class="card"><h3>Berliandro</h3><p><span data-id="Membangun website, alur pemesanan, dan desain. Si Ber dari Sembery.">Builds the website, order flow and design. The Berry in Sembery.</span></p></div>
 <div class="card"><h3>Jeremy Situmeang</h3><p><span data-id="Menangani pembayaran (Midtrans), menyusun syarat dan ketentuan, dan menghubungkan kami dengan reviewer akademik kami. Si Ry dari Sembery.">Handles payments (Midtrans), drafts the terms and conditions, and connects us with our academic reviewer. The Ry in Sembery.</span></p></div>
-<div class="card"><h3><span data-id="Reviewer akademik kami">Our academic reviewer</span></h3><p><span data-id="Setiap hasil analisis diperiksa sebelum pengiriman oleh pembimbing akademik yang berpengalaman dalam riset SEM-PLS.">Every analysis is reviewed prior to delivery by an academic supervisor experienced in SEM-PLS research.</span></p></div>
+<div class="card"><h3><span data-id="Reviewer akademik kami">Our academic reviewer</span></h3><p><span data-id="Setiap hasil melewati dua tahap pemeriksaan: eksekusi statistik di SmartPLS 4 dan tinjauan metodologi oleh pembimbing akademik yang berpengalaman dalam riset SEM-PLS.">Every deliverable undergoes a two-step review: statistical execution in SmartPLS 4 followed by a methodological check by an academic supervisor experienced in SEM-PLS.</span></p></div>
 </div>
 <!-- SHOW-WHEN-VERIFIED: publisher partnership strip. Use the publisher name only once Ber confirms the exact relationship and what may be said publicly; keep hidden until then. -->
 </section>
 <section class="wrap section-tight"><div class="split">
 <div><h2><span data-id="Yang kami pegang">What we stand for</span></h2>
 <ul class="check-list">
-<li><i data-lucide="shield-check" class="ic " aria-hidden="true"></i><span data-id="Hasil jujur: dilaporkan apa adanya, termasuk saat hipotesis tidak didukung.">Honest results: reported as they are, including when a hypothesis is not supported.</span></li>
-<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Kejelasan radikal: harga, waktu, deliverable, dan aturan di depan.">Radical clarity: price, turnaround, deliverables and rules up front.</span></li>
+<li><i data-lucide="shield-check" class="ic " aria-hidden="true"></i><span data-id="Pelaporan lengkap: setiap jalur dilaporkan, termasuk hipotesis yang tidak didukung.">Full reporting: every path is reported, including unsupported hypotheses.</span></li>
+<li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Ketentuan jelas: harga, waktu, deliverable, dan aturan tercantum di depan.">Clear terms: price, turnaround, deliverables and rules stated up front.</span></li>
 <li><i data-lucide="lock" class="ic " aria-hidden="true"></i><span data-id="Privasi secara default: kumpulkan hanya yang dibutuhkan pesanan, jelaskan kelanjutannya.">Privacy by default: collect only what an order needs, say what happens to it.</span></li>
 </ul></div>
 <div><h2><span data-id="Yang tidak kami lakukan">What we do not do</span></h2>
@@ -474,7 +474,7 @@ const PAGES = [
     titleEn: "FAQ - Sembery",
     titleId: "FAQ - Sembery",
     titleText: "FAQ - Sembery",
-    desc: "Basics, ordering, results, time and money, privacy and community questions - answered honestly.",
+    desc: "Basics, ordering, results, time and money, privacy and community questions - answered in plain language.",
     main: `
 <section class="wrap section-tight">
 <h1><span data-id="Pertanyaan yang sering diajukan">Frequently asked questions</span></h1>
@@ -485,7 +485,7 @@ const PAGES = [
 <h2><span data-id="Pemesanan">Ordering</span></h2><div class="faq"><details><summary><span data-id="Apa yang perlu saya siapkan?">What do I need to prepare?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Data survei yang sudah terkumpul (Excel atau CSV), modelmu - konstruk, indikator, dan jalur hipotesis - serta output yang kamu harapkan. Hipotesis wajib dalam alur yang direncanakan karena SmartPLS butuh struktur model.">Collected survey data (Excel or CSV), your model - constructs, indicators and hypothesised paths - and the output you expect. Hypotheses are required in the planned flow because SmartPLS needs the model structure.</span></p></div></details>
 <details><summary><span data-id="Bisakah memesan sebelum mengumpulkan data?">Can I order before collecting data?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Belum bisa - alur pemesanan mensyaratkan data yang sudah terkumpul, karena tidak ada yang bisa diolah secara jujur. Siapkan responden dulu; template dan resources akan membantu menstrukturkan data instrumen.">Not yet - the order flow requires collected data, because there would be nothing honest to process. Prepare respondents first; the template and resources will help you structure the instrument data.</span></p></div></details>
 <details><summary><span data-id="Bagaimana bila model saya salah?">What if my model is wrong?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Ceritakan di brief apa yang kamu yakini saat ini dan alasannya (referensi teori membantu). Kami mengolah model yang kamu berikan dan melaporkan hasilnya apa adanya - termasuk masalah validitas, dijelaskan dengan bahasa sehari-hari bila kamu memesan interpretasi.">Tell us in the brief what you currently believe and why (theory references help). We process the model you give us and report the results as they are - including validity problems, explained plainly if you ordered interpretation.</span></p></div></details></div>
-<h2><span data-id="Hasil">Results</span></h2><div class="faq"><details><summary><span data-id="Apakah hipotesis saya akan didukung?">Will my hypotheses be supported?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Signifikansi statistik bergantung pada data sampelmu, bukan pada perangkat lunak maupun analis. Hasil dilaporkan apa adanya; hipotesis yang tidak didukung tetap dihitung sebagai selesai, dan itu sering menjadi temuan paling berguna untuk bab pembahasanmu.">Statistical significance depends on your underlying sample data, not the software or analyst. Results are reported as they are; a not-supported hypothesis still counts as delivered, and that is often the most useful finding for your discussion chapter.</span></span></p></div></details>
+<h2><span data-id="Hasil">Results</span></h2><div class="faq"><details><summary><span data-id="Apakah hipotesis saya akan didukung?">Will my hypotheses be supported?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Signifikansi statistik bergantung pada data sampelmu, bukan pada perangkat lunak maupun analis. Kami melaporkan metrik bootstrapping yang tepat untuk setiap jalur, baik didukung maupun tidak.">Statistical significance depends on your empirical sample data, not the software or analyst. We report exact bootstrapping metrics for every path whether supported or not.</span></span></p></div></details>
 <details><summary><span data-id="Bisakah menjelaskan hasilnya?">Can you explain the results?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Bisa - itu add-on interpretasi tertulis opsional: arti setiap angka, mana yang signifikan, dan cara melaporkannya. Tanpa add-on itu kamu menerima tabel dan output model saja.">Yes - that is the optional written interpretation add-on: what each number means, what is significant, and how to report it. Without it you receive the tables and model output only.</span></p></div></details>
 <details><summary><span data-id="Bisakah meminta revisi?">Can I get revisions?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Revisi terhadap brief awal adalah bagian dari alur; yang termasuk mencakup 1 revisi yang selaras dengan cakupan awal, dalam 7 hari setelah pengiriman. Model berubah atau data baru dihitung pesanan baru.">Revisions against the original brief are part of the flow; included revisions cover 1 scope-aligned revision within 7 days of delivery. A changed model or new data counts as a new order.</span></p></div></details></div>
 <h2><span data-id="Waktu dan uang">Time and money</span></h2><div class="faq"><details><summary><span data-id="Berapa lama prosesnya?">How long does it take?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Contoh standar sekitar {days} hari dari pembayaran terkonfirmasi dan form lengkap. Express lebih singkat dan hanya bila kapasitas memungkinkan.">The standard example is about <span data-cfg-days>5</span> days from confirmed payment and a complete order form. Express is shorter and only offered when capacity allows.</span></p></div></details>
@@ -494,7 +494,7 @@ const PAGES = [
 <h2><span data-id="Privasi">Privacy</span></h2><div class="faq"><details><summary><span data-id="Apa yang terjadi pada data saya?">What happens to my data?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Data hanya dipakai untuk mengolah pesananmu, hanya dilihat oleh yang mengolah dan mereview, disimpan seperti dijelaskan di kebijakan privasi, dan dihapus sesuai aturan retensi yang diterbitkan (dihapus 30 hari setelah pengiriman final, atau segera atas permintaan). Dataset tidak pernah lewat Discord.">It is used only to process your order, seen only by those processing and reviewing it, stored as described in the privacy policy, and deleted under the published retention rule (deleted 30 days after final delivery, or immediately upon request). Datasets never go through Discord.</span></p></div></details>
 <details><summary><span data-id="Siapa yang melihat hasil saya?">Who sees my results?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Kamu, pengolah dan reviewer kami, dan tidak ada yang lain. Contoh hasil dan testimoni hanya diterbitkan dengan izin jelas dan anonimisasi.">You, our processor and reviewer, and nobody else. Sample results and testimonials are published only with explicit permission and anonymisation.</span></p></div></details></div>
 <h2><span data-id="Komunitas">Community</span></h2><div class="faq"><details><summary><span data-id="Discord itu untuk apa?">What is the Discord for?</span><i data-lucide="chevron-down" class="ic chev" aria-hidden="true"></i></summary><div class="faq-a"><p><span data-id="Pengumuman dan tanya-jawab antar-mahasiswa - metode, tool, dan topik serupa. Tanpa dataset, tanpa data pribadi, dan tanpa permintaan mengerjakan skripsi orang. Bot sekretaris membantu menjaganya tetap rapi.">Announcements and peer Q and A between students - methods, tools, and similar topics. No datasets, no personal data, and no doing-somebody's-thesis requests. A secretary bot helps keep it tidy.</span></p></div></details></div>
-<div class="notice notice-accent" style="margin-top:30px"><h3><span data-id="Masih ada pertanyaan?">Still have a question?</span></h3><p><span data-id="Chat kami di WhatsApp di ">Message us on WhatsApp at </span><span data-cfg="whatsapp">To be announced at launch</span><span data-id=", atau pakai halaman kontak - sertakan ID pesanan bila pertanyaanmu soal pesanan.">, or use the contact page - include your order ID if your question is about an order.</span></p><p><a class="btn btn-secondary" href="kontak.html"><span data-id="Hubungi kami">Contact us</span></a></p></div>
+<div class="notice notice-accent" style="margin-top:30px"><h3><span data-id="Masih ada pertanyaan?">Still have a question?</span></h3><p><span data-id="Chat kami di WhatsApp di ">Message us on WhatsApp at </span><span data-cfg="whatsapp">Opens at public launch</span><span data-id=", atau pakai halaman kontak - sertakan ID pesanan bila pertanyaanmu soal pesanan.">, or use the contact page - include your order ID if your question is about an order.</span></p><p><a class="btn btn-secondary" href="kontak.html"><span data-id="Hubungi kami">Contact us</span></a></p></div>
 </section>
 `,
   },
@@ -508,7 +508,7 @@ const PAGES = [
 <section class="wrap section-tight">
 <h1><span data-id="Komunitas di Discord">Community on Discord</span></h1>
 <div class="split">
-<div><p class="measure"><span data-id="Discord kami adalah ruang kecil yang tenang untuk mahasiswa dengan topik serupa: pengumuman dari Sembery, pertanyaan soal metode dan SmartPLS, dan mencari teman dengan topik terkait. Bot sekretaris sudah membantu moderasi dasar, jadi tidak ada manusia yang berjaga penuh waktu di sana.">Our Discord is a small, calm room for students modelling similar things: announcements from Sembery, questions about methods and SmartPLS, and finding peers with related topics. A secretary bot already helps with housekeeping, so humans are not sitting there as full-time admins.</span></p>
+<div><p class="measure"><span data-id="Ruang belajar sebaya untuk berdiskusi tentang desain kuesioner, diagnostik SmartPLS, dan metodologi skripsi. Bot sekretaris menangani moderasi dasar dan pengumuman.">A peer study space to discuss questionnaire design, SmartPLS diagnostics, and thesis methodology. The secretary bot handles routine moderation and announcements.</span></p>
 <h2><span data-id="Aturan rumah">House rules</span></h2>
 <ul class="check-list">
 <li><i data-lucide="shield-check" class="ic " aria-hidden="true"></i><span data-id="Tidak ada dataset dan tidak ada data pribadi - sama sekali. Pertanyaan pesanan lewat halaman pesanan atau WhatsApp.">No datasets and no personal data - ever. Take order questions to your order page or WhatsApp.</span></li>
@@ -539,12 +539,12 @@ const PAGES = [
 <h1><span data-id="Hubungi kami">Contact us</span></h1>
 <h2><span data-id="Saluran langsung">Direct channels</span></h2>
 <div class="grid-3">
-<div class="card"><h3>WhatsApp</h3><p><span data-cfg="whatsapp">To be announced at launch</span></p><p><span data-id="Tercepat untuk pertanyaan pesanan - sertakan ID pesananmu.">Fastest for order questions - include your order ID.</span></p></div>
-<div class="card"><h3>Email</h3><p><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></p><p><span data-id="Untuk dokumen dan hal-hal formal.">For documents and anything formal.</span></p></div>
-<div class="card"><h3><span data-id="Jam respon">Response hours</span></h3><p><span data-cfg="responseHours">Within 1 business day (Mon-Sat, 09:00-18:00 WIB)</span></p><p><span data-id="Diterbitkan terbuka sebelum pemesanan dibuka.">Published openly before orders open.</span></p></div>
+<div class="card"><h3>WhatsApp</h3><p><span data-cfg="whatsapp">Opens at public launch</span></p><p><span data-id="Tercepat untuk pertanyaan pesanan - sertakan ID pesananmu.">Fastest for order questions - include your order ID.</span></p></div>
+<div class="card"><h3>Email</h3><p><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.id</a></p><p><span data-id="Untuk dokumen dan hal-hal formal.">For documents and anything formal.</span></p></div>
+<div class="card"><h3><span data-id="Jam respon">Response hours</span></h3><p><span data-cfg="responseHours">Within 1 business day (Mon-Sat, 09:00-18:00 WIB)</span></p></div>
 </div>
 <form id="contact-form" style="margin-top:34px;max-width:640px" novalidate>
-<h2><span data-id="Kirim pesan">Send a message</span></h2>
+<h2><span data-id="Kirim pesan">Send a message</span></h2><p><span data-id="Pertanyaan tentang kompatibilitas model, format file, atau pesanan aktif &mdash; hubungi kami di bawah ini.">Questions about model compatibility, file formatting, or active orders &mdash; reach out below.</span></p>
 <div class="field"><label for="ct-name"><span data-id="Namamu">Your name</span></label><input type="text" id="ct-name" name="name" required autocomplete="name"></div>
 <div class="field"><label for="ct-contact"><span data-id="Email atau WhatsApp">Email or WhatsApp</span></label><input type="text" id="ct-contact" name="contact" required></div>
 <div class="field"><label for="ct-topic"><span data-id="Topik">Topic</span></label><select id="ct-topic" name="topic">
@@ -584,11 +584,11 @@ const PAGES = [
 <div class="step-panel" data-step="1">
 <h2><span data-id="Langkah 1 - Paket dan kapasitas">Step 1 - Package and capacity</span></h2>
 <p><span class="chip" data-capacity role="status">Slots: check at ordering</span></p>
-<p><span data-id="Bila slot penuh saat kamu mencapai langkah terakhir, aksi utama berubah menjadi masuk waiting list - hanya kontak dan minat paket, tanpa data dan tanpa pembayaran. Angka di bawah adalah contoh berlabel pada prototipe ini.">If slots are full when you reach the final step, the primary action becomes joining the waiting list instead - contact details and package interest only, no data and no payment. The figures below are labelled examples in this prototype.</span></p>
+<p><span data-id="Bila slot penuh sebelum pembayaran, kamu bisa masuk waiting list gratis &mdash; tidak ada pembayaran yang diambil.">If slots fill before payment, you can join the waiting list free instead &mdash; no payment is taken.</span></p>
 <div class="choice-stack">
-<label class="choice-row"><input type="radio" name="pkg" value="basic" data-pkg="basic" data-pkg-en="Basic" data-pkg-id="Basic" checked><span class="grow"><strong>Basic</strong><br><span data-id="Model standar, set output inti.">Standard model, core output set.</span></span><span class="amt" data-cfg-price="basic">Rp -</span></label>
-<label class="choice-row"><input type="radio" name="pkg" value="advanced" data-pkg="advanced" data-pkg-en="Advanced" data-pkg-id="Advanced"><span class="grow"><strong>Advanced</strong><br><span data-id="Model kompleks - mediasi, moderasi, multi-group.">Complex model - mediation, moderation, multi-group.</span></span><span class="amt" data-cfg-price="advanced">Rp -</span></label>
-<label class="choice-row"><input type="checkbox" data-addon="interpretation"><span class="grow"><strong><span data-id="Interpretasi tertulis">Written interpretation</span></strong><br><span data-id="Penjelasan hasilmu dengan bahasa sehari-hari.">Plain-language explanation of your results.</span></span><span class="amt">+<span data-cfg-addon="interpretation">Rp -</span></span></label>
+<label class="choice-row"><input type="radio" name="pkg" value="basic" data-pkg="basic" data-pkg-en="Basic" data-pkg-id="Basic" checked><span class="grow"><strong>Basic</strong><br><span data-id="Model standar, set output inti.">Standard model, core output set.</span></span><span class="amt" data-cfg-price="basic">Rp1.000.000</span></label>
+<label class="choice-row"><input type="radio" name="pkg" value="advanced" data-pkg="advanced" data-pkg-en="Advanced" data-pkg-id="Advanced"><span class="grow"><strong>Advanced</strong><br><span data-id="Model kompleks - mediasi, moderasi, multi-group.">Complex model - mediation, moderation, multi-group.</span></span><span class="amt" data-cfg-price="advanced">Rp1.500.000</span></label>
+<label class="choice-row"><input type="checkbox" data-addon="interpretation"><span class="grow"><strong><span data-id="Interpretasi tertulis">Written interpretation</span></strong><br><span data-id="Penjelasan hasilmu dengan bahasa sehari-hari.">Plain-language explanation of your results.</span></span><span class="amt">+<span data-cfg-addon="interpretation">Rp500.000</span></span></label>
 <label class="choice-row"><input type="checkbox" data-addon="express"><span class="grow"><strong><span data-id="Express">Express turnaround</span></strong><br><span data-id="Hanya bila kapasitas memungkinkan.">Only when capacity allows.</span></span><span class="amt"><span data-cfg-addon="expressPercent">+25%</span></span></label>
 </div>
 <div class="step-actions"><span></span><button type="button" class="btn btn-primary" data-go="next"><span data-id="Berikutnya">Next</span> <i data-lucide="arrow-right" class="ic " aria-hidden="true"></i></button></div>
@@ -650,10 +650,10 @@ const PAGES = [
 <h2><span data-id="Langkah 4 - Unggah datamu">Step 4 - Upload your data</span></h2>
 <p><a class="btn btn-secondary btn-sm" href="resources.html#template"><i data-lucide="download" class="ic " aria-hidden="true"></i> <span data-id="Unduh template data Sembery">Download the Sembery data template</span></a></p>
 <div class="dropzone">
-<p><strong><span data-id="Jatuhkan file .xlsx atau .csv di sini, atau pilih file">Drop your .xlsx or .csv here, or choose a file</span></strong></p>
+<p><strong><span data-id="Unggah file .csv atau .xlsx (maks. 10 MB). Hapus kolom nama, NIM, atau nomor telepon responden sebelum mengunggah.">Upload .csv or .xlsx (max 10 MB). Remove respondent names, NIM, or phone numbers before uploading.</span></strong></p>
 <input type="file" id="data-file" name="data-file" accept=".xlsx,.csv" required>
 <p id="file-info" aria-live="polite"></p>
-<p><span data-id="Maks {filemb} MB (contoh).">Max <span data-cfg-filemb>10</span> MB (example).</span></p>
+
 </div>
 <h3><span data-id="Pemeriksaan saat diterima">Checks that run on receipt</span></h3>
 <ul class="check-list">
@@ -680,24 +680,25 @@ const PAGES = [
 <dt><strong><span data-id="File data yang diunggah">Uploaded data file</span></strong></dt><dd><span id="summary-file">-</span> <button type="button" class="btn btn-secondary btn-sm" data-jump="4"><span data-id="Ubah">Edit</span></button></dd>
 <dt><strong><span data-id="Estimasi mulai">Estimated start</span></strong></dt><dd><span id="est-start">-</span></dd>
 <dt><strong><span data-id="Estimasi selesai">Estimated delivery</span></strong></dt><dd><span id="est-due">-</span> (<span data-id="sekitar ">about </span><span data-cfg-days>5</span> <span data-id="hari dari mulai (contoh)">days from start (example)</span>)</dd>
-<dt><strong><span data-id="Total (contoh)">Total (example)</span></strong></dt><dd><span data-summary-total>Rp -</span></dd>
+<dt><strong><span data-id="Total (contoh)">Total (example)</span></strong></dt><dd><span data-summary-total>Rp1.000.000</span></dd>
 <dt><strong><span data-id="Kapasitas">Capacity</span></strong></dt><dd><span class="chip" data-capacity role="status">Slots: check at ordering</span></dd>
 </dl>
 <label class="check-line"><input type="checkbox" required><span><span data-id="Saya menyetujui syarat dan kebijakan privasi (draf, ditandai demikian di halamannya).">I agree to the terms and privacy policy (drafts, marked as such on their pages).</span></span></label>
 <label class="check-line"><input type="checkbox" required><span><span data-id="Saya memahami hasil dilaporkan apa adanya dan hipotesis tidak dijamin didukung.">I understand results are reported as they are and hypotheses are not guaranteed to be supported.</span></span></label>
 <label class="check-line"><input type="checkbox" required><span><span data-id="Saya berhak memakai data ini dan responden memberi persetujuan bila diperlukan.">I have the right to use this data and respondents gave consent where required.</span></span></label>
 <div class="step-actions"><span></span><button type="submit" class="btn btn-primary"><span data-id="Buat pesanan dan lanjut bayar">Create order and continue to payment</span></button></div>
+<p style="margin-top:10px"><span data-id="Slotmu baru terkunci setelah pembayaran terkonfirmasi. Bila slot penuh lebih dulu, kamu ditawari waiting list &mdash; tanpa biaya.">Your slot is reserved only after payment is confirmed. If slots fill first, you are offered the waiting list instead &mdash; no charge.</span></p>
 </div>
 </form>
 </div>
 <aside class="order-side">
-<div class="summary-box"><span data-total-label><span data-id="Total contoh">Example total</span></span><div class="total" data-total>Rp -</div>
+<div class="summary-box"><span data-total-label><span data-id="Total contoh">Example total</span></span><div class="total" data-total>Rp1.000.000</div>
 <ul class="summary-lines">
-<li><span><span data-id="Paket">Package</span></span><span data-line-package>Rp -</span></li>
-<li><span><span data-id="Interpretasi">Interpretation</span></span><span data-line-interpretation>Rp -</span></li>
+<li><span><span data-id="Paket">Package</span></span><span data-line-package>Rp1.000.000</span></li>
+<li><span><span data-id="Interpretasi">Interpretation</span></span><span data-line-interpretation>Rp0</span></li>
 <li><span><span data-id="Express">Express</span></span><span data-line-express>+0%</span></li>
 </ul></div>
-<div class="card"><h3><span data-id="Butuh bantuan?">Need help?</span></h3><p><span data-id="WhatsApp kami di ">WhatsApp us at </span><span data-cfg="whatsapp">To be announced at launch</span><span data-id=" - pertanyaan pesanan tercepat dengan ID pesananmu, yang muncul setelah Langkah 5."> - order questions are fastest with your order ID, which appears after Step 5.</span></p><p><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></p></div>
+<div class="card"><h3><span data-id="Butuh bantuan?">Need help?</span></h3><p><span data-id="WhatsApp kami di ">WhatsApp us at </span><span data-cfg="whatsapp">Opens at public launch</span><span data-id=" - pertanyaan pesanan tercepat dengan ID pesananmu, yang muncul setelah Langkah 5."> - order questions are fastest with your order ID, which appears after Step 5.</span></p><p><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></p></div>
 <div class="notice"><p><span data-id="Demo prototipe: mengirim membuat ID pesanan demo di browser ini dan lanjut ke halaman pembayaran demo. Tidak ada pembayaran yang diproses dan tidak ada data yang meninggalkan perangkatmu.">Prototype demo: submitting creates a demo order ID in this browser and continues to a demo payment page. No payment is processed and no data leaves your device.</span></p></div>
 </aside>
 </div></div>
@@ -735,7 +736,7 @@ const PAGES = [
    </div></div>
 </div>
 <div class="card" style="margin-top:30px;max-width:680px"><h2><span data-id="Saat daftarnya sendiri penuh">When the list itself is full</span></h2>
-<p><span data-id="Daftar dibuka lagi pada tanggal yang diterbitkan, dan kolom pendaftaran email dibuka bersamanya. Tinggalkan emailmu dan kami kabari saat itu tiba.">The list reopens on a published date, and an email capture reopens with it. Leave your email and we will tell you the moment it does.</span></p>
+<p><span data-id="Tinggalkan emailmu untuk mendapat notifikasi begitu slot reviewer terbuka. Tanpa spam dan tanpa pembayaran di muka.">Leave your email to get notified as soon as a reviewer slot opens. No spam and no upfront payment.</span></p>
 <form id="kabari-form"><div class="field"><label for="kabari-email">Email</label><input type="email" id="kabari-email" required placeholder="you@example.com"></div>
 <button class="btn btn-secondary" type="submit"><span data-id="Kabari saya">Notify me</span></button>
 <p id="kabari-done" hidden style="margin-top:12px"></p></form></div>
@@ -752,9 +753,9 @@ const PAGES = [
 <section class="wrap section-tight">
 <h1><span data-id="Klaim slotmu">Claim your slot</span></h1>
 <div data-state-panel="waiting">
-<div class="notice notice-accent"><p><span data-id="Slot sedang ditahan untukmu lewat link ini. Konfirmasi dalam jendela klaimmu untuk mempertahankannya - kami kabari orang berikutnya setelah berakhir. Demo prototipe: pratinjau status memakai ?state=expired atau ?state=invalid.">A slot is being held for you under this link. Confirm within your claim window to keep it - we notify the next person after it expires. Prototype demo: state previews use ?state=expired or ?state=invalid.</span></p></div>
+<div class="notice notice-accent"><p><span data-id="Slot sedang ditahan untukmu lewat link ini. Konfirmasi dalam jendela klaimmu untuk mempertahankannya - kami kabari orang berikutnya setelah berakhir.">A slot is being held for you under this link. Confirm within your claim window to keep it - we notify the next person after it expires.</span></p></div>
 <div class="card" style="max-width:640px"><h2><span data-id="Penawaran yang direservasi untukmu">Your reserved offer</span></h2>
-<p><span data-id="Paket: ">Package: </span><strong>Basic</strong> (<span data-id="contoh">example</span>) · <span data-cfg-price="basic">Rp -</span></p>
+<p><span data-id="Paket: ">Package: </span><strong>Basic</strong> (<span data-id="contoh">example</span>) · <span data-cfg-price="basic">Rp1.000.000</span></p>
 <p><span data-id="Sisa waktu klaim:">Time left to claim:</span></p><p class="countdown" id="claim-countdown" aria-live="polite">--:--</p>
 <p><a class="btn btn-primary" href="pesan.html"><span data-id="Lanjut: unggah data dan tinjau">Continue: upload data and review</span></a></p>
 <p><span data-id="Melanjutkan membawamu ke unggah data dan tinjau, lalu pembayaran. Slotmu baru terkonfirmasi setelah pembayaran - membagikan link ini berarti membagikan klaimmu.">Continuing takes you through data upload and review, then payment. Your slot is only confirmed after payment - sharing this link shares your claim.</span></p></div>
@@ -762,6 +763,7 @@ const PAGES = [
 <div class="notice" data-state-panel="expired" hidden><h2><span data-id="Waktu klaim habis">Claim time expired</span></h2><p><span data-id="Penahanan link ini sudah berakhir dan slot ditawarkan ke orang berikutnya - tidak ada biaya apa pun. Kamu bisa masuk lagi di urutan belakang waiting list.">The hold on this link has ended and the slot was offered to the next person - nothing was charged. You can rejoin the waiting list at the back of the queue.</span></p><p><a class="btn btn-secondary" href="waiting-list.html"><span data-id="Masuk lagi waiting list">Rejoin the waiting list</span></a></p></div>
 <div class="notice" data-state-panel="invalid" hidden><h2><span data-id="Link ini tidak valid">This link is not valid</span></h2><p><span data-id="Link klaim mungkin tersalin salah atau sudah dipakai. Periksa pesan asli dari kami, atau hubungi kami dengan email dan nomor WhatsApp-mu.">The claim link may have been copied incorrectly or already used. Check the original message from us, or contact us with your email and WhatsApp number.</span></p><p><a class="btn btn-secondary" href="kontak.html"><span data-id="Hubungi kami">Contact us</span></a></p></div>
 </section>
+<aside class="proto-bar">State previews: <a href="klaim.html?state=expired">expired</a> · <a href="klaim.html?state=invalid">invalid</a></aside>
 `,
   },
   {
@@ -776,8 +778,8 @@ const PAGES = [
 <div data-state-panel="waiting"><div class="split">
 <div><div class="card"><h2><span data-id="Ringkasan pesanan">Order summary</span></h2>
 <p><span data-id="ID pesanan: ">Order ID: </span><strong data-order-id>SMB-DEMO</strong></p>
-<p><span data-id="Paket: ">Package: </span><strong>Basic</strong> · <span data-cfg-price="basic">Rp -</span> (<span data-id="contoh">example</span>)</p>
-<p><span data-id="Demo prototipe: tidak ada pembayaran nyata yang diproses di halaman ini. Kanal pembayaran (Virtual Account / QRIS) akan aktif saat peluncuran. Slotmu ditahan sementara selama proses pembayaran berlangsung.">Prototype demo: no real payment is processed on this page. Supported payment channels (Virtual Account / QRIS) will be active at launch. Your slot is reserved temporarily while payment clears.</span></p></div>
+<p><span data-id="Paket: ">Package: </span><strong>Basic</strong> · <span data-cfg-price="basic">Rp1.000.000</span> (<span data-id="contoh">example</span>)</p>
+<p><span data-id="Demo prototipe: tidak ada pembayaran nyata yang diproses di halaman ini. Selesaikan pembayaran melalui Virtual Account atau QRIS sebelum batas waktu habis untuk mengunci slotmu.">Prototype demo: no real payment is processed on this page. Complete payment via Virtual Account or QRIS before the timer expires to lock in your reviewer slot.</span></p></div>
 <div class="circuit-box" style="margin-top:18px"><h3><span data-id="Cara pembayaran nanti">How payment will work</span></h3>
 <ul class="check-list">
 <li><i data-lucide="check" class="ic " aria-hidden="true"></i><span data-id="Pilih metode aktif dan ikuti instruksinya; untuk transfer manual kamu mendapat nominal unik atau kode referensi dan mengunggah bukti.">Choose an enabled method and follow its instructions; for manual transfer you get a unique amount or reference code and upload proof.</span></li>
@@ -786,13 +788,13 @@ const PAGES = [
 </ul></div></div>
 <div><p><span data-id="Timer penahanan (demo):">Soft-hold timer (demo):</span></p><p class="countdown" id="hold-countdown" aria-live="polite">--:--</p>
 <p><span data-id="Status diperbarui otomatis di produksi. Waktu konfirmasi transfer manual akan ditampilkan sebelum kamu membayar.">Status refreshes automatically in production. Manual transfer confirmation times will be shown before you pay.</span></p>
-<div class="notice"><p><strong><span data-id="Pratinjau status prototipe:">Prototype state previews:</span></strong> <span data-id="paid, expired, failed (link di bawah).">paid, expired, failed (links below).</span><br><a href="bayar.html?state=paid">paid</a> · <a href="bayar.html?state=expired">expired</a> · <a href="bayar.html?state=failed">failed</a></p></div>
 </div></div></div>
 <div data-state-panel="paid" hidden><div class="notice notice-accent"><h2><span data-id="Pembayaran diterima">Payment received</span></h2><p><span data-id="Status demo prototipe - di produksi halaman ini beralih otomatis ke sini setelah pembayaran terkonfirmasi. ID pesanan: ">Prototype demo state - in production this page redirects here automatically once payment confirms. Order ID: </span><strong data-order-id>SMB-DEMO</strong></p><p><a class="btn btn-primary" href="pesanan.html"><span data-id="Lihat konfirmasimu">See your confirmation</span></a></p></div></div>
 <div data-state-panel="expired" hidden><div class="notice"><h2><span data-id="Waktu pembayaran habis">Payment time expired</span></h2><p><span data-id="Penahanan pesanan ini berakhir sebelum pembayaran selesai, jadi tidak ada slot yang direservasi dan tidak ada biaya. Kamu bisa mulai lagi dari waiting list - di depan bila slot tidak terjual, tanpa biaya dalam hal apa pun.">The hold on this order ended before payment completed, so no slot is reserved and nothing was charged. You can start again from the waiting list - at the front if the slot could not be sold, with no charge either way.</span></p><p><a class="btn btn-secondary" href="waiting-list.html"><span data-id="Masuk waiting list">Join the waiting list</span></a></p></div></div>
 <div data-state-panel="failed" hidden><div class="notice notice-error"><h2><span data-id="Pembayaran gagal">Payment did not go through</span></h2><p><span data-id="Penyedia melaporkan kegagalan dan tidak ada slot yang direservasi. Coba lagi, atau chat kami di WhatsApp dan kita selesaikan bersama - siapkan ID pesananmu.">The provider reported a failure and no slot is reserved. Try again, or message us on WhatsApp and we will sort it out together - keep your order ID handy.</span></p><p><a class="btn btn-secondary" href="bayar.html"><span data-id="Coba lagi">Try again</span></a> · <a href="kontak.html"><span data-id="Hubungi kami">Contact us</span></a></p></div></div>
-<p style="margin-top:20px"><span data-id="Pertanyaan soal pembayaran ini? WhatsApp ">Questions about this payment? WhatsApp </span><span data-cfg="whatsapp">To be announced at launch</span><span data-id=" dengan ID pesananmu, atau pakai "> with your order ID, or use </span><a href="kontak.html"><span data-id="halaman kontak">the contact page</span></a>.</p>
+<p style="margin-top:20px"><span data-id="Pertanyaan soal pembayaran ini? WhatsApp ">Questions about this payment? WhatsApp </span><span data-cfg="whatsapp">Opens at public launch</span><span data-id=" dengan ID pesananmu, atau pakai "> with your order ID, or use </span><a href="kontak.html"><span data-id="halaman kontak">the contact page</span></a>.</p>
 </section>
+<aside class="proto-bar">State previews: <a href="bayar.html?state=paid">paid</a> · <a href="bayar.html?state=expired">expired</a> · <a href="bayar.html?state=failed">failed</a></aside>
 `,
   },
   {
@@ -828,7 +830,7 @@ const PAGES = [
     main: `
 <section class="wrap section-tight">
 <h1><span data-id="Cek status pesananmu">Check your order status</span></h1>
-<p class="measure"><span data-id="Tidak perlu akun: ID pesananmu yang sulit ditebak plus email saat memesan. Pencarian dibatasi dan kombinasi salah mendapat error generik. Demo prototipe: ID apa pun 4+ karakter dengan email yang tampak valid menampilkan timeline; pratinjau status memakai ?state=delivered, ?state=late, atau ?state=revision.">No account needed: your non-guessable order ID plus the email you ordered with. Lookups are rate-limited and wrong combinations get a generic error. Prototype demo: any ID of 4+ characters with a valid-looking email shows the timeline; state previews use ?state=delivered, ?state=late or ?state=revision.</span></p>
+<p class="measure"><span data-id="Tidak perlu akun: ID pesananmu yang sulit ditebak plus email saat memesan. Pencarian dibatasi dan kombinasi salah mendapat error generik.">No account needed: your non-guessable order ID plus the email you ordered with. Lookups are rate-limited and wrong combinations get a generic error.</span></p>
 <form id="status-form" style="max-width:560px">
 <div class="field"><label for="status-id"><span data-id="ID pesanan">Order ID</span></label><input type="text" id="status-id" name="status-id" required placeholder="SMB-XXXXXX"></div>
 <div class="field"><label for="status-email"><span data-id="Email saat memesan">Email used at checkout</span></label><input type="email" id="status-email" name="status-email" required autocomplete="email"></div>
@@ -846,7 +848,7 @@ const PAGES = [
 <li class="done"><span class="dot">2</span><div><h3><span data-id="Diproses">In progress</span></h3></div></li>
 <li class="done"><span class="dot">3</span><div><h3><span data-id="Direview">In review</span></h3></div></li>
 <li class="done"><span class="dot">4</span><div><h3><span data-id="Revisi">Revise</span></h3></div></li>
-<li class="current"><span class="dot">5</span><div><h3><span data-id="Terkirim">Delivered</span></h3></div></li></ol><div class="notice notice-accent"><p><span data-id="Terkirim. Link unduhanmu aman dan kedaluwarsa (demo prototipe - link aktif di produksi).">Delivered. Your download links are secure and expire (prototype demo - links activate in production).</span></p><p><a class="btn btn-secondary" href="#" aria-disabled="true"><span data-id="Unduh hasil (demo)">Download results (demo)</span></a></p></div><form id="revision-form"><div class="field"><label for="rev-text"><span data-id="Minta revisi (dalam batas yang termasuk)">Request a revision (within the included limit)</span></label><textarea id="rev-text" name="rev-text" required></textarea></div><button class="btn btn-secondary" type="submit"><span data-id="Kirim permintaan revisi">Send revision request</span></button><p class="notice notice-accent" id="revision-done" hidden style="margin-top:14px"><span data-id="Permintaan revisimu telah dicatat. Kami akan meninjau catatanmu sesuai cakupan awal dan memperbarui halaman ini.">Your revision request has been logged. We will review the notes against your original scope and update this page.</span></p></form></div>
+<li class="current"><span class="dot">5</span><div><h3><span data-id="Terkirim">Delivered</span></h3></div></li></ol><div class="notice notice-accent"><p><span data-id="Terkirim. Link unduhanmu aman dan kedaluwarsa (demo prototipe - link aktif di produksi).">Delivered. Your download links are secure and expire (prototype demo - links activate in production).</span></p><p><a class="btn btn-secondary" href="#" aria-disabled="true"><span data-id="Unduh hasil (demo)">Download results (demo)</span></a></p></div><form id="revision-form"><div class="field"><label for="rev-text"><span data-id="Minta revisi (dalam batas yang termasuk)">Request a revision (within the included limit)</span></label><textarea id="rev-text" name="rev-text" required></textarea></div><button class="btn btn-secondary" type="submit"><span data-id="Kirim permintaan revisi">Send revision request</span></button><p class="notice notice-accent" id="revision-done" hidden style="margin-top:14px"><span data-id="Permintaan revisi diterima. Kami akan meninjau catatanmu sesuai cakupan awal dan memperbarui halaman ini setelah file revisi siap.">Revision request received. We will review your notes against your original scope and update this tracker once revised files are ready.</span></p></form></div>
 <div data-status-panel="late" hidden><ol class="timeline"><li class="done"><span class="dot">1</span><div><h3><span data-id="Terbayar">Paid</span></h3></div></li>
 <li class="current"><span class="dot">2</span><div><h3><span data-id="Diproses">In progress</span></h3></div></li>
 <li class=""><span class="dot">3</span><div><h3><span data-id="Direview">In review</span></h3></div></li>
@@ -859,6 +861,7 @@ const PAGES = [
 <li class=""><span class="dot">5</span><div><h3><span data-id="Terkirim">Delivered</span></h3></div></li></ol><p><span data-id="Revisi berjalan: kami memeriksa ulang pengolahan terhadap brief awalmu. Estimasi baru: sekitar {days} hari (contoh).">Revision in progress: we are re-checking the processing against your original brief. New estimate: about <span data-cfg-days>5</span> days (example).</span></p></div>
 </div>
 </section>
+<aside class="proto-bar">State previews: <a href="status.html?state=delivered">delivered</a> · <a href="status.html?state=late">late</a> · <a href="status.html?state=revision">revision</a></aside>
 `,
   },
   {
@@ -888,7 +891,7 @@ const PAGES = [
     titleEn: "Terms and conditions (draft) - Sembery",
     titleId: "Syarat dan ketentuan (draf) - Sembery",
     titleText: "Terms and conditions (draft) - Sembery",
-    desc: "Draft terms: scope of service, the honest-results clause, responsibilities, payment, revisions and liability.",
+    desc: "Draft terms: scope of service, the results-reporting clause, responsibilities, payment, revisions and liability.",
     main: `
 <section class="wrap section-tight"><div class="prose">
 <h1><span data-id="Syarat dan ketentuan">Terms and conditions</span></h1>
@@ -896,7 +899,7 @@ const PAGES = [
 <h2><span data-id="Lingkup layanan">Scope of service</span></h2><p><span data-id="Sembery mengolah dataset dan model penelitian yang kamu kirim di SmartPLS (PLS-SEM), mereview outputnya, dan mengirimkan hasil olahan - opsional dengan interpretasi tertulis. Software SmartPLS sendiri tidak pernah dijual atau dialihkan. Ini layanan analisis, bukan layanan penulisan: skripsimu tetap milikmu.">Sembery processes a dataset and research model you submit in SmartPLS (PLS-SEM), reviews the output, and delivers processed results - optionally with a written interpretation. The SmartPLS software itself is never sold or transferred. This is an analysis service, not a writing service: your thesis remains yours.</span></p>
 <h2><span data-id="Yang kami lakukan dan tidak lakukan">What we do and do not do</span></h2>
 <ul><li><span data-id="Kami tidak mengumpulkan responden atau data untukmu.">We do not collect your respondents or data for you.</span></li><li><span data-id="Kami tidak menulis, menulis ulang, atau mengargumenkan bab skripsimu.">We do not write, rewrite or argue your thesis chapters.</span></li><li><span data-id="Kami tidak mengubah data, membuang responden yang merepotkan, atau menyetel model demi menghasilkan signifikansi.">We do not alter data, drop inconvenient respondents, or tune a model to manufacture significance.</span></li><li><span data-id="Kami tidak menjamin hipotesis apa pun akan didukung.">We do not guarantee that any hypothesis will be supported.</span></li></ul>
-<h2><span data-id="Klausul hasil jujur">Honest-results clause</span></h2><p><span data-id="Hasil dilaporkan apa adanya. Hipotesis yang dilaporkan tidak didukung tetap dihitung sebagai selesai. Bila model atau data bermasalah validitasnya, kami melaporkannya dengan jelas - kejujuran itulah layanan yang kamu beli.">Results are reported as they are. A hypothesis reported as not supported still counts as delivered. If the model or data have validity problems, we report that plainly - that honesty is the service you are buying.</span></p>
+<h2><span data-id="Klausul pelaporan hasil">Results reporting</span></h2><p><span data-id="Hasil dilaporkan apa adanya. Hipotesis yang dilaporkan tidak didukung tetap dihitung sebagai selesai. Bila model atau data bermasalah validitasnya, kami melaporkannya dengan jelas dalam deliverable.">Results are reported as they are. A hypothesis reported as not supported still counts as delivered. If the model or data have validity problems, we report that plainly in the deliverables.</span></p>
 <h2><span data-id="Tanggung jawabmu">Your responsibilities</span></h2><p><span data-id="Kamu mengkonfirmasi berhak memakai data itu, responden memberi persetujuan bila diperlukan, dan file tidak berisi nama atau identitas responden. Kamu bertanggung jawab atas keakuratan struktur model dan hipotesis yang kamu kirim.">You confirm you have the right to use the data, that respondents consented where required, and that the file contains no respondent names or identities. You are responsible for the accuracy of the model structure and hypotheses you submit.</span></p>
 <h2><span data-id="Pesanan, pembayaran, dan slot">Orders, payment and slots</span></h2><p><span data-id="Slot direservasi hanya setelah pembayaran terkonfirmasi; tidak ada pembayaran saat kamu baru di waiting list. Kapasitas diperiksa ulang sebelum pembayaran selesai, dan bila slot terisi di antaranya pesananmu pindah ke waiting list tanpa biaya.">A slot is reserved only after payment is confirmed; no payment is taken while you are only on the waiting list. Capacity is re-checked before payment completes, and if slots filled in the meantime your order moves to the waiting list with no charge.</span></p>
 <h2><span data-id="Waktu pengerjaan dan revisi">Turnaround and revisions</span></h2><p><span data-id="Waktu pengerjaan standar sekitar 5 hari (contoh). Jam mulai hanya saat pembayaran terkonfirmasi DAN form pesanan lengkap. Revisi yang termasuk: 1 revisi yang selaras dengan cakupan awal, dalam 7 hari setelah pengiriman. Data baru atau model berubah adalah pesanan baru.">Standard turnaround is about 5 days (example). The clock starts only when payment is confirmed AND the order form is complete. Included revisions: 1 scope-aligned revision within 7 days of delivery. New data or a changed model is a new order.</span></p>
@@ -939,7 +942,7 @@ const PAGES = [
 <p><span class="draft-banner"><i data-lucide="file-text" class="ic " aria-hidden="true"></i> <span data-id="DRAF - sedang disiapkan dan ditinjau; bukan teks hukum final.">DRAFT - being prepared and reviewed; not final legal text.</span></span></p>
 <h2><span data-id="Cara keterlambatan diukur">How lateness is measured</span></h2><p><span data-id="Jam mulai hanya saat pembayaran terkonfirmasi DAN form pesananmu lengkap. Pengiriman terlambat bila tanggal terkirim melewati estimasi selesai di konfirmasimu. Waktu waiting list sebelum pembayaran tidak pernah dihitung keterlambatan.">The clock starts only when payment is confirmed AND your order form is complete. Delivery is late when the delivered date passes the estimated delivery date shown on your confirmation. Waiting-list time before payment never counts as lateness.</span></p>
 <h2><span data-id="Tingkat kompensasi">Compensation tiers</span></h2>
-<p><span data-id="Tingkatan kompensasi: pengembalian dana penuh jika terlambat &gt;48 jam; kredit 50% jika terlambat 24&ndash;48 jam. Prinsipnya tetap: bila kami melewatkan tanggal yang dijanjikan konfirmasimu, kamu berhak atas kompensasi yang jelas, dijelaskan terbuka - bukan permintaan maaf samar.">Compensation tiers: full refund if missed by &gt;48h; 50% credit if missed by 24&ndash;48h. If we miss the date your confirmation promised, you are entitled to clear compensation, explained openly - not a vague apology.</span></p>
+<p><span data-id="Tingkatan kompensasi: pengembalian dana penuh jika terlambat &gt;48 jam; kredit 50% jika terlambat 24&ndash;48 jam. Prinsipnya tetap: Jika pengiriman melewati tenggat yang dijanjikan, kamu berhak atas kompensasi yang jelas sesuai ketentuan berikut.">Compensation tiers: full refund if missed by &gt;48h; 50% credit if missed by 24&ndash;48h. If we miss the date your confirmation promised, you are entitled to clear compensation under the terms below.</span></p>
 <h2><span data-id="Refund">Refunds</span></h2>
 <ul><li><span data-id="Sebelum pengolahan dimulai: refund penuh atas yang dibayar, dikurangi hanya biaya penyedia yang tidak kembali dan diungkapkan saat pembayaran.">Before processing starts: full refund of the amount paid, minus only any non-recoverable provider fee disclosed at payment.</span></li><li><span data-id="Setelah pengolahan dimulai: refund mengikuti berapa banyak layanan yang sudah selesai, sesuai tingkat terbit setelah ditetapkan.">After processing starts: refund follows how much of the service was completed, under the published tiers once set.</span></li><li><span data-id="Bila datamu tidak bisa dipakai untuk pengolahan yang diminta (misalnya file tidak terbaca setelah diberi kesempatan perbaikan): refund sesuai tingkat yang sama, dengan alasan yang dijelaskan.">If your data is unusable for the requested processing (for example a file that cannot be read after a fix chance): refund under the same tiers, with the reason explained.</span></li><li><span data-id="Hipotesis tidak didukung bukan alasan refund - hasil yang dilaporkan jujur adalah layanan yang terkirim.">Not-supported hypotheses are not a refund ground - honestly reported results are the service delivered.</span></li></ul>
 <h2><span data-id="Cara klaim">How to claim</span></h2><p><span data-id="Chat kami di WhatsApp atau email dengan ID pesananmu dan kejadiannya. Kami mengkonfirmasi terhadap timeline pesanan dan menerapkan kebijakan secara terbuka dalam balasan. Pembayaran untuk masuk waiting list tidak pernah diambil, jadi tidak ada yang direfund pada tahap itu.">Message us on WhatsApp or email with your order ID and what happened. We confirm against the order timeline and apply the policy openly in reply. Payment for waiting-list joins is never taken, so there is nothing to refund at that stage.</span></p>

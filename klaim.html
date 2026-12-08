@@ -54,9 +54,9 @@
 <section class="wrap section-tight">
 <h1><span data-id="Klaim slotmu">Claim your slot</span></h1>
 <div data-state-panel="waiting">
-<div class="notice notice-accent"><p><span data-id="Slot sedang ditahan untukmu lewat link ini. Konfirmasi dalam jendela klaimmu untuk mempertahankannya - kami kabari orang berikutnya setelah berakhir. Demo prototipe: pratinjau status memakai ?state=expired atau ?state=invalid.">A slot is being held for you under this link. Confirm within your claim window to keep it - we notify the next person after it expires. Prototype demo: state previews use ?state=expired or ?state=invalid.</span></p></div>
+<div class="notice notice-accent"><p><span data-id="Slot sedang ditahan untukmu lewat link ini. Konfirmasi dalam jendela klaimmu untuk mempertahankannya - kami kabari orang berikutnya setelah berakhir.">A slot is being held for you under this link. Confirm within your claim window to keep it - we notify the next person after it expires.</span></p></div>
 <div class="card" style="max-width:640px"><h2><span data-id="Penawaran yang direservasi untukmu">Your reserved offer</span></h2>
-<p><span data-id="Paket: ">Package: </span><strong>Basic</strong> (<span data-id="contoh">example</span>) · <span data-cfg-price="basic">Rp -</span></p>
+<p><span data-id="Paket: ">Package: </span><strong>Basic</strong> (<span data-id="contoh">example</span>) · <span data-cfg-price="basic">Rp1.000.000</span></p>
 <p><span data-id="Sisa waktu klaim:">Time left to claim:</span></p><p class="countdown" id="claim-countdown" aria-live="polite">--:--</p>
 <p><a class="btn btn-primary" href="pesan.html"><span data-id="Lanjut: unggah data dan tinjau">Continue: upload data and review</span></a></p>
 <p><span data-id="Melanjutkan membawamu ke unggah data dan tinjau, lalu pembayaran. Slotmu baru terkonfirmasi setelah pembayaran - membagikan link ini berarti membagikan klaimmu.">Continuing takes you through data upload and review, then payment. Your slot is only confirmed after payment - sharing this link shares your claim.</span></p></div>
@@ -64,6 +64,7 @@
 <div class="notice" data-state-panel="expired" hidden><h2><span data-id="Waktu klaim habis">Claim time expired</span></h2><p><span data-id="Penahanan link ini sudah berakhir dan slot ditawarkan ke orang berikutnya - tidak ada biaya apa pun. Kamu bisa masuk lagi di urutan belakang waiting list.">The hold on this link has ended and the slot was offered to the next person - nothing was charged. You can rejoin the waiting list at the back of the queue.</span></p><p><a class="btn btn-secondary" href="waiting-list.html"><span data-id="Masuk lagi waiting list">Rejoin the waiting list</span></a></p></div>
 <div class="notice" data-state-panel="invalid" hidden><h2><span data-id="Link ini tidak valid">This link is not valid</span></h2><p><span data-id="Link klaim mungkin tersalin salah atau sudah dipakai. Periksa pesan asli dari kami, atau hubungi kami dengan email dan nomor WhatsApp-mu.">The claim link may have been copied incorrectly or already used. Check the original message from us, or contact us with your email and WhatsApp number.</span></p><p><a class="btn btn-secondary" href="kontak.html"><span data-id="Hubungi kami">Contact us</span></a></p></div>
 </section>
+<aside class="proto-bar">State previews: <a href="klaim.html?state=expired">expired</a> · <a href="klaim.html?state=invalid">invalid</a></aside>
 
 </main>
 
@@ -82,7 +83,7 @@
           <span>Sembery</span>
         </a>
         <p><span data-id="Pengolahan SmartPLS (PLS-SEM) untuk mahasiswa: data kamu, hasil yang direview, dilaporkan apa adanya.">SmartPLS (PLS-SEM) processing for students: your data, reviewed results, reported exactly as they are.</span></p>
-        <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">Sembari kamu fokus nulis, datanya kami olah.</span></em></p>
+        <p><em><span data-id="Sembari kamu fokus nulis, datanya kami olah.">While you focus on writing, we process your data.</span></em></p>
       </div>
       <div>
         <h2><span data-id="Jelajahi">Explore</span></h2>
@@ -107,15 +108,15 @@
       <div>
         <h2><span data-id="Kontak">Contact</span></h2>
         <ul>
-          <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.example</a></li>
-          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">To be announced at launch</span></a></li>
+          <li><a data-cfg-link="email" data-cfg="email" href="#">halo@sembery.id</a></li>
+          <li><a href="kontak.html"><span data-id="WhatsApp: ">WhatsApp: </span><span data-cfg="whatsapp">Opens at public launch</span></a></li>
           <li><a href="komunitas.html">Discord</a></li>
           <li><a href="kontak.html"><span data-id="Semua kontak">All contact options</span></a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
-      <span><span data-id="Hak cipta">Copyright</span> <span data-cfg="year">2026</span> Sembery. <span data-id="Angka prototipe berlabel contoh sampai data asli live.">Prototype figures are labelled example until real data goes live.</span></span>
+      <span><span data-id="Hak cipta">Copyright</span> <span data-cfg="year">2026</span> Sembery. <span data-id="Angka yang ditampilkan adalah contoh pratinjau sampai harga final dikonfirmasi.">Figures shown are preview examples until final pricing is confirmed.</span></span>
       <span class="lang-toggle" role="group" aria-label="Language / Bahasa">
         <button type="button" id="lang-en" aria-pressed="true">EN</button>
         <button type="button" id="lang-id" aria-pressed="false">ID</button>
