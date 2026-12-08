@@ -355,6 +355,7 @@ workbench of measurement and path tables.
 - **Don't** pulse a status dot that never changes: dots stay still (capacity/slot indicators are solid), motion is reserved for real activity (canvas impulse flow), and everything honors `prefers-reduced-motion`.
 - **Don't** fake a blinking cursor on static copy (terminal prompts, caret bars, typewriter effects); the only caret on the site is the real input caret, themed from the ink palette, where people actually type.
 - **Don't** auto-scroll text or logos (marquees/tickers): content sits still at the reader's pace — the only ambient motion is diagram-internal (canvas impulse flow), frozen under reduced motion.
+- **Don't** dash every sentence together: separate thoughts get full stops (commas/colons inside a sentence); em-dashes stay rare and mostly for label separators and table null markers.
 - **Don't** bounce or overshoot easings (elastic/back/spring curves): transitions settle quickly with plain `ease`/`ease-out` or the single `cubic-bezier(0.22, 1, 0.36, 1)` button curve — no dialog or control springs past its rest state.
 - **Don't** repeat the same label in several slots of one container: say it once where it matters (amounts may recur only as line item + total in summaries; table data repetition is data, not labels).
 - **Don't** nest cards inside cards: one container level per region, with inner structure carried by spacing and hairline dividers (deliverables file rows are ruled rows inside their panels, never mini-boxes).
