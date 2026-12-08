@@ -484,15 +484,8 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .countdown { font-family: var(--font-mono); font-size: 2rem; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
 
 
-/* Observatory theme layer (reference): ambient glows + glass surfaces.
+/* Observatory theme layer (reference): solid surfaces.
    Content and component structure unchanged; theme only. */
-body {
-  background-image:
-    radial-gradient(ellipse 65% 45% at 72% 18%, rgba(184, 255, 59, 0.075), transparent 65%),
-    radial-gradient(ellipse 55% 45% at 22% 12%, rgba(56, 189, 248, 0.07), transparent 65%),
-    radial-gradient(ellipse 80% 50% at 50% 95%, rgba(56, 189, 248, 0.04), transparent 70%);
-  background-attachment: fixed;
-}
 .card, .sem-plate, .summary-box, .tblwrap, .step-card, .faq, .notice, .artifact-card, .circuit-box {
   background: var(--bg-elevated);
 

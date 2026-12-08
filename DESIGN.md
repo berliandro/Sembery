@@ -225,10 +225,8 @@ mobile, stressed, on deadlines.
 ## Elevation & Depth
 
 Tonal, not shadow-led. On generated pages, elevation is surface
-lightness (#06080C → #0D121C → #121927) over a fixed ambient
-glow field (chartreuse top-right, cyan top-left/bottom at ≤7.5%).
-On index, solid white surfaces (`#FFFFFF`)
-over faint berry/cyan washes (≤5%).
+lightness (#06080C → #0D121C → #121927) on a solid obsidian ground.
+On index, solid white surfaces (`#FFFFFF`) on solid `#FEFEFE`.
 
 ### Shadow Vocabulary
 
@@ -337,6 +335,7 @@ workbench of measurement and path tables.
 - **Don't** default to overused SaaS faces (Inter, Geist, system sans stacks); the brand faces are Plus Jakarta Sans — an Indonesian geometric sans that fits the student audience — and JetBrains Mono for data/measurement, kept because they fit the product's character.
 - **Don't** flatten type to a single voice: JetBrains Mono carries every measured string (prices, β/t/p values, counts, IDs) and Plus Jakarta Sans varies by size (12–54px), weight (400–800), and tracking by role — fix flat spots by widening the step, never by bolting on a decorative display family.
 - **Don't** set body text in all-caps; uppercase is reserved for short labels and headings (mono micro-labels, panel tags — a few words), while paragraphs, list items, table cells, and buttons always read in sentence case.
+- **Don't** add radial-gradient glow halos behind content; depth comes from the tonal surface ramp on solid grounds, never a bright ambient halo competing with the message.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
 - **Don't** use mono for prose, kickers-as-costume, or decoration;
