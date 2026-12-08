@@ -58,8 +58,8 @@
   <style>
     :root {
       --bg-obsidian: #FEFEFE;
-      --glass-bg: rgba(255, 255, 255, 0.72);
-      --glass-bg-strong: rgba(255, 255, 255, 0.9);
+      --glass-bg: #FFFFFF;
+      --glass-bg-strong: #FFFFFF;
       --hairline: rgba(29, 20, 23, 0.10);
       --hairline-hover: rgba(29, 20, 23, 0.20);
       --chartreuse: #B3122E;
@@ -90,22 +90,19 @@
     /* Optical Frosted Glass Layers */
     .glass-panel {
       background: var(--glass-bg);
-      backdrop-filter: blur(22px) saturate(140%);
-      -webkit-backdrop-filter: blur(22px) saturate(140%);
+
       border: 1px solid var(--hairline);
     }
 
     .glass-bar {
       background: rgba(254, 254, 254, 0.82);
-      backdrop-filter: blur(22px) saturate(150%);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
+
       border-bottom: 1px solid var(--hairline);
     }
 
     .glass-drawer {
       background: rgba(255, 255, 255, 0.95);
-      backdrop-filter: blur(28px) saturate(150%);
-      -webkit-backdrop-filter: blur(28px) saturate(150%);
+
       border-left: 1px solid var(--hairline);
     }
 
@@ -308,13 +305,13 @@
                 <canvas id="sem-observatory-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
 
                 <!-- Floating Top-Left Model Type Badge -->
-                <div class="pointer-events-none absolute top-3.5 left-4 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-obsidian/75 border border-white/[0.09] backdrop-blur-md">
+                <div class="pointer-events-none absolute top-3.5 left-4 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-obsidian/75 border border-white/[0.09]">
                   <span class="w-1.5 h-1.5 rounded-[999px] bg-slatecyan"></span>
                   <span id="obs-model-badge" class="text-xs font-mono text-slate-300 tabular-nums">DIRECT EFFECTS · 3 LATENT CONSTRUCTS</span>
                 </div>
 
                 <!-- Floating Bottom-Right Legend -->
-                <div class="pointer-events-none absolute bottom-3.5 right-4 flex items-center gap-3 px-3 py-1 rounded-lg bg-obsidian/75 border border-white/[0.09] backdrop-blur-md text-[10px] font-mono">
+                <div class="pointer-events-none absolute bottom-3.5 right-4 flex items-center gap-3 px-3 py-1 rounded-lg bg-obsidian/75 border border-white/[0.09] text-[10px] font-mono">
                   <span class="flex items-center gap-1.5 text-chartreuse">
                     <span class="w-2 h-0.5 bg-chartreuse inline-block"></span> p &lt; 0.05
                   </span>
@@ -1063,7 +1060,7 @@
   </footer>
 
   <!-- ==================== SLIDE-OVER ORDER & SLOT BRIEF DRAWER ==================== -->
-  <div id="order-drawer-backdrop" class="fixed inset-0 z-50 hidden bg-obsidian/75 backdrop-blur-xs transition-opacity" aria-hidden="true"></div>
+  <div id="order-drawer-backdrop" class="fixed inset-0 z-50 hidden bg-obsidian/75 transition-opacity" aria-hidden="true"></div>
 
   <aside id="order-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-heading" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-lg glass-drawer transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
     <!-- Drawer Header -->

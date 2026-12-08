@@ -1,6 +1,6 @@
 ---
 name: Sembery
-description: Two-surface system - dark observatory glass for generated pages, clean white with red berry accent for the standalone index
+description: Two-surface system - dark observatory solid surfaces for generated pages, clean white with red berry accent for the standalone index
 colors:
   primary: "#B8FF3B"
   primary-deep: "#8AC91E"
@@ -147,7 +147,7 @@ they do not yet share code.
 - Obsidian dark theme for generated pages; clean white `#FEFEFE` for index
 - One chartreuse accent on generated pages; one berry accent on index
 - Plus Jakarta Sans everywhere, JetBrains Mono for measured data
-- Glass surfaces (blur 22px, hairlines) over a fixed ambient glow field
+- Solid surfaces with hairline borders over a fixed ambient glow field
 - No fabricated proof: illustrative figures are labelled as examples
 
 ## Colors
@@ -233,10 +233,9 @@ mobile, stressed, on deadlines.
 ## Elevation & Depth
 
 Tonal, not shadow-led. On generated pages, elevation is surface
-lightness (#06080C → #0D121C → #121927) plus frosted glass
-(`backdrop-filter: blur(22px) saturate(140%)`) over a fixed ambient
+lightness (#06080C → #0D121C → #121927) over a fixed ambient
 glow field (chartreuse top-right, cyan top-left/bottom at ≤7.5%).
-On index, the same glass recipe in white (`rgba(255,255,255,0.72+)`)
+On index, solid white surfaces (`#FFFFFF`)
 over faint berry/cyan washes (≤5%).
 
 ### Shadow Vocabulary
@@ -283,7 +282,7 @@ an internal 40px coordinate grid.
 ### Cards / Containers
 
 - **Corner Style:** 12px (`--radius-md`).
-- **Background:** glass surface (see Elevation) over `--bg-elevated`.
+- **Background:** solid `--bg-elevated` surface (see Elevation).
 - **Border:** 1px hairline throughout; featured card and summary box are defined by background/tint, never a thicker outline.
 - **Internal Padding:** 24px (22px summary box).
 - Tables sit in `.tblwrap` (hairline border, own radius, 16px inset
@@ -298,7 +297,7 @@ an internal 40px coordinate grid.
 
 ### Navigation
 
-- **Style:** sticky glass bar, 64px min-height. Brand mark (branch of
+- **Style:** sticky solid bar, 64px min-height. Brand mark (branch of
   three circles) + wordmark; mono links 0.9rem with pill hover;
   active link is solid subtle surface. Right cluster: capacity chip,
   EN/ID segmented toggle, primary Order button.
@@ -358,7 +357,7 @@ standalone single file with this lineage:
    Tailwind config (`obsidian #06080C → #FEFEFE`, surface → white,
    chartreuse `#B8FF3B → #B3122E` red berry, slate-cyan `#38BDF8 →
    #0E7490`, plus `white`/slate scales remapped to warm darks so all
-   utilities resolve on white), the custom CSS block (glass vars,
+   utilities resolve on white), the custom CSS block (surface vars,
    ambient glows, button, scrollbar, astro grid), and the canvas JS
    constants (edges, pulses, pills, nodes, satellites, particles).
    Verified by exhaustive token audit (zero old-palette leftovers)

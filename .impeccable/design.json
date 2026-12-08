@@ -89,9 +89,9 @@
       "name": "Glass Card",
       "kind": "card",
       "refersTo": "card",
-      "description": "Frosted surface card, hairline border, 24px padding.",
+      "description": "Solid surface card, hairline border, 24px padding.",
       "html": "<div class=\"ds-card\"><strong>Measurement model</strong><p>Outer loadings, AVE, CR, HTMT.</p></div>",
-      "css": ".ds-card { background:rgba(13,18,28,0.72); backdrop-filter:blur(22px) saturate(140%); border:1px solid rgba(255,255,255,0.09); border-radius:12px; padding:24px; color:#B7C0CA; font:400 0.95rem 'Plus Jakarta Sans',sans-serif; transition:border-color 160ms ease; } .ds-card strong { color:#F1F5F9; font-family:'Plus Jakarta Sans',sans-serif; } .ds-card:hover { border-color:rgba(255,255,255,0.18); }"
+      "css": ".ds-card { background:#0D121C; border:1px solid rgba(255,255,255,0.09); border-radius:12px; padding:24px; color:#B7C0CA; font:400 0.95rem 'Plus Jakarta Sans',sans-serif; transition:border-color 160ms ease; } .ds-card strong { color:#F1F5F9; font-family:'Plus Jakarta Sans',sans-serif; } .ds-card:hover { border-color:rgba(255,255,255,0.18); }"
     },
     {
       "name": "Text Input",
@@ -107,7 +107,7 @@
       "refersTo": "navigation",
       "description": "Sticky glass bar: wordmark, mono nav links, capacity chip, language toggle, primary action.",
       "html": "<nav class=\"ds-nav\"><span class=\"ds-nav-brand\">Sembery</span><span class=\"ds-nav-link\">Services</span><span class=\"ds-nav-link ds-nav-active\">Pricing</span><span class=\"ds-nav-chip\">3 slots open</span></nav>",
-      "css": ".ds-nav { display:flex; align-items:center; gap:18px; background:rgba(6,8,12,0.78); backdrop-filter:blur(22px) saturate(150%); border-bottom:1px solid rgba(255,255,255,0.09); padding:10px 18px; font-family:'Plus Jakarta Sans',sans-serif; } .ds-nav-brand { color:#F1F5F9; font-weight:700; font-size:1.05rem; margin-right:auto; } .ds-nav-link { color:#B7C0CA; font-size:0.9rem; font-weight:500; } .ds-nav-active { color:#F1F5F9; background:#121927; border-radius:999px; padding:4px 10px; } .ds-nav-chip { font:500 0.72rem 'JetBrains Mono',monospace; color:#B8FF3B; border:1px solid rgba(138,201,30,0.6); border-radius:999px; padding:3px 9px; }"
+      "css": ".ds-nav { display:flex; align-items:center; gap:18px; background:#06080C; border-bottom:1px solid rgba(255,255,255,0.09); padding:10px 18px; font-family:'Plus Jakarta Sans',sans-serif; } .ds-nav-brand { color:#F1F5F9; font-weight:700; font-size:1.05rem; margin-right:auto; } .ds-nav-link { color:#B7C0CA; font-size:0.9rem; font-weight:500; } .ds-nav-active { color:#F1F5F9; background:#121927; border-radius:999px; padding:4px 10px; } .ds-nav-chip { font:500 0.72rem 'JetBrains Mono',monospace; color:#B8FF3B; border:1px solid rgba(138,201,30,0.6); border-radius:999px; padding:3px 9px; }"
     },
     {
       "name": "Telemetry Status Pill (index)",
