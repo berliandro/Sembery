@@ -334,6 +334,7 @@ workbench of measurement and path tables.
 - **Don't** stack a rounded icon tile above a heading; icons sit inline beside text or are omitted.
 - **Don't** put a pill/badge above the main headline; the h1 opens the hero directly (useful status lives in the header cluster or supporting copy, never as a clickable-looking eyebrow chip).
 - **Don't** set a long headline at screen-filling display size; h1s cap at 54px (generated `clamp(2.15rem, 4.4vw, 3.4rem)`, index 48px) and stay short, so supporting copy and the CTA share the first screen.
+- **Don't** crush letter-spacing: tracking never goes below -0.025em and negative tracking appears only on heading/display text (≥18px); small UI text (buttons, labels under 16px) uses normal tracking.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
 - **Don't** use mono for prose, kickers-as-costume, or decoration;
