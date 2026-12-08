@@ -345,6 +345,7 @@ workbench of measurement and path tables.
 - **Don't** number what has no sequence: tiny `01/02` labels belong only to real orders (wizard steps, journey timeline, configurator steps, analysis-pipeline tabs) — never beside headings or on parallel alternatives like dataset switchers.
 - **Don't** let scroller cards sit flush against the edge: horizontal scrollers carry matching inline space at both ends (stepper uses a full-bleed margin/padding pair on the wrap gutter) so first and last cards keep a clear boundary at every scroll position.
 - **Don't** let layers cover readable text: sticky headers carry `scroll-padding-top` clearance so anchor jumps never hide headings, and overlays stay intentional (drawer scrim) — decoration never sits on top of words.
+- **Don't** let opening columns run unbalanced: split first viewports keep both column bottoms close (centered alignment splits the remainder evenly) — never leave a void under the short column; sticky sidebars are exempt as they are in-flow by design.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
 - **Don't** use mono for prose, kickers-as-costume, or decoration;
