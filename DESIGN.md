@@ -360,6 +360,7 @@ workbench of measurement and path tables.
 - **Don't** write in slogan cadence ("Not a feature. A platform."): state distinctions directly and explain them when they matter — never stack short contrast fragments as a rhythm.
 - **Don't** dismiss things as "theater": name what is ineffective or misleading and explain why, instead of replacing the explanation with a label.
 - **Don't** fill space with placeholder-style shape illustrations (generic circles/blocks pretending to be a scene); imagery here is only the SEM path diagram (canvas data), the documented berry-branch brand mark, and functional icons.
+- **Don't** fake torn/organic edges with jagged clip-paths or mask shapes; media crops clean (rectangular or radius crops only — 50% radius reserved for true circles).
 - **Don't** bounce or overshoot easings (elastic/back/spring curves): transitions settle quickly with plain `ease`/`ease-out` or the single `cubic-bezier(0.22, 1, 0.36, 1)` button curve — no dialog or control springs past its rest state.
 - **Don't** repeat the same label in several slots of one container: say it once where it matters (amounts may recur only as line item + total in summaries; table data repetition is data, not labels).
 - **Don't** nest cards inside cards: one container level per region, with inner structure carried by spacing and hairline dividers (deliverables file rows are ruled rows inside their panels, never mini-boxes).
