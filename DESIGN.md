@@ -62,9 +62,6 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 500
     lineHeight: 1.4
-  micro:
-    fontFamily: "JetBrains Mono, monospace"
-    fontSize: "10px"
   secondary:
     fontFamily: "Plus Jakarta Sans, sans-serif"
     fontSize: "0.875rem"
@@ -211,7 +208,7 @@ extrabold headlines; mono reserved strictly for measured content
 - **Title** (600, 1.125rem): card/step headings.
 - **Body** (400, 15.5px/1.65): `max-width` measures 62–66ch for prose.
 - **Label** (500–600, JetBrains Mono 0.75rem, sentence case):
-- **Scale (px):** 10 micro/canvas pills, 12 label, 14 secondary, 15.5 body, 16 base, 18 title, 20 stat, 24 section/stat, 28 price, 30 display-sm, 32 countdown, 36 display-mobile, 48 display; fluid clamps: display 34.4–54.4px, headline 24.8–33.6px. No other sizes are used.
+- **Scale (px):** 12 label (minimum UI text size), 14 secondary, 15.5 body, 16 base, 18 title, 20 stat, 24 section/stat, 28 price, 30 display-sm, 32 countdown, 36 display-mobile, 48 display; fluid clamps: display 34.4–54.4px, headline 24.8–33.6px. No other sizes are used.
   chips, metrics, table data.
 
 ### Named Rules
