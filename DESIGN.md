@@ -241,7 +241,7 @@ over faint berry/cyan washes (≤5%).
 
 ### Shadow Vocabulary
 
-- **Primary button hover** (`0 4px 14px rgba(0,0,0,0.35)` generated pages; `0 1px 2px rgba(29,20,23,0.14)` rest /
+- **Primary button hover** (`0 2px 10px rgba(6,8,12,0.35)` generated pages; `0 1px 2px rgba(29,20,23,0.14)` rest /
   `0 3px 10px rgba(29,20,23,0.16)` hover on index): soft neutral offset shadows only.
   Zero-offset colored glow halos are banned as decoration.
 - **Selected significant edge** (canvas, no shadow glow): diagram strokes carry selection by width/color.
