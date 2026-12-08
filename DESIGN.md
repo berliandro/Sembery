@@ -201,7 +201,7 @@ extrabold headlines; mono reserved strictly for measured content
 
 ### Hierarchy
 
-- **Display** (700, `clamp(2.15rem, 4.4vw, 3.4rem)`, 1.08, -0.025em):
+- **Display** (700, `clamp(2.15rem, 4.4vw, 3.4rem)`, 1.08, -0.025em, `text-wrap: balance`):
   page h1. On index, the final clause may be set in Instrument Serif
   italic at 1.08em in the accent color — the single authored moment.
 - **Headline** (700, `clamp(1.55rem, 2.9vw, 2.1rem)`, 1.14): section h2.
