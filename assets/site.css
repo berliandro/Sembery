@@ -145,7 +145,7 @@ border-bottom: 1px solid var(--line);
 }
 .btn-secondary:hover { background: var(--bg-subtle); border-color: var(--ink); color: var(--ink); }
 .btn-sm { padding: 7px 13px; min-height: 36px; font-size: 0.875rem; }
-.btn[disabled], .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; transform: none; box-shadow: none; }
+.btn[disabled], .btn[aria-disabled="true"] { opacity: 0.75; pointer-events: none; transform: none; box-shadow: none; }
 
 /* Hero */
 .hero {
