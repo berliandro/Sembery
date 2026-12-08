@@ -336,6 +336,7 @@ workbench of measurement and path tables.
 - **Don't** crush letter-spacing: tracking never goes below -0.025em and negative tracking appears only on heading/display text (≥18px); small UI text (buttons, labels under 16px) uses normal tracking.
 - **Don't** default to overused SaaS faces (Inter, Geist, system sans stacks); the brand faces are Plus Jakarta Sans — an Indonesian geometric sans that fits the student audience — and JetBrains Mono for data/measurement, kept because they fit the product's character.
 - **Don't** flatten type to a single voice: JetBrains Mono carries every measured string (prices, β/t/p values, counts, IDs) and Plus Jakarta Sans varies by size (12–54px), weight (400–800), and tracking by role — fix flat spots by widening the step, never by bolting on a decorative display family.
+- **Don't** set body text in all-caps; uppercase is reserved for short labels and headings (mono micro-labels, panel tags — a few words), while paragraphs, list items, table cells, and buttons always read in sentence case.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
 - **Don't** fill surfaces with repeating-gradient stripes; use plain surfaces. Patterns are allowed only where they encode data (e.g. the dashed non-significant path, always paired with a text label).
 - **Don't** use mono for prose, kickers-as-costume, or decoration;
