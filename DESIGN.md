@@ -356,6 +356,7 @@ workbench of measurement and path tables.
 - **Don't** fake a blinking cursor on static copy (terminal prompts, caret bars, typewriter effects); the only caret on the site is the real input caret, themed from the ink palette, where people actually type.
 - **Don't** auto-scroll text or logos (marquees/tickers): content sits still at the reader's pace — the only ambient motion is diagram-internal (canvas impulse flow), frozen under reduced motion.
 - **Don't** bounce or overshoot easings (elastic/back/spring curves): transitions settle quickly with plain `ease`/`ease-out` or the single `cubic-bezier(0.22, 1, 0.36, 1)` button curve — no dialog or control springs past its rest state.
+- **Don't** repeat the same label in several slots of one container: say it once where it matters (amounts may recur only as line item + total in summaries; table data repetition is data, not labels).
 - **Don't** nest cards inside cards: one container level per region, with inner structure carried by spacing and hairline dividers (deliverables file rows are ruled rows inside their panels, never mini-boxes).
 - **Don't** let opening columns run unbalanced: split first viewports keep both column bottoms close (centered alignment splits the remainder evenly) — never leave a void under the short column; sticky sidebars are exempt as they are in-flow by design.
 - **Don't** use decorative grid-line backgrounds anywhere; diagram plates are flat surfaces (canvas coordinates are data, not decoration).
