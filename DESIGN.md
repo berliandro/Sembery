@@ -206,7 +206,7 @@ extrabold headlines; mono reserved strictly for measured content
   italic at 1.08em in the accent color — the single authored moment.
 - **Headline** (700, `clamp(1.55rem, 2.9vw, 2.1rem)`, 1.14): section h2.
 - **Title** (600, 1.125rem): card/step headings.
-- **Body** (400, 15.5px/1.65): `max-width` measures 62–66ch for prose.
+- **Body** (400, 15.5px/1.65): `max-width` measures 62–66ch for prose. Paragraphs/list items use `text-wrap: pretty` so no block ends on a single word.
 - **Label** (500–600, JetBrains Mono 0.75rem, sentence case):
 - **Scale (px):** 12 label (minimum UI text size), 14 secondary, 15.5 body, 16 base, 18 title, 20 stat, 24 section/stat, 28 price, 30 display-sm, 32 countdown, 36 display-mobile, 48 display; fluid clamps: display 34.4–54.4px, headline 24.8–33.6px. No other sizes are used.
   chips, metrics, table data.
