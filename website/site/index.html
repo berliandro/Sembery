@@ -11,6 +11,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://berliandro.github.io/Sembery/" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
   <script defer src="script.js"></script>
 </head>
@@ -41,10 +42,9 @@
   <main id="main">
     <section class="hero">
       <div class="container hero-grid">
-        <div class="hero-copy reveal">
-          <p class="eyebrow">Jasa analisis statistik untuk mahasiswa</p>
+        <div class="hero-copy">
           <h1>Olah data skripsi, <span class="accent">fokus ke temuan.</span></h1>
-          <p class="lead">Sembery membantu mengolah data kuesioner dan statistik untuk skripsi Anda: PLS-SEM, CB-SEM, regresi, sampai laporan yang mudah dibaca dan siap dibimbingkan ke dosen.</p>
+          <p class="lead">Sembery membantu mengolah data kuesioner dan statistik untuk skripsi Anda: PLS-SEM, CB-SEM, regresi, sampai laporan yang mudah dibaca dan siap dibawa ke bimbingan.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="https://github.com/berliandro/Sembery/issues/new?title=Konsultasi%20analisis%20data%20skripsi" target="_blank" rel="noopener">Konsultasi gratis</a>
             <a class="btn btn-ghost" href="#layanan">Lihat layanan</a>
@@ -56,69 +56,64 @@
           </ul>
         </div>
 
-        <div class="hero-visual reveal">
-          <div class="visual-card" role="img" aria-label="Ilustrasi model penelitian dengan tiga variabel dan jalur hubungan antarvariabel">
-            <svg viewBox="0 0 520 420" class="model-svg" aria-hidden="true">
+        <div class="hero-visual">
+          <div class="visual-card">
+            <svg viewBox="0 0 520 380" class="model-svg" role="img" aria-label="Contoh model penelitian: Kualitas dan Harga berhubungan dengan Kepuasan, lalu Kepuasan berhubungan dengan Loyalitas">
               <defs>
                 <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                   <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                 </marker>
-                <linearGradient id="nodeFill" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#FFFFFF" />
-                  <stop offset="1" stop-color="#F3F2FF" />
-                </linearGradient>
-                <linearGradient id="nodeFillAlt" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#4A4BD8" />
-                  <stop offset="1" stop-color="#3738B8" />
-                </linearGradient>
               </defs>
-              <g class="grid-dots" fill="#D9D5E3">
-                <circle cx="20" cy="20" r="1.4" /><circle cx="60" cy="20" r="1.4" /><circle cx="100" cy="20" r="1.4" /><circle cx="140" cy="20" r="1.4" /><circle cx="180" cy="20" r="1.4" /><circle cx="220" cy="20" r="1.4" /><circle cx="260" cy="20" r="1.4" /><circle cx="300" cy="20" r="1.4" /><circle cx="340" cy="20" r="1.4" /><circle cx="380" cy="20" r="1.4" /><circle cx="420" cy="20" r="1.4" /><circle cx="460" cy="20" r="1.4" /><circle cx="500" cy="20" r="1.4" />
-                <circle cx="20" cy="400" r="1.4" /><circle cx="60" cy="400" r="1.4" /><circle cx="100" cy="400" r="1.4" /><circle cx="140" cy="400" r="1.4" /><circle cx="180" cy="400" r="1.4" /><circle cx="220" cy="400" r="1.4" /><circle cx="260" cy="400" r="1.4" /><circle cx="300" cy="400" r="1.4" /><circle cx="340" cy="400" r="1.4" /><circle cx="380" cy="400" r="1.4" /><circle cx="420" cy="400" r="1.4" /><circle cx="460" cy="400" r="1.4" /><circle cx="500" cy="400" r="1.4" />
+              <g class="grid-dots" fill="#D9D5E3" aria-hidden="true">
+                <circle cx="20" cy="20" r="1.4" /><circle cx="70" cy="20" r="1.4" /><circle cx="120" cy="20" r="1.4" /><circle cx="170" cy="20" r="1.4" /><circle cx="220" cy="20" r="1.4" /><circle cx="270" cy="20" r="1.4" /><circle cx="320" cy="20" r="1.4" /><circle cx="370" cy="20" r="1.4" /><circle cx="420" cy="20" r="1.4" /><circle cx="470" cy="20" r="1.4" />
+                <circle cx="20" cy="360" r="1.4" /><circle cx="70" cy="360" r="1.4" /><circle cx="120" cy="360" r="1.4" /><circle cx="170" cy="360" r="1.4" /><circle cx="220" cy="360" r="1.4" /><circle cx="270" cy="360" r="1.4" /><circle cx="320" cy="360" r="1.4" /><circle cx="370" cy="360" r="1.4" /><circle cx="420" cy="360" r="1.4" /><circle cx="470" cy="360" r="1.4" />
               </g>
-              <g class="paths" fill="none" stroke="#4A4BD8" stroke-width="2" marker-end="url(#arrow)" opacity="0.9">
-                <path d="M 148 108 C 200 108, 214 152, 248 176" />
-                <path d="M 148 308 C 200 308, 214 264, 248 232" />
-                <path d="M 144 208 C 174 208, 184 208, 204 208" stroke="#0F766E" />
-                <path d="M 316 204 C 350 204, 360 204, 388 204" stroke="#0F766E" />
+              <g class="paths" fill="none" stroke="#4A4BD8" stroke-width="2" marker-end="url(#arrow)">
+                <path d="M 148 96 C 196 96, 214 134, 246 160" />
+                <path d="M 148 276 C 196 276, 214 238, 246 212" />
+                <path d="M 144 186 C 170 186, 182 186, 204 186" stroke="#0F766E" />
+                <path d="M 316 186 C 346 186, 358 186, 386 186" stroke="#0F766E" />
               </g>
               <g class="edge-labels" font-size="13" font-weight="600" fill="#4A4BD8">
-                <text x="206" y="130">0.42</text>
-                <text x="206" y="300">0.31</text>
-                <text x="168" y="196" fill="#0F766E">0.28</text>
-                <text x="346" y="192" fill="#0F766E">0.50</text>
+                <text x="202" y="118">0.42</text>
+                <text x="202" y="266">0.31</text>
+                <text x="166" y="174" fill="#0F766E">0.28</text>
+                <text x="344" y="174" fill="#0F766E">0.50</text>
               </g>
-              <g class="node">
-                <rect x="24" y="78" width="124" height="60" rx="18" fill="url(#nodeFill)" stroke="#D9D5E3" stroke-width="1.5" />
-                <circle cx="46" cy="108" r="5" fill="#4A4BD8" />
-                <text x="60" y="113" font-size="15" font-weight="700" fill="#1B1B23">Kualitas</text>
+              <g class="node node-a">
+                <rect x="24" y="66" width="124" height="60" rx="18" fill="#FFFFFF" stroke="#D9D5E3" stroke-width="1.5" />
+                <circle cx="46" cy="96" r="5" fill="#4A4BD8" />
+                <text x="60" y="101" font-size="15" font-weight="700" fill="#1B1B23">Kualitas</text>
               </g>
-              <g class="node">
-                <rect x="24" y="278" width="124" height="60" rx="18" fill="url(#nodeFill)" stroke="#D9D5E3" stroke-width="1.5" />
-                <circle cx="46" cy="308" r="5" fill="#4A4BD8" />
-                <text x="60" y="313" font-size="15" font-weight="700" fill="#1B1B23">Harga</text>
+              <g class="node node-b">
+                <rect x="24" y="246" width="124" height="60" rx="18" fill="#FFFFFF" stroke="#D9D5E3" stroke-width="1.5" />
+                <circle cx="46" cy="276" r="5" fill="#4A4BD8" />
+                <text x="60" y="281" font-size="15" font-weight="700" fill="#1B1B23">Harga</text>
               </g>
-              <g class="node">
-                <rect x="204" y="160" width="112" height="96" rx="24" fill="url(#nodeFillAlt)" />
-                <circle cx="260" cy="188" r="5" fill="#C9F2EC" />
-                <text x="260" y="216" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Kepuasan</text>
-                <text x="260" y="236" font-size="11.5" font-weight="500" fill="#D6D5FF" text-anchor="middle">R² 0.56</text>
+              <g class="node node-c">
+                <rect x="204" y="138" width="112" height="96" rx="24" fill="#4A4BD8" />
+                <circle cx="260" cy="164" r="5" fill="#C9F2EC" />
+                <text x="260" y="192" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Kepuasan</text>
+                <text x="260" y="212" font-size="11.5" font-weight="500" fill="#D6D5FF" text-anchor="middle">R² 0.56</text>
               </g>
-              <g class="node">
-                <rect x="388" y="160" width="112" height="96" rx="24" fill="url(#nodeFillAlt)" />
-                <circle cx="444" cy="188" r="5" fill="#C9F2EC" />
-                <text x="444" y="216" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Loyalitas</text>
-                <text x="444" y="236" font-size="11.5" font-weight="500" fill="#D6D5FF" text-anchor="middle">R² 0.42</text>
+              <g class="node node-d">
+                <rect x="386" y="138" width="112" height="96" rx="24" fill="#1B1B23" />
+                <circle cx="442" cy="164" r="5" fill="#C9F2EC" />
+                <text x="442" y="192" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Loyalitas</text>
+                <text x="442" y="212" font-size="11.5" font-weight="500" fill="#C9C7D6" text-anchor="middle">R² 0.42</text>
               </g>
             </svg>
-            <span class="float-chip chip-a"><span>AVE</span><strong>0.68</strong></span>
-            <span class="float-chip chip-b"><span>SRMR</span><strong>0.074</strong></span>
+            <div class="visual-meta" aria-label="Ringkasan angka contoh">
+              <span><strong>AVE</strong> 0.68</span>
+              <span><strong>SRMR</strong> 0.074</span>
+              <span><strong>Bootstrap</strong> 5000</span>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="container">
-        <ul class="trust-strip reveal" aria-label="Cakupan analisis">
+        <ul class="trust-strip" aria-label="Cakupan analisis">
           <li>PLS-SEM</li>
           <li>CB-SEM</li>
           <li>Regresi &amp; PROCESS</li>
@@ -130,48 +125,53 @@
 
     <section id="layanan" class="section">
       <div class="container">
-        <div class="section-head reveal">
-          <p class="eyebrow">Layanan</p>
+        <div class="section-head">
           <h2>Dari data mentah sampai siap dipresentasikan</h2>
           <p>Pilih analisis yang sesuai dengan judul dan model penelitian Anda. Belum yakin harus pakai yang mana? Ceritakan saja kebutuhan dan data Anda.</p>
         </div>
 
-        <div class="cards services-grid">
-          <article class="card reveal">
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="12" r="2.2"/><path d="M7 7l10 4M7 17l10-4"/></svg></span>
-            <h3>Analisis PLS-SEM</h3>
-            <p>Uji model pengukuran dan struktural: loading, reliabilitas, AVE, HTMT, R², path coefficient, bootstrap, hingga IPMA dan MGA.</p>
-            <p class="card-tags">Validitas &middot; Reliabilitas &middot; Bootstrap</p>
+        <div class="service-list">
+          <article class="service">
+            <div class="service-lead">
+              <h3>Analisis PLS-SEM</h3>
+              <p class="service-tags">Validitas &middot; Reliabilitas &middot; Bootstrap</p>
+            </div>
+            <p class="service-desc">Uji model pengukuran dan struktural: loading, reliabilitas, AVE, HTMT, R², path coefficient, bootstrap, hingga IPMA dan MGA.</p>
           </article>
-          <article class="card reveal">
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V5M16 20v-7M22 20H2"/><path d="M4 7l6-2 6 5 5-6"/></svg></span>
-            <h3>CB-SEM &amp; CFA</h3>
-            <p>Analisis covariance-based SEM dan confirmatory factor analysis untuk model teoretis: fit index, loading, jalur, dan perbandingan model.</p>
-            <p class="card-tags">CFA &middot; Fit index &middot; Multigroup</p>
+          <article class="service">
+            <div class="service-lead">
+              <h3>CB-SEM &amp; CFA</h3>
+              <p class="service-tags">CFA &middot; Fit index &middot; Multigroup</p>
+            </div>
+            <p class="service-desc">Analisis covariance-based SEM dan confirmatory factor analysis untuk model teoretis: fit index, loading, jalur, dan perbandingan model.</p>
           </article>
-          <article class="card reveal">
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M6 15l4-4 3 2 5-6"/><circle cx="6" cy="15" r="1.3"/><circle cx="10" cy="11" r="1.3"/><circle cx="13" cy="13" r="1.3"/><circle cx="18" cy="7" r="1.3"/></svg></span>
-            <h3>Regresi &amp; PROCESS</h3>
-            <p>Regresi linear, logistik, mediasi, moderasi, dan path analysis dengan bootstrapped indirect effects, plus NCA bila diperlukan.</p>
-            <p class="card-tags">Mediasi &middot; Moderasi &middot; NCA</p>
+          <article class="service">
+            <div class="service-lead">
+              <h3>Regresi &amp; PROCESS</h3>
+              <p class="service-tags">Mediasi &middot; Moderasi &middot; NCA</p>
+            </div>
+            <p class="service-desc">Regresi linear, logistik, mediasi, moderasi, dan path analysis dengan bootstrapped indirect effects, plus NCA bila diperlukan.</p>
           </article>
-          <article class="card reveal">
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16M10 10v10"/></svg></span>
-            <h3>Statistik deskriptif</h3>
-            <p>Gambaran umum data, distribusi jawaban, uji asumsi klasik, serta pembersihan data (missing value dan data pencilan).</p>
-            <p class="card-tags">Deskriptif &middot; Uji asumsi &middot; Data cleaning</p>
+          <article class="service">
+            <div class="service-lead">
+              <h3>Statistik deskriptif</h3>
+              <p class="service-tags">Deskriptif &middot; Uji asumsi &middot; Data cleaning</p>
+            </div>
+            <p class="service-desc">Gambaran umum data, distribusi jawaban, uji asumsi klasik, serta pembersihan data (missing value dan data pencilan).</p>
           </article>
-          <article class="card reveal">
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>
-            <h3>Instrumen &amp; model</h3>
-            <p>Bantu menyusun kisi-kisi kuesioner, memetakan indikator ke konstruk, dan merancang model penelitian sebelum data dikumpulkan.</p>
-            <p class="card-tags">Kuesioner &middot; Model &middot; Hipotesis</p>
+          <article class="service">
+            <div class="service-lead">
+              <h3>Instrumen &amp; model</h3>
+              <p class="service-tags">Kuesioner &middot; Model &middot; Hipotesis</p>
+            </div>
+            <p class="service-desc">Bantu menyusun kisi-kisi kuesioner, memetakan indikator ke konstruk, dan merancang model penelitian sebelum data dikumpulkan.</p>
           </article>
-          <article class="card reveal">
-            <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg></span>
-            <h3>Laporan &amp; interpretasi</h3>
-            <p>Laporan rapi dalam Word, Excel, atau HTML: tabel siap lampiran, ringkasan temuan, dan penjelasan cara membaca hasil untuk sidang.</p>
-            <p class="card-tags">Word &middot; Excel &middot; HTML</p>
+          <article class="service">
+            <div class="service-lead">
+              <h3>Laporan &amp; interpretasi</h3>
+              <p class="service-tags">Word &middot; Excel &middot; HTML</p>
+            </div>
+            <p class="service-desc">Laporan rapi dalam Word, Excel, atau HTML: tabel siap lampiran, ringkasan temuan, dan penjelasan cara membaca hasil untuk sidang.</p>
           </article>
         </div>
       </div>
@@ -179,29 +179,28 @@
 
     <section id="cara-kerja" class="section section-alt">
       <div class="container">
-        <div class="section-head reveal">
-          <p class="eyebrow">Cara kerja</p>
+        <div class="section-head">
           <h2>Empat langkah, tanpa drama statistik</h2>
           <p>Prosesnya jelas dari awal. Anda tahu data dipakai untuk apa, dikerjakan dengan model apa, dan hasilnya dibaca bagaimana.</p>
         </div>
         <ol class="steps">
-          <li class="step reveal">
-            <span class="step-number">01</span>
+          <li class="step">
+            <span class="step-number" aria-hidden="true">1</span>
             <h3>Ceritakan kebutuhan</h3>
             <p>Kirim judul, jenis analisis, jumlah responden, format data, dan tenggat lewat GitHub Issues. Kami bantu cek apakah model dan datanya sudah cocok.</p>
           </li>
-          <li class="step reveal">
-            <span class="step-number">02</span>
+          <li class="step">
+            <span class="step-number" aria-hidden="true">2</span>
             <h3>Kirim data</h3>
             <p>Kirim file kuesioner (Excel, CSV, atau SPSS) dan codebook singkat. File klien disimpan terenkripsi dan hanya bisa dibuka oleh tim Sembery.</p>
           </li>
-          <li class="step reveal">
-            <span class="step-number">03</span>
+          <li class="step">
+            <span class="step-number" aria-hidden="true">3</span>
             <h3>Kami olah</h3>
             <p>Analisis dijalankan dengan aplikasi Sembery, lalu hasilnya diperiksa ulang: konvergensi, reliabilitas, validitas, dan kesesuaian dengan hipotesis Anda.</p>
           </li>
-          <li class="step reveal">
-            <span class="step-number">04</span>
+          <li class="step">
+            <span class="step-number" aria-hidden="true">4</span>
             <h3>Terima laporan</h3>
             <p>Anda menerima laporan dan file hasil sesuai format yang disepakati, lengkap dengan penjelasan cara membacanya untuk bimbingan atau sidang.</p>
           </li>
@@ -211,10 +210,9 @@
 
     <section id="kenapa" class="section">
       <div class="container split">
-        <div class="section-head reveal">
-          <p class="eyebrow">Kenapa Sembery</p>
+        <div class="split-copy">
           <h2>Statistik yang akurat, penjelasan yang manusiawi</h2>
-          <p>Kami menggabungkan alat analisis yang serius dengan komunikasi yang sederhana. Anda tidak perlu hafal istilah teknis untuk memahami hasil penelitian sendiri.</p>
+          <p class="section-lead">Kami menggabungkan alat analisis yang serius dengan komunikasi yang sederhana. Anda tidak perlu hafal istilah teknis untuk memahami hasil penelitian sendiri.</p>
           <ul class="check-list" role="list">
             <li><strong>Mesin analisis lengkap.</strong> Aplikasi Sembery mencakup keluarga PLS-SEM, CB-SEM, regresi, dan PROCESS yang dipakai di skripsi.</li>
             <li><strong>Bisa diulang.</strong> Setiap analisis disimpan sebagai file proyek, jadi hasil dapat dicek ulang oleh anggota tim yang lain.</li>
@@ -222,10 +220,9 @@
             <li><strong>Bahasa yang jelas.</strong> Laporan ditulis untuk dibaca, bukan hanya untuk dilampirkan.</li>
           </ul>
         </div>
-        <aside class="spec-card reveal" aria-label="Cakupan analisis aplikasi Sembery">
-          <p class="spec-label">Aplikasi desktop Sembery</p>
-          <h3>Dibangun dengan Rust, dipakai untuk GUI dan command line</h3>
-          <p>Analisis yang tersedia antara lain:</p>
+        <aside class="spec-panel" aria-label="Cakupan analisis aplikasi Sembery">
+          <h3>Aplikasi desktop Sembery</h3>
+          <p>Dibangun dengan Rust. Satu mesin estimasi dipakai oleh aplikasi desktop dan command line. Analisis yang tersedia antara lain:</p>
           <div class="chips" aria-label="Daftar analisis">
             <span>PLS-SEM</span><span>WPLS</span><span>OrdPLS</span><span>Bootstrap</span><span>Blindfolding</span><span>PLSpredict</span><span>CVPAT</span><span>IPMA</span><span>MGA</span><span>MICOM</span><span>PLSc</span><span>Moderasi</span><span>Mediasi</span><span>Higher-order</span><span>CTA-PLS</span><span>FIMIX-PLS</span><span>PLS-POS</span><span>NCA</span><span>GSCA</span><span>CB-SEM</span><span>CFA</span><span>Gaussian copula</span>
           </div>
@@ -236,15 +233,14 @@
 
     <section id="harga" class="section section-alt">
       <div class="container">
-        <div class="section-head reveal">
-          <p class="eyebrow">Harga</p>
+        <div class="section-head">
           <h2>Estimasi jelas sebelum mulai</h2>
           <p>Setiap penelitian berbeda, jadi harga disesuaikan dengan lingkup pekerjaan. Minta estimasi gratis dengan menyebutkan kebutuhan Anda.</p>
         </div>
-        <div class="cards pricing-grid">
-          <article class="card price-card reveal">
+        <div class="plans">
+          <article class="plan">
             <h3>Analisis dasar</h3>
-            <p class="price-kicker">Untuk kebutuhan ringkas</p>
+            <p class="plan-kicker">Untuk kebutuhan ringkas</p>
             <ul role="list">
               <li>Statistik deskriptif</li>
               <li>Uji validitas &amp; reliabilitas</li>
@@ -253,10 +249,10 @@
             </ul>
             <a class="btn btn-ghost btn-block" href="https://github.com/berliandro/Sembery/issues/new?title=Permintaan%20estimasi%3A%20analisis%20dasar" target="_blank" rel="noopener">Minta estimasi</a>
           </article>
-          <article class="card price-card featured reveal">
-            <span class="badge">Fokus SEM</span>
+          <article class="plan plan-featured">
+            <span class="plan-badge">Fokus SEM</span>
             <h3>SEM</h3>
-            <p class="price-kicker">PLS-SEM atau CB-SEM</p>
+            <p class="plan-kicker">PLS-SEM atau CB-SEM</p>
             <ul role="list">
               <li>Evaluasi model pengukuran</li>
               <li>Evaluasi model struktural</li>
@@ -266,9 +262,9 @@
             </ul>
             <a class="btn btn-primary btn-block" href="https://github.com/berliandro/Sembery/issues/new?title=Permintaan%20estimasi%3A%20SEM" target="_blank" rel="noopener">Minta estimasi</a>
           </article>
-          <article class="card price-card reveal">
+          <article class="plan">
             <h3>Lengkap</h3>
-            <p class="price-kicker">Analisis + laporan</p>
+            <p class="plan-kicker">Analisis + laporan</p>
             <ul role="list">
               <li>Semua kebutuhan analisis</li>
               <li>Laporan Word / Excel / HTML</li>
@@ -278,18 +274,17 @@
             <a class="btn btn-ghost btn-block" href="https://github.com/berliandro/Sembery/issues/new?title=Permintaan%20estimasi%3A%20paket%20lengkap" target="_blank" rel="noopener">Minta estimasi</a>
           </article>
         </div>
-        <p class="pricing-note reveal">Biaya menyesuaikan jenis analisis, jumlah responden dan indikator, kompleksitas model, serta tenggat pengerjaan. Tidak ada biaya tersembunyi: lingkup dan harga disepakati tertulis sebelum pengerjaan dimulai.</p>
+        <p class="pricing-note">Biaya menyesuaikan jenis analisis, jumlah responden dan indikator, kompleksitas model, serta tenggat pengerjaan. Tidak ada biaya tersembunyi: lingkup dan harga disepakati tertulis sebelum pengerjaan dimulai.</p>
       </div>
     </section>
 
     <section id="faq" class="section">
       <div class="container faq-wrap">
-        <div class="section-head reveal">
-          <p class="eyebrow">FAQ</p>
+        <div class="faq-intro">
           <h2>Pertanyaan yang sering diajukan</h2>
           <p>Belum menemukan jawabannya? Kirim pertanyaan Anda lewat GitHub Issues, kami bantu jawab.</p>
         </div>
-        <div class="faq-list reveal">
+        <div class="faq-list">
           <details open>
             <summary>Apakah Sembery berafiliasi dengan SmartPLS?</summary>
             <p>Tidak. Sembery adalah aplikasi dan layanan independen. Aplikasi Sembery merupakan reimplementasi clean-room dan tidak berafiliasi, tidak didukung, dan tidak terhubung dengan SmartPLS GmbH.</p>
@@ -320,8 +315,7 @@
 
     <section id="kontak" class="section contact-section">
       <div class="container">
-        <div class="contact-card reveal">
-          <p class="eyebrow eyebrow-light">Mulai sekarang</p>
+        <div class="contact-panel">
           <h2>Ceritakan judul dan data Anda.</h2>
           <p>Buka GitHub Issues dan tuliskan topik penelitian, jenis analisis, jumlah responden, serta tenggat Anda. Kami balas dengan estimasi biaya dan waktu pengerjaan.</p>
           <a class="btn btn-light" href="https://github.com/berliandro/Sembery/issues/new?title=Konsultasi%20analisis%20data%20skripsi" target="_blank" rel="noopener">Mulai konsultasi di GitHub</a>
@@ -338,7 +332,7 @@
           <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22 L14 10 L25 16" /><circle cx="7" cy="22" r="2.6" fill="currentColor" /><circle cx="14" cy="10" r="2.6" fill="currentColor" /><circle cx="25" cy="16" r="2.6" fill="currentColor" /></svg></span>
           <span class="brand-name">Sembery</span>
         </a>
-        <p>Jasa olah data dan analisis statistik untuk mahasiswa.</p>
+        <p>Jasa olah data dan analisis statistik untuk mahasiswa. Dijalankan oleh tim kecil yang mengerjakan setiap proyek langsung.</p>
       </div>
       <nav class="footer-nav" aria-label="Navigasi footer">
         <a href="#layanan">Layanan</a>
