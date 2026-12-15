@@ -16,10 +16,11 @@ foreach ($file in $files) {
 $fontsSource = Join-Path $site 'fonts'
 $fontsDestination = Join-Path $root 'fonts'
 if (Test-Path -LiteralPath $fontsSource) {
+    if (Test-Path -LiteralPath $fontsDestination) { Remove-Item -Recurse -Force -LiteralPath $fontsDestination }
     New-Item -ItemType Directory -Force -Path $fontsDestination | Out-Null
     Copy-Item -Path (Join-Path $fontsSource '*') -Destination $fontsDestination -Force
 }
 if (-not (Test-Path -LiteralPath (Join-Path $root '.nojekyll'))) {
     New-Item -ItemType File -Path (Join-Path $root '.nojekyll') | Out-Null
 }
-Write-Host 'Published website/site -> repository root (index.html, styles.css, script.js, favicon.svg, 404.html, .nojekyll).'
+Write-Host 'Published website/site -> repository root (index.html, styles.css, script.js, favicon.svg, 404.html, fonts/, .nojekyll).'
