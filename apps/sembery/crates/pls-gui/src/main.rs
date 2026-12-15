@@ -287,6 +287,7 @@ impl SemberyApp {
 
     fn apply_preferences_to(&mut self, ctx: &egui::Context) {
         i18n::set_language(self.prefs.language);
+        sounds::set_enabled(self.prefs.sounds);
         theme::apply(
             ctx,
             self.prefs.theme,

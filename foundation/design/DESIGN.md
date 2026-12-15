@@ -79,6 +79,10 @@ Scale and weight carry hierarchy, not color alone. Preferences Font scale (0.8-1
 ## Motion and interaction
 Deliberate, minimal: hover and focus use 1.5px primary outline; hover tweens and pressed offset use egui `animate_bool`, and view changes fade 160ms ease-out cubic. Style animation_time respects the Preferences Animations toggle (0 disables); feel is kept short (80-220ms ease-out), with no heavy assets. Dragging constructs moves them freely (optional 30px snap) and persists in the project file. Focus is visible on every control via egui's keyboard focus stroke.
 
+## Sound
+
+Optional UI sounds are off by default (Preferences **Sound notifications**), so the app is silent unless the user enables them. When on, four short bundled clips from Kenney **Interface Sounds** (CC0 1.0, https://kenney.nl/assets/interface-sounds) give subtle feedback: `tap.ogg` (`click_001.ogg`) on button/chip/nav clicks, `success.ogg` (`confirmation_001.ogg`) for success status, `notify.ogg` (`pluck_001.ogg`) for info status, and `error.ogg` (`error_001.ogg`) for errors. Clips are 0.1–0.3 s, 16-bit mono OGG (4–9 KB each, ~27 KB total) bundled in `crates/pls-gui/assets/sounds/` with `CREDITS.md`; they are decoded once in memory to WAV and played asynchronously through Windows winmm (no-op elsewhere, no runtime network access).
+
 ## Accessibility
 Minimum interactive height 34px, primary 38px. Never color alone: verdicts and states carry words. Tables keep numbers right-aligned via monospace. All sets preserve contrast roles; the high-contrast variant strengthens borders, text and shadow on any set. UI scale (0.75-1.5) and font scale (0.8-1.4) are user preferences. Validation status is never color alone: Problems chips carry error/warning words and "!" badges.
 

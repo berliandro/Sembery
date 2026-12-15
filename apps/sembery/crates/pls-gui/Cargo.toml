@@ -18,3 +18,4 @@ serde_json.workspace = true
 eframe.workspace = true
 rfd.workspace = true
 image.workspace = true
+lewton.workspace = true

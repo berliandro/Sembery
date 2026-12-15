@@ -34,6 +34,7 @@ jobs:
           Copy-Item "target/release/sembery.exe" $stage
           Copy-Item "target/release/sembery-gui.exe" $stage
           Copy-Item "README.md", "LICENSE-MIT", "LICENSE-APACHE" $stage
+          Copy-Item "crates/pls-gui/assets/sounds/CREDITS.md" (Join-Path $stage "SOUND-CREDITS.md")
           New-Item -ItemType Directory -Force -Path (Join-Path $stage "examples") | Out-Null
           Copy-Item "examples/corporate_reputation" (Join-Path $stage "examples/corporate_reputation") -Recurse
           $zip = Join-Path $dist "sembery-${{ github.ref_name }}-windows-x86_64.zip"

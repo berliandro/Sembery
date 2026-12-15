@@ -2,7 +2,7 @@
 
 Sembery is a Rust application for partial least squares structural equation modeling (PLS-SEM) and covariance-based SEM, built as a clean-room SmartPLS 4 reimplementation. The workspace separates the estimation engine (`pls-core`), file/report IO (`pls-io`), a command-line front end (`pls-cli`, binary `sembery`) and a Material 3 desktop GUI (`pls-gui`, binary `sembery-gui`).
 
-Current version: 1.1.0 (micro-parity and cosmetics pass: themes, Preferences, EN/ID localization, animations, optional procedural sounds, validation markers, graph PNG/SVG export, data filter/groups and file-conflict check).
+Current version: 1.1.0 (micro-parity and cosmetics pass: themes, Preferences, EN/ID localization, animations, optional bundled CC0 UI sounds, validation markers, graph PNG/SVG export, data filter/groups and file-conflict check).
 
 ## Capabilities
 
@@ -15,7 +15,7 @@ Current version: 1.1.0 (micro-parity and cosmetics pass: themes, Preferences, EN
 - **Utilities**: PCA, inverse-square-root minimum sample size.
 - **Data**: CSV/TXT (delimiter auto-detection), Excel/ODS (calamine) and SPSS .sav/.zsav (ambers); mean replacement or casewise deletion.
 - **Reporting**: HTML, Markdown, CSV, Excel workbook and Word document exports.
-- **GUI (v1.1.0)**: Material 3 / Material You desktop app with Overview dashboard (PLS settings, recent projects, saved analyses), paged Data table (sorting, column summary stats, substring filter across visible columns, Columns menu to hide/show columns, Data groups toolbar generating a deterministic balanced `data_group` column for 2-6 groups, CSV export, import), interactive Model canvas (drag/group-drag constructs, rubber-band box selection, wheel zoom, Space/middle-drag pan, Fit, arrow-key nudge, click-to-connect, reverse/delete paths, context menus, hover tooltips, double-click add/rename, undo/redo, copy/paste, align selected, hide indicators, optional Snap 30px grid and dot-grid toggle, auto layout, auto-recalc, live validation Problems strip with red/amber markers, graph export dialog with Copy PNG to clipboard / Save PNG / Save SVG plus plain-white background override and hide-indicators options, cycle check, saved layout), Results browser for every saved analysis, an Analysis launcher covering 32 analyses, Report export view (HTML, Markdown, CSV, XLSX, DOCX), F1 keyboard-shortcuts window, Ctrl+, Preferences window (8 theme sets incl. procedural matte grain, ColorblindDark, own Aurora/Sage; EN/ID language; UI scale 0.75-1.5, font scale 0.8-1.4, high contrast; animations toggle; procedural sound notifications default off; persisted to `%APPDATA%/Sembery/preferences.json`), file-changed-on-disk dialog on save/autosave, autosave, drag-and-drop import, status bar, and legacy light/dark themes mapping to Classic/Nightfall.
+- **GUI (v1.1.0)**: Material 3 / Material You desktop app with Overview dashboard (PLS settings, recent projects, saved analyses), paged Data table (sorting, column summary stats, substring filter across visible columns, Columns menu to hide/show columns, Data groups toolbar generating a deterministic balanced `data_group` column for 2-6 groups, CSV export, import), interactive Model canvas (drag/group-drag constructs, rubber-band box selection, wheel zoom, Space/middle-drag pan, Fit, arrow-key nudge, click-to-connect, reverse/delete paths, context menus, hover tooltips, double-click add/rename, undo/redo, copy/paste, align selected, hide indicators, optional Snap 30px grid and dot-grid toggle, auto layout, auto-recalc, live validation Problems strip with red/amber markers, graph export dialog with Copy PNG to clipboard / Save PNG / Save SVG plus plain-white background override and hide-indicators options, cycle check, saved layout), Results browser for every saved analysis, an Analysis launcher covering 32 analyses, Report export view (HTML, Markdown, CSV, XLSX, DOCX), F1 keyboard-shortcuts window, Ctrl+, Preferences window (8 theme sets incl. procedural matte grain, ColorblindDark, own Aurora/Sage; EN/ID language; UI scale 0.75-1.5, font scale 0.8-1.4, high contrast; animations toggle; bundled CC0 UI sound notifications (tap/success/notify/error) default off; persisted to `%APPDATA%/Sembery/preferences.json`), file-changed-on-disk dialog on save/autosave, autosave, drag-and-drop import, status bar, and legacy light/dark themes mapping to Classic/Nightfall.
 
 See [`FEATURE_PARITY.md`](../../foundation/engineering/FEATURE_PARITY.md) for the row-by-row SmartPLS 4 mapping and honest scope notes, [`PORTING.md`](../../foundation/engineering/PORTING.md) for the algorithm mapping, and [`PRODUCT.md`](../../foundation/product/PRODUCT.md) / [`DESIGN.md`](../../foundation/design/DESIGN.md) for the GUI product and design context.
 
@@ -41,7 +41,7 @@ cargo build --release -p pls-cli -p pls-gui
 - The GUI runs analyses synchronously on the UI thread; large bootstraps briefly block the window.
 - Micro-detail parity is tracked in [`foundation/engineering/MICRO_PARITY.md`](../../foundation/engineering/MICRO_PARITY.md): 90 Implemented, 0 Gap, 8 Intentional of 98 items in v1.1.0; see that file for evidence and partial-coverage notes.
 - Localization dictionary is partial: EN/ID runtime switch with English fallback for long analysis help/descriptions and some status/error strings.
-- Procedural sound notifications are Windows-only (winmm playback, no-op elsewhere) and off by default.
+- Sound notifications are Windows-only (winmm playback, no-op elsewhere) and off by default. The four bundled clips are from Kenney **Interface Sounds** (CC0 1.0, https://kenney.nl/assets/interface-sounds); files and sources are listed in `crates/pls-gui/assets/sounds/CREDITS.md`.
 - Graph export background override is plain white only (no raster image background beside it); graph PNG is the cropped current canvas view.
 - Live validation covers model problems against the dataset, not statistical diagnostics; the data row filter is substring matching across visible columns.
 - Centroid weighting is intentionally absent because SmartPLS 4 dropped it.
@@ -119,3 +119,7 @@ SmartPLS is commercial software by SmartPLS GmbH. Sembery is an independent clea
 ## Example data
 
 The bundled example project lives in [`examples/corporate_reputation/`](examples/corporate_reputation/): `project.json`, the two CSV datasets under `data/`, and the saved analysis/report outputs. The datasets are the public SmartPLS example described above; client datasets never belong in this workspace.
+
+## Credits
+
+- UI sounds: **Interface Sounds** by Kenney (https://kenney.nl/assets/interface-sounds), licensed under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Bundled unmodified in `crates/pls-gui/assets/sounds/`: `tap.ogg` (`click_001.ogg`), `success.ogg` (`confirmation_001.ogg`), `notify.ogg` (`pluck_001.ogg`), `error.ogg` (`error_001.ogg`). See `crates/pls-gui/assets/sounds/CREDITS.md`.

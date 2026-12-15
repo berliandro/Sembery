@@ -20,7 +20,7 @@ approximations remain.
   / Material You tokens (see [PRODUCT.md](../product/PRODUCT.md) and [DESIGN.md](../design/DESIGN.md)): Overview, Data, Model
   editor, Results browser, Analysis launcher and Report export views. v1.1.0 additions:
   live validation (`validation.rs`), Preferences persistence (`prefs.rs`),
-  EN/ID localization (`i18n.rs`), procedural sounds (`sounds.rs`), 8 theme sets
+  EN/ID localization (`i18n.rs`), bundled CC0 UI sounds (`sounds.rs` + `assets/sounds/`), 8 theme sets
   with procedural matte grain (`theme.rs`, `widgets.rs`), graph PNG/SVG export
   dialog, data filter/hide-columns and data groups, and a file-change check on
   save/autosave.
@@ -83,9 +83,14 @@ approximations remain.
   code by `widgets.rs::paint_matte_texture` (deterministic light/dark micro-dots
   seeded from grid coordinates; root background/panels transparent under the texture,
   canvas can also paint grain). No image assets.
-- Procedural sounds: `sounds.rs` synthesizes 16-bit mono WAV tones in memory
-  (Success, Notify, Error) and plays them on Windows via winmm `PlaySoundW`;
-  no audio files/assets; off by default (Preferences toggle); non-Windows no-op.
+- Bundled UI sounds: `sounds.rs` embeds four short OGG Vorbis clips from
+  **Kenney Interface Sounds** (CC0 1.0, https://kenney.nl/assets/interface-sounds)
+  in `crates/pls-gui/assets/sounds/` (`tap.ogg` = click_001, `success.ogg` =
+  confirmation_001, `notify.ogg` = pluck_001, `error.ogg` = error_001; ~27 KB
+  total; see `assets/sounds/CREDITS.md`). Pure-Rust `lewton` decodes each clip
+  once into a 16-bit mono WAV buffer at first use; Windows winmm `PlaySoundW`
+  plays it asynchronously (tap on widget clicks, status sounds on success/notify/
+  error). Off by default (Preferences toggle); non-Windows no-op; no runtime fetch.
 - Localization: `i18n.rs` global `tr` lookup, `Lang::{En, Id}` (default English),
   Indonesian dictionary with English fallback. Coverage is shell/chrome, data and
   model toolbar/inspector, report chrome, preferences, graph dialog and shortcuts;
@@ -104,7 +109,7 @@ approximations remain.
 
 - `calamine 0.40` (Excel/ODS import), `ambers 0.6` + `arrow-array 57` (SPSS .sav/.zsav import).
 - `rust_xlsxwriter 0.106` (Excel report export), `zip 9` (Word .docx export).
-- `rfd 0.15.4` (native file dialogs), `image 0.25` png feature (GUI screenshot verification and graph PNG save). Procedural matte texture and WAV sounds add no image/audio assets or crates; sound playback uses the Windows system winmm API directly.
+- `rfd 0.15.4` (native file dialogs), `image 0.25` png feature (GUI screenshot verification and graph PNG save). `lewton 0.10` + `ogg 0.8` (pure-Rust Vorbis decode for the bundled CC0 sound clips); sound playback uses the Windows system winmm API directly. The procedural matte texture adds no assets or crates.
 
 ## Reproducing checks
 

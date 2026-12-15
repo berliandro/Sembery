@@ -26,6 +26,7 @@ rust_xlsxwriter = "0.106"
 zip = "9"
 rfd = "0.15.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
+lewton = "0.10"
 
 [profile.release]
 opt-level = 3

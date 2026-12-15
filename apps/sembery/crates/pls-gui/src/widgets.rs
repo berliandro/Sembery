@@ -544,6 +544,9 @@ fn button_impl(
             text_color,
         );
     }
+    if response.clicked() {
+        crate::sounds::play_tap();
+    }
     response
 }
 
@@ -608,7 +611,11 @@ pub fn icon_button(ui: &mut Ui, p: &Palette, icon: Icon, tooltip: &str) -> Respo
         },
         1.7,
     );
-    response.on_hover_text(tooltip)
+    let response = response.on_hover_text(tooltip);
+    if response.clicked() {
+        crate::sounds::play_tap();
+    }
+    response
 }
 
 pub fn icon_button_enabled(
@@ -705,11 +712,14 @@ pub fn nav_item(ui: &mut Ui, p: &Palette, icon: Icon, label: &str, selected: boo
             p.primary,
         );
     }
+    if response.clicked() {
+        crate::sounds::play_tap();
+    }
     response
 }
 
 pub fn chip(ui: &mut Ui, p: &Palette, label: &str, selected: bool) -> Response {
-    ui.add(
+    let response = ui.add(
         egui::Button::new(RichText::new(label).size(12.5).color(if selected {
             p.on_primary_container
         } else {
@@ -727,7 +737,11 @@ pub fn chip(ui: &mut Ui, p: &Palette, label: &str, selected: bool) -> Response {
         })
         .corner_radius(CornerRadius::same(10))
         .min_size(Vec2::new(0.0, 28.0)),
-    )
+    );
+    if response.clicked() {
+        crate::sounds::play_tap();
+    }
+    response
 }
 
 #[derive(Clone, Copy)]
