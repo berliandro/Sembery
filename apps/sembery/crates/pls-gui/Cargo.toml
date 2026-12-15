@@ -1,0 +1,19 @@
+[package]
+name = "pls-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "sembery-gui"
+path = "src/main.rs"
+
+[dependencies]
+pls-core = { path = "../pls-core" }
+pls-io = { path = "../pls-io" }
+serde.workspace = true
+serde_json.workspace = true
+eframe.workspace = true
+rfd.workspace = true
+image.workspace = true

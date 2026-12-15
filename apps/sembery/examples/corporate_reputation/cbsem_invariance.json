@@ -1,0 +1,52 @@
+{
+  "group_column": "servicetype",
+  "group_a": "1",
+  "group_b": "2",
+  "n_a": 125,
+  "n_b": 219,
+  "steps": [
+    {
+      "model": "Configural",
+      "constraints": "No cross-group constraints",
+      "chi_square": 146.49422913908802,
+      "df": 60,
+      "cfi": 0.9506879869809665,
+      "tli": 0.9260319804714496,
+      "rmsea": 0.06482923263645561,
+      "srmr": 0.06973848802559748,
+      "delta_chi_square": null,
+      "delta_df": null,
+      "p_value": null,
+      "supported": null
+    },
+    {
+      "model": "Metric",
+      "constraints": "Equal loadings",
+      "chi_square": 151.14984715621028,
+      "df": 66,
+      "cfi": 0.9514544448418212,
+      "tli": 0.9338015156933925,
+      "rmsea": 0.06132999207642871,
+      "srmr": 0.07364127152540939,
+      "delta_chi_square": -4.655618017122265,
+      "delta_df": 6,
+      "p_value": 1.0,
+      "supported": true
+    },
+    {
+      "model": "Scalar",
+      "constraints": "Equal loadings and intercepts",
+      "chi_square": 201.22215610756132,
+      "df": 72,
+      "cfi": 0.9263279792449881,
+      "tli": 0.9079099740562351,
+      "rmsea": 0.07233611552881168,
+      "srmr": 0.07359541240094078,
+      "delta_chi_square": -50.07230895135103,
+      "delta_df": 6,
+      "p_value": 1.0,
+      "supported": true
+    }
+  ],
+  "strict": false
+}

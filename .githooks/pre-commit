@@ -1,0 +1,58 @@
+#!/bin/sh
+# Sembery pre-commit guard: blocks plaintext client data and private keys from being committed.
+# Enable once per clone:  git config core.hooksPath .githooks
+
+bad=0
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+old_ifs=$IFS
+IFS='
+'
+for f in $staged; do
+  case "$f" in
+    data/plaintext/*|data/tmp/*|data/private/*)
+      echo "BLOCKED: plaintext/local client data staged: $f" >&2; bad=1 ;;
+    data/keys/*)
+      case "$f" in
+        *.pub|data/keys/README.md|data/keys/.gitkeep) ;;
+        *) echo "BLOCKED: only public *.pub keys (and the README) belong in data/keys/ (staged: $f)" >&2; bad=1 ;;
+      esac ;;
+    *.key|*.pem|*.p12|*.pfx|*.ppk|*.jks|id_rsa|id_ed25519)
+      echo "BLOCKED: private key file staged: $f" >&2; bad=1 ;;
+    .env|.env.*)
+      if [ "$f" != ".env.example" ]; then echo "BLOCKED: environment file staged: $f" >&2; bad=1; fi ;;
+  esac
+  case "$f" in
+    data/clients/*)
+      case "$f" in
+        *.age|data/clients/.gitkeep) ;;
+        *) echo "BLOCKED: only encrypted .age files belong in data/clients/ (staged: $f)" >&2; bad=1 ;;
+      esac ;;
+  esac
+done
+
+# Content scans: private age keys must never be staged, and *.pub must be a single public key.
+for f in $staged; do
+  case "$f" in
+    data/keys/*.pub)
+      if ! git show ":$f" 2>/dev/null | tr -d '\r' | grep -qE '^age1[0-9a-z]+$'; then
+        echo "BLOCKED: $f is not a single valid age public key (age1...)." >&2; bad=1
+      fi ;;
+  esac
+  case "$f" in
+    *.age|*.png|*.jpg|*.jpeg|*.gif|*.ico|*.xlsx|*.docx|*.zip|*.woff2|*.exe) continue ;;
+  esac
+  if git show ":$f" 2>/dev/null | grep -aqE 'AGE-SECRET-KEY-(PQ-)?1'; then
+    echo "BLOCKED: an age private key (AGE-SECRET-KEY-...) appears in staged file: $f" >&2; bad=1
+  fi
+done
+IFS=$old_ifs
+
+if [ "$bad" -ne 0 ]; then
+  echo "" >&2
+  echo "Commit aborted by .githooks/pre-commit. Remove the flagged files from staging." >&2
+  echo "Plaintext working files belong in data/plaintext/ (ignored by git); commit only .age files in data/clients/ and .pub keys in data/keys/." >&2
+  exit 1
+fi
+exit 0

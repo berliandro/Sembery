@@ -1,0 +1,95 @@
+# Porting notes
+
+Sembery reimplements SmartPLS 4's PLS-SEM workflow in Rust. This file records
+how each algorithm maps to the SmartPLS 4 documentation
+(texts/algorithms_en_EN.md in smartpls4.jar and the shipped sample projects),
+which choices were made where the documentation is silent, and which
+approximations remain.
+
+## Architecture
+
+- **pls-core**: data handling, model resolution, PLS estimation (with WPLS and
+  PCA weighting), resampling and prediction, advanced PLS analyses, regression
+  and PROCESS analyses, segmentation, copula correction, GSCA, OrdPLS, CTA-PLS,
+  CB-SEM/CFA and sample-size utilities. No IO or UI dependencies.
+- **pls-io**: project files (JSON), CSV/TXT/Excel/SPSS import with mean
+  replacement or casewise deletion, and report rendering/export (HTML,
+  Markdown, CSV, Excel, Word).
+- **pls-cli** (binary `sembery`): command-line analyses and report export.
+- **pls-gui** (binary `sembery-gui`): egui desktop app redesigned with Material 3
+  / Material You tokens (see [PRODUCT.md](../product/PRODUCT.md) and [DESIGN.md](../design/DESIGN.md)): Overview, Data, Model
+  editor, Results browser, Analysis launcher and Report export views.
+
+## Algorithm mapping
+
+| SmartPLS routine | Sembery module | Notes |
+| --- | --- | --- |
+| PLS (Mode A/B, path/factor/PCA weighting) | `algorithm.rs` | Wold's procedure on standardised indicators with project tolerance and iteration cap. PCA weighting uses the leading principal component of adjacent construct scores as the inner proxy. |
+| Weighted PLS (WPLS) | `weighted.rs` | Sampling weights enter weighted standardisation, covariances, least-squares regressions, R2, VIF, f2, HTMT, reliability and SRMR. |
+| PLSc / PLSc bootstrap | `advanced.rs`, `partials.rs` | rho_A correction of construct correlations and loadings; bootstrap discards inadmissible reliability solutions. |
+| OrdPLS / OrdPLS bootstrap | `ordpls.rs` | Polychoric (two-step ML with bivariate-normal CDF by Gauss-Legendre integration) and polyserial correlations; PLS on a deterministic synthetic sample reproducing the ordinal correlation matrix; bootstrap recomputes the correlations from resampled rows. |
+| Bootstrapping | `resample.rs` | Percentile and bias-corrected intervals plus t/p for direct/indirect/total paths, loadings, weights, alpha/rho_A/rho_C/AVE, HTMT and R2. |
+| Blindfolding | `resample.rs` | Cross-validated communality Q2 (construct scores from remaining indicators) and redundancy Q2 (structural prediction of endogenous construct scores). |
+| PLSpredict / CVPAT / CVPAT comparison | `resample.rs` | k-fold cross-validation, RMSE/MAE/Q2, LM benchmark; paired loss t-test; AIC/BIC Gaussian-loss proxy and Akaike weights for model comparison. |
+| IPMA | `advanced.rs` | Importance from total effects; construct and indicator performance rescaled from a user-supplied theoretical min/max or the observed indicator range. |
+| MGA / bootstrap MGA / MICOM | `advanced.rs`, `partials.rs`, `micom.rs` | Parametric Welch t, permutation test, bootstrap difference intervals and p; MICOM permutation invariance steps. |
+| NCA | `advanced.rs` | CE-FDH step ceiling, CR-FDH OLS line through CE-FDH corner points, CR-LP supporting line maximising the empty area above a non-negative-slope line; permutation p. |
+| CTA-PLS | `cta.rs` | All quartets of reflective candidates with >=4 indicators, three non-redundant tetrads per quartet, bootstrap CI and two-sided bootstrap p, reflective/formative/inconclusive verdict. |
+| FIMIX-PLS | `fimix.rs` | EM mixture over class-specific structural equations (intercepts, slopes, residual variances), multiple random starts, AIC/CAIC/BIC/HQ and normalised entropy; BIC/AIC selection across 1..C. |
+| PLS-POS | `pos.rs` | Deterministic hill-climbing assignment maximising the sum of endogenous R2 (or group-size-weighted R2) with a minimum-group-size safeguard. |
+| PROCESS / regression bootstrap | `process.rs` | Total, mediator and outcome OLS equations with optional standardisation and control variables; bootstrap a*b indirect effects; case-resampling regression bootstrap. |
+| Linear / logistic regression | `advanced.rs`, `logistic.rs` | OLS with classical SEs; Newton-Raphson IRLS logistic regression with Wald z/p, McFadden R2, accuracy and AUC. |
+| Gaussian copula | `copula.rs` | Rank-based normal-score copula term (Phi^-1(F_hat(x))); regression control-function with bootstrapped coefficients; PLS-SEM adds a GC construct per selected path with bootstrapped copula and corrected path coefficients; Cramer-von Mises non-normality statistic. |
+| Moderation / mediation / higher-order | `moderation.rs`, `partials.rs`, `higher_order.rs` | Two-stage product indicator; direct/total/specific indirect effects with bootstrap; two-stage higher-order constructs via library API and CLI `higher-order` with a second-stage ModelSpec JSON file. |
+| GSCA / GSCA bootstrap | `gsca.rs` | Alternating least squares over weights, loadings and paths minimising the combined measurement+structural residual sum of squares with unit-variance components; fit index and bootstrap of paths/loadings/weights. |
+| CB-SEM / CFA / bootstrap / MGA / invariance / model comparison | `cbsem.rs` | Covariance (or mean-and-covariance for invariance) ML with BFGS and numerical gradients; first loading fixed to 1 for identification when a block has >=2 indicators, single-indicator constructs carry zero error; exogenous latent covariances via Cholesky with positive diagonal; endogenous residual variances; full loading matrix supporting cross-loadings and full error covariance matrix supporting correlated residuals (invariance sharing follows loadings/errors); chi2/df/p/CFI/TLI/RMSEA/SRMR/GFI; bootstrap and multigroup bootstrap; configural/metric/scalar/strict invariance with chi-square difference tests; LR/AIC/BIC model comparison. |
+| PCA / sample size | `pca.rs`, `power.rs` | Jacobi eigen decomposition of the correlation matrix; Kock-Hadaya inverse square root method. |
+
+## Deliberate choices and approximations
+
+- Indicators are standardised with the sample standard deviation (n - 1), which
+  reproduces the published corporate reputation reference values.
+- Random draws use `rand_chacha` with caller-supplied seeds, so bootstrap,
+  permutation and EM results are reproducible.
+- Missing values: mean replacement (default) or casewise deletion
+  (`MissingStrategy`), applied by CSV, Excel and SPSS readers.
+- `OrdPLS` computes the ordinal correlation matrix only for model indicators and
+  uses a deterministic synthetic sample (Cholesky factor times normal draws) to
+  feed the existing PLS engine; scores are therefore correlation-structure
+  scores, not original-row scores.
+- `FIMIX-PLS` uses the structural model only (endogenous equations on PLS
+  construct scores), matching the SmartPLS description of heterogeneity in the
+  inner model.
+- `PLS-POS` objective is unweighted sum of R2 or group-size-weighted R2, with a
+  default minimum group size of max(5, n/(4*groups)); SmartPLS exposes
+  `SUM_OF_R_SQUARES`, `SUM_OF_ALL_R_SQUARES` and weighted variants and a local
+  construct option; Sembery optimises across all endogenous constructs.
+- CB-SEM scope: cross-loadings and correlated residual covariances are
+  supported (`CbSemOptions::cross_loadings`, `correlated_residuals`; CLI
+  `--cross-loading`, `--correlated-residual`; GUI fields). Still not modelled:
+  higher-order factors, causal/formative indicator options and FIMIX inside
+  CB-SEM. Basic estimation is covariance-based (mean structure is added for
+  invariance tests). CB-SEM model comparison uses the same data and indicator set.
+- NCA CR-LP is a clean-room supporting-line procedure (not documented as a
+  SmartPLS default ceiling); CE-FDH and CR-FDH follow the SmartPLS documentation.
+- The GUI runs analyses synchronously and writes the same JSON files as the CLI,
+  so either front end can inspect the other's saved results.
+
+## Dependencies added in this pass
+
+- `calamine 0.40` (Excel/ODS import), `ambers 0.6` + `arrow-array 57` (SPSS .sav/.zsav import).
+- `rust_xlsxwriter 0.106` (Excel report export), `zip 9` (Word .docx export).
+- `rfd 0.15.4` (native file dialogs), `image 0.25` png feature (GUI screenshot verification).
+
+## Reproducing checks
+
+Run from `apps/sembery/`:
+
+```sh
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo run -p pls-cli -- run --project examples/corporate_reputation/project.json
+cargo run -p pls-cli -- report --project examples/corporate_reputation/project.json --format all
+cargo run -p pls-gui -- --project examples/corporate_reputation/project.json
+```

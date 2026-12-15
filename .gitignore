@@ -1,0 +1,43 @@
+# --- Rust build artifacts (any Cargo workspace) ---
+**/target/
+
+# --- Client data: plaintext and local working copies never enter git ---
+# Encrypted files live in data/clients/**/*.age and ARE tracked.
+# Public recipient keys live in data/keys/*.pub and ARE tracked.
+# Private keys, plaintext working copies and local config NEVER enter git.
+data/plaintext/
+data/tmp/
+data/private/
+data/keys/*.key
+data/keys/*.txt
+data/keys/private*
+key-path.txt
+*.plain
+
+# --- Private keys, credentials and local secrets: never commit ---
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.ppk
+age-identity*.txt
+/keys/
+/private-keys/
+/secrets/
+.env
+.env.*
+!.env.example
+
+# --- Local tooling / OS noise ---
+node_modules/
+__pycache__/
+.venv/
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

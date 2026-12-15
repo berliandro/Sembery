@@ -1,0 +1,65 @@
+{
+  "target": "CUSL",
+  "points": [
+    {
+      "construct": "COMP",
+      "importance": 0.09092392634812302,
+      "performance": 97.0687984496124
+    },
+    {
+      "construct": "LIKE",
+      "importance": 0.5558973720566253,
+      "performance": 85.94961240310079
+    },
+    {
+      "construct": "CUSA",
+      "importance": 0.5044663084864519,
+      "performance": 100.0
+    }
+  ],
+  "indicators": [
+    {
+      "construct": "COMP",
+      "indicator": "comp_1",
+      "importance": 0.09092392634812302,
+      "performance": 91.2063953488372
+    },
+    {
+      "construct": "COMP",
+      "indicator": "comp_2",
+      "importance": 0.09092392634812302,
+      "performance": 100.0
+    },
+    {
+      "construct": "COMP",
+      "indicator": "comp_3",
+      "importance": 0.09092392634812302,
+      "performance": 100.0
+    },
+    {
+      "construct": "LIKE",
+      "indicator": "like_1",
+      "importance": 0.5558973720566253,
+      "performance": 89.60755813953489
+    },
+    {
+      "construct": "LIKE",
+      "indicator": "like_2",
+      "importance": 0.5558973720566253,
+      "performance": 81.25
+    },
+    {
+      "construct": "LIKE",
+      "indicator": "like_3",
+      "importance": 0.5558973720566253,
+      "performance": 86.99127906976744
+    },
+    {
+      "construct": "CUSA",
+      "indicator": "cusa",
+      "importance": 0.5044663084864519,
+      "performance": 100.0
+    }
+  ],
+  "performance_scale": "theoretical scale [1, 5] (0-100)"
+}

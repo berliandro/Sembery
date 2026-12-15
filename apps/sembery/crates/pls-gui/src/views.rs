@@ -1,0 +1,1616 @@
+//! Model editor view, results browser and analysis launcher.
+
+use eframe::egui::{self, Align, Layout, RichText, ScrollArea, Ui, Vec2};
+use pls_core::advanced::NcaCeiling;
+use pls_core::model::{ConstructSpec, Mode};
+use pls_io::report::{self, ReportSection};
+
+use crate::SemberyApp;
+use crate::View;
+use crate::analysis::{AnalysisKind, humanize};
+use crate::canvas;
+use crate::theme::Palette;
+use crate::widgets::{
+    self, Icon, Tone, banner, danger_button, empty_state, field_label, icon_button,
+    outlined_button, outlined_button_icon, primary_button_icon, render_table, tonal_button_icon,
+};
+
+enum InspectorAction {
+    Rename(String),
+    SetMode(Mode),
+    RemoveIndicator(String),
+    AddIndicator(String),
+    DeleteConstruct,
+    DeletePath(usize),
+    SwapPath(usize),
+    AddConstruct,
+}
+
+impl SemberyApp {
+    // ---------------------------------------------------------------------
+    // Model editor
+    // ---------------------------------------------------------------------
+
+    pub(crate) fn model_view(&mut self, ui: &mut Ui, p: &Palette) {
+        if !self.is_ready() {
+            empty_state(
+                ui,
+                p,
+                Icon::Model,
+                "No model loaded",
+                "Open a project to draw its constructs, indicators and structural paths.",
+            );
+            return;
+        }
+        let available = ui.available_size();
+        let inspector_width = if available.x > 1080.0 { 320.0 } else { 286.0 };
+        let canvas_width = (available.x - inspector_width - 16.0).max(360.0);
+        let mut actions: Vec<canvas::CanvasAction> = Vec::new();
+        let mut toggle_connect = false;
+        let mut auto_layout = false;
+        let mut focus_new = false;
+
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                Vec2::new(canvas_width, available.y),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let connect_label = if self.add_path_mode {
+                            "Cancel connect"
+                        } else {
+                            "Add path"
+                        };
+                        if tonal_button_icon(ui, p, Icon::Connect, connect_label).clicked() {
+                            toggle_connect = true;
+                        }
+                        if outlined_button_icon(ui, p, Icon::Refresh, "Auto layout").clicked() {
+                            auto_layout = true;
+                        }
+                        if outlined_button_icon(ui, p, Icon::Plus, "New construct").clicked() {
+                            focus_new = true;
+                        }
+                        if self.add_path_mode {
+                            let hint = match &self.connect_from {
+                                Some(source) => {
+                                    format!("Click the target construct for {source} (Esc cancels)")
+                                }
+                                None => "Click the source construct (Esc cancels)".to_string(),
+                            };
+                            ui.label(RichText::new(hint).size(12.0).color(p.secondary));
+                        }
+                    });
+                    ui.add_space(8.0);
+                    let Some(project) = self.project.as_mut() else {
+                        return;
+                    };
+                    let result = self.pls_result.as_ref();
+                    let selected_construct = self.selected_construct.as_deref();
+                    let selected_path = self.selected_path;
+                    let connect_from = self.connect_from.as_deref();
+                    let add_path_mode = self.add_path_mode;
+                    actions = canvas::show(
+                        ui,
+                        p,
+                        &project.model.constructs,
+                        &project.model.paths,
+                        &mut project.layout,
+                        result,
+                        selected_construct,
+                        selected_path,
+                        connect_from,
+                        add_path_mode,
+                    );
+                },
+            );
+            ui.add_space(16.0);
+            ui.allocate_ui_with_layout(
+                Vec2::new(inspector_width, available.y),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    ScrollArea::vertical()
+                        .id_salt("inspector_scroll")
+                        .show(ui, |ui| self.inspector(ui, p, focus_new));
+                },
+            );
+        });
+
+        if toggle_connect {
+            self.add_path_mode = !self.add_path_mode;
+            self.connect_from = None;
+        }
+        if auto_layout {
+            if let Some(project) = self.project.as_mut() {
+                project.layout =
+                    canvas::default_layout(&project.model.constructs, &project.model.paths);
+            }
+            self.status = Some((Tone::Info, "Constructs arranged in layers.".into()));
+        }
+        self.handle_canvas_actions(actions);
+    }
+
+    fn inspector(&mut self, ui: &mut Ui, p: &Palette, _focus_new: bool) {
+        let Some(project) = self.project.as_ref() else {
+            return;
+        };
+        let selected_construct = self.selected_construct.clone();
+        let selected_path = self.selected_path;
+        let path_info = selected_path.and_then(|index| {
+            project.model.paths.get(index).map(|path| {
+                (
+                    path.from.clone(),
+                    path.to.clone(),
+                    project.model.paths.len(),
+                )
+            })
+        });
+        let construct_info = selected_construct.as_ref().and_then(|name| {
+            project
+                .model
+                .constructs
+                .iter()
+                .find(|c| &c.name == name)
+                .map(|construct| {
+                    (
+                        construct.name.clone(),
+                        construct.indicators.clone(),
+                        construct.mode,
+                        construct.indicators.len(),
+                    )
+                })
+        });
+        let all_indicators: Vec<String> = project
+            .model
+            .constructs
+            .iter()
+            .flat_map(|construct| construct.indicators.clone())
+            .collect();
+        let available_columns: Vec<String> = self
+            .dataset
+            .as_ref()
+            .map(|dataset| {
+                dataset
+                    .columns
+                    .iter()
+                    .filter(|column| !all_indicators.contains(column))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        let construct_names: Vec<String> = project
+            .model
+            .constructs
+            .iter()
+            .map(|construct| construct.name.clone())
+            .collect();
+        let mut action: Option<InspectorAction> = None;
+
+        if let Some((from, to, path_count)) = path_info {
+            widgets::card(p).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new("Structural path").size(15.0).strong().color(p.on_surface));
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(format!("{from}  →  {to}"))
+                        .size(17.0)
+                        .strong()
+                        .color(p.on_surface),
+                );
+                ui.label(
+                    RichText::new("Path coefficients are estimated by the PLS algorithm. Select a construct on the canvas to edit its indicators or measurement mode.")
+                        .size(12.5)
+                        .color(p.on_surface_variant),
+                );
+                ui.add_space(8.0);
+                ui.horizontal_wrapped(|ui| {
+                    if outlined_button_icon(ui, p, Icon::Refresh, "Swap direction").clicked() {
+                        action = Some(InspectorAction::SwapPath(selected_path.unwrap_or(0)));
+                    }
+                    if danger_button(ui, p, Some(Icon::Trash), "Delete path").clicked() {
+                        action = Some(InspectorAction::DeletePath(selected_path.unwrap_or(0)));
+                    }
+                });
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(format!("{path_count} paths in the model"))
+                        .size(12.0)
+                        .color(p.on_surface_variant),
+                );
+            });
+        } else if let Some((name, indicators, mode, indicator_count)) = construct_info {
+            widgets::card(p).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new("Construct").size(15.0).strong().color(p.on_surface));
+                ui.add_space(4.0);
+                field_label(ui, p, "Name");
+                let response = ui.add(
+                    egui::TextEdit::singleline(&mut self.rename_buffer)
+                        .desired_width(ui.available_width())
+                        .hint_text("Construct name"),
+                );
+                let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
+                if self.rename_buffer.trim() != name && (response.lost_focus() || enter) {
+                    action = Some(InspectorAction::Rename(self.rename_buffer.trim().to_string()));
+                }
+                ui.add_space(6.0);
+                field_label(ui, p, "Measurement mode");
+                ui.horizontal(|ui| {
+                    if widgets::chip(ui, p, "Reflective (Mode A)", mode == Mode::A).clicked() {
+                        action = Some(InspectorAction::SetMode(Mode::A));
+                    }
+                    if widgets::chip(ui, p, "Formative (Mode B)", mode == Mode::B).clicked() {
+                        action = Some(InspectorAction::SetMode(Mode::B));
+                    }
+                });
+                ui.label(
+                    RichText::new(match mode {
+                        Mode::A => "Indicators reflect the construct; weights come from their covariances with the inner proxy.",
+                        Mode::B => "Indicators form the construct; weights come from a multiple regression on the inner proxy.",
+                    })
+                    .size(11.5)
+                    .color(p.on_surface_variant),
+                );
+                ui.add_space(8.0);
+                field_label(ui, p, &format!("Indicators ({indicator_count})"));
+                if indicators.is_empty() {
+                    ui.label(
+                        RichText::new("No indicators yet. Add at least one column below.")
+                            .size(12.5)
+                            .color(p.on_surface_variant),
+                    );
+                }
+                for indicator in &indicators {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(indicator).size(13.0).color(p.on_surface));
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if indicator_count > 1 && icon_button(ui, p, Icon::Close, "Remove indicator").clicked() {
+                                action = Some(InspectorAction::RemoveIndicator(indicator.clone()));
+                            }
+                        });
+                    });
+                }
+                ui.add_space(4.0);
+                egui::ComboBox::from_id_salt("add_indicator_combo")
+                    .selected_text("Add indicator...")
+                    .width(ui.available_width())
+                    .show_ui(ui, |ui| {
+                        if available_columns.is_empty() {
+                            ui.label(RichText::new("All columns are already used.").size(12.0).color(p.on_surface_variant));
+                        }
+                        for column in &available_columns {
+                            if ui.selectable_label(false, column).clicked() {
+                                action = Some(InspectorAction::AddIndicator(column.clone()));
+                            }
+                        }
+                    });
+                if let Some(result) = &self.pls_result {
+                    if let Some(index) = result.construct_names.iter().position(|n| n == &name) {
+                        ui.add_space(10.0);
+                        ui.separator();
+                        ui.add_space(4.0);
+                        field_label(ui, p, "Estimated quality");
+                        let metric = &result.metrics[index];
+                        egui::Grid::new("inspector_quality").spacing([14.0, 4.0]).show(ui, |ui| {
+                            for (label, value) in [
+                                ("Cronbach alpha", metric.alpha),
+                                ("rho_A", metric.rho_a),
+                                ("rho_C", metric.rho_c),
+                                ("AVE", metric.ave),
+                                ("R²", result.r2[index]),
+                            ] {
+                                ui.label(RichText::new(label).size(12.0).color(p.on_surface_variant));
+                                ui.label(RichText::new(format!("{value:.3}")).monospace().size(12.5).color(p.on_surface));
+                                ui.end_row();
+                            }
+                        });
+                    }
+                }
+                ui.add_space(12.0);
+                ui.separator();
+                ui.add_space(6.0);
+                if danger_button(ui, p, Some(Icon::Trash), "Delete construct").clicked() {
+                    action = Some(InspectorAction::DeleteConstruct);
+                }
+            });
+        } else {
+            widgets::card(p).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new("Model builder").size(15.0).strong().color(p.on_surface));
+                ui.label(
+                    RichText::new("Select a construct or a path on the canvas to edit it. New constructs start empty; add indicators afterwards.")
+                        .size(12.5)
+                        .color(p.on_surface_variant),
+                );
+                ui.add_space(6.0);
+                field_label(ui, p, "New construct");
+                let response = ui.add(
+                    egui::TextEdit::singleline(&mut self.new_construct_name)
+                        .desired_width(ui.available_width())
+                        .hint_text("e.g. SATISFACTION"),
+                );
+                let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
+                ui.add_space(4.0);
+                let add_clicked = tonal_button_icon(ui, p, Icon::Plus, "Add construct").clicked();
+                if add_clicked || (enter && response.has_focus()) {
+                    action = Some(InspectorAction::AddConstruct);
+                }
+                ui.add_space(10.0);
+                ui.separator();
+                ui.add_space(4.0);
+                field_label(ui, p, "Model at a glance");
+                ui.label(
+                    RichText::new(format!(
+                        "{} constructs · {} indicators · {} paths",
+                        construct_names.len(),
+                        all_indicators.len(),
+                        project.model.paths.len()
+                    ))
+                    .size(12.5)
+                    .color(p.on_surface_variant),
+                );
+                ui.label(
+                    RichText::new("Drag constructs to rearrange them; positions are saved with the project.")
+                        .size(11.5)
+                        .color(p.on_surface_variant),
+                );
+            });
+        }
+        if let Some(action) = action {
+            self.apply_inspector_action(action);
+        }
+    }
+
+    fn apply_inspector_action(&mut self, action: InspectorAction) {
+        match action {
+            InspectorAction::Rename(new_name) => {
+                let new_name = new_name.trim().to_string();
+                let old_name = self.selected_construct.clone().unwrap_or_default();
+                if new_name.is_empty() {
+                    self.status = Some((Tone::Error, "Construct name cannot be empty.".into()));
+                    self.rename_buffer = old_name;
+                    return;
+                }
+                if new_name == old_name {
+                    return;
+                }
+                let Some(project) = self.project.as_mut() else {
+                    return;
+                };
+                if project.model.constructs.iter().any(|c| c.name == new_name) {
+                    self.status = Some((
+                        Tone::Error,
+                        format!("A construct named {new_name} already exists."),
+                    ));
+                    self.rename_buffer = old_name;
+                    return;
+                }
+                if let Some(construct) = project
+                    .model
+                    .constructs
+                    .iter_mut()
+                    .find(|c| c.name == old_name)
+                {
+                    construct.name = new_name.clone();
+                }
+                for path in project.model.paths.iter_mut() {
+                    if path.from == old_name {
+                        path.from = new_name.clone();
+                    }
+                    if path.to == old_name {
+                        path.to = new_name.clone();
+                    }
+                }
+                if let Some(position) = project.layout.remove(&old_name) {
+                    project.layout.insert(new_name.clone(), position);
+                }
+                self.selected_construct = Some(new_name.clone());
+                self.rename_buffer = new_name.clone();
+                self.status = Some((Tone::Success, format!("Renamed {old_name} to {new_name}.")));
+            }
+            InspectorAction::SetMode(mode) => {
+                if let (Some(project), Some(name)) =
+                    (self.project.as_mut(), self.selected_construct.as_ref())
+                {
+                    if let Some(construct) = project
+                        .model
+                        .constructs
+                        .iter_mut()
+                        .find(|c| &c.name == name)
+                    {
+                        construct.mode = mode;
+                    }
+                }
+            }
+            InspectorAction::RemoveIndicator(indicator) => {
+                if let (Some(project), Some(name)) =
+                    (self.project.as_mut(), self.selected_construct.as_ref())
+                {
+                    if let Some(construct) = project
+                        .model
+                        .constructs
+                        .iter_mut()
+                        .find(|c| &c.name == name)
+                    {
+                        if construct.indicators.len() <= 1 {
+                            self.status = Some((
+                                Tone::Error,
+                                "A construct needs at least one indicator.".into(),
+                            ));
+                        } else {
+                            construct.indicators.retain(|item| item != &indicator);
+                        }
+                    }
+                }
+            }
+            InspectorAction::AddIndicator(column) => {
+                let already_used = self.project.as_ref().is_some_and(|project| {
+                    project
+                        .model
+                        .constructs
+                        .iter()
+                        .any(|construct| construct.indicators.contains(&column))
+                });
+                if already_used {
+                    self.status = Some((
+                        Tone::Error,
+                        format!("{column} is already used by a construct."),
+                    ));
+                    return;
+                }
+                if let (Some(project), Some(name)) =
+                    (self.project.as_mut(), self.selected_construct.as_ref())
+                {
+                    if let Some(construct) = project
+                        .model
+                        .constructs
+                        .iter_mut()
+                        .find(|c| &c.name == name)
+                    {
+                        construct.indicators.push(column);
+                    }
+                }
+            }
+            InspectorAction::DeleteConstruct => {
+                if let (Some(project), Some(name)) =
+                    (self.project.as_mut(), self.selected_construct.clone())
+                {
+                    project.model.constructs.retain(|c| c.name != name);
+                    project
+                        .model
+                        .paths
+                        .retain(|path| path.from != name && path.to != name);
+                    project.layout.remove(&name);
+                    self.selected_construct = None;
+                    self.selected_path = None;
+                    self.rename_buffer.clear();
+                    self.status = Some((
+                        Tone::Success,
+                        format!("Deleted construct {name} and its paths."),
+                    ));
+                }
+            }
+            InspectorAction::DeletePath(index) => {
+                if let Some(project) = self.project.as_mut() {
+                    if index < project.model.paths.len() {
+                        let removed = project.model.paths.remove(index);
+                        self.selected_path = None;
+                        self.status = Some((
+                            Tone::Success,
+                            format!("Deleted path {} → {}.", removed.from, removed.to),
+                        ));
+                    }
+                }
+            }
+            InspectorAction::SwapPath(index) => {
+                if let Some(project) = self.project.as_mut() {
+                    if let Some(path) = project.model.paths.get_mut(index) {
+                        std::mem::swap(&mut path.from, &mut path.to);
+                    }
+                }
+            }
+            InspectorAction::AddConstruct => {
+                let name = self.new_construct_name.trim().to_string();
+                if name.is_empty() {
+                    self.status = Some((
+                        Tone::Error,
+                        "Type a name for the new construct first.".into(),
+                    ));
+                    return;
+                }
+                let Some(project) = self.project.as_mut() else {
+                    return;
+                };
+                if project.model.constructs.iter().any(|c| c.name == name) {
+                    self.status = Some((
+                        Tone::Error,
+                        format!("A construct named {name} already exists."),
+                    ));
+                    return;
+                }
+                project.model.constructs.push(ConstructSpec {
+                    name: name.clone(),
+                    indicators: Vec::new(),
+                    mode: Mode::A,
+                });
+                self.new_construct_name.clear();
+                self.selected_construct = Some(name.clone());
+                self.selected_path = None;
+                self.rename_buffer = name.clone();
+                self.status = Some((
+                    Tone::Info,
+                    format!("Added construct {name}. Add its indicators in the inspector."),
+                ));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Results browser
+    // ---------------------------------------------------------------------
+
+    pub(crate) fn results_view(&mut self, ui: &mut Ui, p: &Palette) {
+        if !self.is_ready() {
+            empty_state(
+                ui,
+                p,
+                Icon::Results,
+                "No project loaded",
+                "Open a project to view its saved results, or run an analysis to create them.",
+            );
+            return;
+        }
+        if self.results.is_empty() {
+            let mut run_clicked = false;
+            let mut launcher_clicked = false;
+            empty_state(
+                ui,
+                p,
+                Icon::Results,
+                "No results yet",
+                "Run the PLS algorithm to estimate the model, or open the analysis launcher for the full SmartPLS family.",
+            );
+            ui.add_space(12.0);
+            ui.vertical_centered(|ui| {
+                ui.horizontal(|ui| {
+                    run_clicked = primary_button_icon(ui, p, Icon::Play, "Run PLS").clicked();
+                    launcher_clicked = outlined_button(ui, p, "Open analysis launcher").clicked();
+                });
+            });
+            if run_clicked {
+                self.run_pls();
+            }
+            if launcher_clicked {
+                self.view = View::Analysis;
+            }
+            return;
+        }
+        let files: Vec<String> = self.results.keys().cloned().collect();
+        if !files.contains(&self.results_file) {
+            self.results_file = files.first().cloned().unwrap_or_default();
+        }
+        let mut select: Option<String> = None;
+        ui.horizontal_wrapped(|ui| {
+            for file in &files {
+                if widgets::chip(ui, p, &humanize(file), *file == self.results_file).clicked() {
+                    select = Some(file.clone());
+                }
+            }
+        });
+        if let Some(file) = select {
+            self.results_file = file;
+        }
+        ui.add_space(8.0);
+        let Some(value) = self.results.get(&self.results_file).cloned() else {
+            return;
+        };
+        let title = humanize(&self.results_file);
+        let heading = if self.results_file == "results.json" {
+            "PLS-SEM results".to_string()
+        } else {
+            title.clone()
+        };
+        let sections: Vec<ReportSection> = if self.results_file == "results.json" {
+            if let Some(result) = &self.pls_result {
+                report::sections_from_pls(&title, result)
+            } else {
+                report::sections_from_json(&title, &value)
+            }
+        } else {
+            report::sections_from_json(&title, &value)
+        };
+        let mut run_clicked = false;
+        let mut export_clicked = false;
+        ScrollArea::vertical()
+            .id_salt("results_scroll")
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(&heading)
+                            .size(18.0)
+                            .strong()
+                            .color(p.on_surface),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if outlined_button(ui, p, "Export report").clicked() {
+                            export_clicked = true;
+                        }
+                        if tonal_button_icon(ui, p, Icon::Play, "Run PLS").clicked() {
+                            run_clicked = true;
+                        }
+                    });
+                });
+                ui.add_space(8.0);
+                if sections.is_empty() {
+                    widgets::card(p).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        let pretty = serde_json::to_string_pretty(&value).unwrap_or_default();
+                        ui.label(
+                            RichText::new(pretty)
+                                .monospace()
+                                .size(12.0)
+                                .color(p.on_surface),
+                        );
+                    });
+                }
+                for (index, section) in sections.iter().enumerate() {
+                    widgets::card(p).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(
+                            RichText::new(&section.title)
+                                .size(15.5)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        if let Some(note) = &section.note {
+                            ui.label(RichText::new(note).size(12.5).color(p.on_surface_variant));
+                        }
+                        ui.add_space(4.0);
+                        render_table(
+                            ui,
+                            p,
+                            &format!("result_table_{index}"),
+                            &section.headers,
+                            &section.rows,
+                            250,
+                        );
+                    });
+                    ui.add_space(12.0);
+                }
+            });
+        if run_clicked {
+            self.run_pls();
+        }
+        if export_clicked {
+            self.view = View::Report;
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Analysis launcher
+    // ---------------------------------------------------------------------
+
+    pub(crate) fn analysis_view(&mut self, ui: &mut Ui, p: &Palette) {
+        if !self.is_ready() {
+            empty_state(
+                ui,
+                p,
+                Icon::Chart,
+                "No project loaded",
+                "Open a project to run PLS-SEM analyses.",
+            );
+            return;
+        }
+        let constructs: Vec<String> = self
+            .project
+            .as_ref()
+            .map(|project| {
+                project
+                    .model
+                    .constructs
+                    .iter()
+                    .map(|c| c.name.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let columns: Vec<String> = self
+            .dataset
+            .as_ref()
+            .map(|dataset| dataset.columns.clone())
+            .unwrap_or_default();
+        let mut run_clicked = false;
+        let mut kind_changed: Option<AnalysisKind> = None;
+        ScrollArea::vertical().id_salt("analysis_scroll").show(ui, |ui| {
+            widgets::card(p).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new("Analysis launcher").size(17.0).strong().color(p.on_surface));
+                ui.label(
+                    RichText::new("Pick an analysis, fill in its parameters and run it. Results are saved beside the project and open in Results.")
+                        .size(13.0)
+                        .color(p.on_surface_variant),
+                );
+                ui.add_space(8.0);
+                let groups = [
+                    "Core PLS & validity",
+                    "Regression, PROCESS & NCA",
+                    "Heterogeneity",
+                    "Estimators & CB-SEM",
+                    "Utilities & comparison",
+                ];
+                for group in groups {
+                    ui.label(RichText::new(group).size(11.0).strong().color(p.on_surface_variant));
+                    ui.horizontal_wrapped(|ui| {
+                        for kind in AnalysisKind::ALL.iter().filter(|kind| kind.group() == group) {
+                            if widgets::chip(ui, p, kind.label(), self.form.kind == *kind).clicked() {
+                                kind_changed = Some(*kind);
+                            }
+                        }
+                    });
+                    ui.add_space(4.0);
+                }
+            });
+            if let Some(kind) = kind_changed {
+                self.form.kind = kind;
+                self.form_error = None;
+            }
+            ui.add_space(14.0);
+            widgets::card(p).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new(self.form.kind.label()).size(17.0).strong().color(p.on_surface));
+                ui.label(RichText::new(self.form.kind.description()).size(13.0).color(p.on_surface_variant));
+                ui.add_space(10.0);
+                self.form_fields(ui, p, &constructs, &columns);
+                ui.add_space(12.0);
+                if let Some(error) = self.form_error.clone() {
+                    banner(ui, p, Tone::Error, &error);
+                    ui.add_space(6.0);
+                }
+                ui.horizontal(|ui| {
+                    if primary_button_icon(ui, p, Icon::Play, "Run analysis").clicked() {
+                        run_clicked = true;
+                    }
+                    ui.label(
+                        RichText::new(format!("Writes {}", self.form.kind.output_file()))
+                            .size(12.0)
+                            .color(p.on_surface_variant),
+                    );
+                });
+            });
+        });
+        if run_clicked {
+            let form = self.form.clone();
+            if let Some(file) = self.run_form(&form) {
+                self.results_file = file;
+                self.view = View::Results;
+            }
+        }
+    }
+
+    fn form_fields(&mut self, ui: &mut Ui, p: &Palette, constructs: &[String], columns: &[String]) {
+        let form = &mut self.form;
+        match form.kind {
+            AnalysisKind::Pls => {
+                ui.label(
+                    RichText::new("Uses the project weighting scheme and convergence settings.")
+                        .size(13.0)
+                        .color(p.on_surface_variant),
+                );
+            }
+            AnalysisKind::Bootstrap => {
+                ui.horizontal_wrapped(|ui| {
+                    number_field(
+                        ui,
+                        p,
+                        "Bootstrap samples",
+                        &mut form.bootstrap_samples,
+                        10,
+                        50000,
+                    );
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::Blindfold => {
+                ui.horizontal_wrapped(|ui| {
+                    number_field(ui, p, "Omission distance", &mut form.distance, 2, 100);
+                });
+            }
+            AnalysisKind::Predict | AnalysisKind::Cvpat => {
+                ui.horizontal_wrapped(|ui| {
+                    number_field(ui, p, "Folds", &mut form.folds, 2, 50);
+                    number_field(ui, p, "Repetitions", &mut form.repetitions, 1, 100);
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::Ipma => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "ipma_target",
+                            "Target construct",
+                            &mut form.target,
+                            constructs,
+                            |s| s.clone(),
+                        );
+                    });
+                    field_group(ui, |ui| {
+                        field_label(ui, p, "Performance scale");
+                        ui.checkbox(
+                            &mut form.use_scale,
+                            RichText::new("Use theoretical min and max")
+                                .size(13.0)
+                                .color(p.on_surface),
+                        );
+                    });
+                    if form.use_scale {
+                        field_group(ui, |ui| {
+                            field_label(ui, p, "Scale minimum");
+                            ui.add(
+                                egui::TextEdit::singleline(&mut form.scale_min)
+                                    .desired_width(110.0),
+                            );
+                        });
+                        field_group(ui, |ui| {
+                            field_label(ui, p, "Scale maximum");
+                            ui.add(
+                                egui::TextEdit::singleline(&mut form.scale_max)
+                                    .desired_width(110.0),
+                            );
+                        });
+                    }
+                });
+            }
+            AnalysisKind::Mga => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "mga_group",
+                            "Group column",
+                            &mut form.group_column,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                    text_field(ui, p, "Group A value", &mut form.group_a);
+                    text_field(ui, p, "Group B value", &mut form.group_b);
+                    number_field(ui, p, "Permutations", &mut form.permutations, 0, 20000);
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+                ui.add_space(4.0);
+                ui.checkbox(
+                    &mut form.run_bootstrap,
+                    RichText::new("Also run bootstrap MGA")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+                if form.run_bootstrap {
+                    ui.horizontal_wrapped(|ui| {
+                        number_field(
+                            ui,
+                            p,
+                            "Bootstrap samples",
+                            &mut form.bootstrap_samples,
+                            10,
+                            50000,
+                        );
+                    });
+                }
+            }
+            AnalysisKind::Plsc => {
+                ui.checkbox(
+                    &mut form.run_bootstrap,
+                    RichText::new("Also run PLSc bootstrap")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+                if form.run_bootstrap {
+                    ui.horizontal_wrapped(|ui| {
+                        number_field(
+                            ui,
+                            p,
+                            "Bootstrap samples",
+                            &mut form.bootstrap_samples,
+                            10,
+                            50000,
+                        );
+                        number_field_u64(ui, p, "Seed", &mut form.seed);
+                    });
+                }
+            }
+            AnalysisKind::Micom => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "micom_group",
+                            "Group column",
+                            &mut form.group_column,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                    number_field(ui, p, "Permutations", &mut form.permutations, 10, 20000);
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::Moderation => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "mod_from",
+                            "Predictor",
+                            &mut form.from,
+                            constructs,
+                            |s| s.clone(),
+                        );
+                    });
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "mod_moderator",
+                            "Moderator",
+                            &mut form.moderator,
+                            constructs,
+                            |s| s.clone(),
+                        );
+                    });
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "mod_to",
+                            "Outcome",
+                            &mut form.to,
+                            constructs,
+                            |s| s.clone(),
+                        );
+                    });
+                });
+            }
+            AnalysisKind::Mediation => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "med_from",
+                            "From construct",
+                            &mut form.from,
+                            constructs,
+                            |s| s.clone(),
+                        );
+                    });
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "med_to",
+                            "To construct",
+                            &mut form.to,
+                            constructs,
+                            |s| s.clone(),
+                        );
+                    });
+                });
+                ui.add_space(4.0);
+                toggle_list(
+                    ui,
+                    p,
+                    "Mediator constructs",
+                    constructs,
+                    &mut form.mediators,
+                );
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    number_field(
+                        ui,
+                        p,
+                        "Bootstrap samples",
+                        &mut form.bootstrap_samples,
+                        10,
+                        50000,
+                    );
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::Cta => {
+                ui.horizontal_wrapped(|ui| {
+                    number_field(
+                        ui,
+                        p,
+                        "Bootstrap samples",
+                        &mut form.bootstrap_samples,
+                        10,
+                        50000,
+                    );
+                    float_field(ui, p, "Significance level", &mut form.alpha, 0.001, 0.2);
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::Fimix => {
+                ui.horizontal_wrapped(|ui| {
+                    number_field(
+                        ui,
+                        p,
+                        if form.select_segments {
+                            "Max segments"
+                        } else {
+                            "Segments"
+                        },
+                        &mut form.segments,
+                        1,
+                        10,
+                    );
+                    number_field(ui, p, "Repetitions", &mut form.repetitions, 1, 100);
+                    number_field(ui, p, "Max iterations", &mut form.max_iterations, 10, 20000);
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+                ui.add_space(4.0);
+                ui.checkbox(
+                    &mut form.select_segments,
+                    RichText::new("Estimate 1..segments and select by BIC/AIC")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+            }
+            AnalysisKind::Pos => {
+                ui.horizontal_wrapped(|ui| {
+                    number_field(ui, p, "Groups", &mut form.groups, 2, 10);
+                    number_field(ui, p, "Repetitions", &mut form.repetitions, 1, 50);
+                    number_field(ui, p, "Max iterations", &mut form.max_iterations, 1, 500);
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+                ui.add_space(4.0);
+                ui.checkbox(
+                    &mut form.weighted,
+                    RichText::new("Weight R² by group size")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+            }
+            AnalysisKind::Weighted => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "wpls_column",
+                            "Weight column",
+                            &mut form.weight_column,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                });
+            }
+            AnalysisKind::Ordpls | AnalysisKind::Gsca => {
+                ui.checkbox(
+                    &mut form.run_bootstrap,
+                    RichText::new("Also run bootstrap")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+                if form.run_bootstrap {
+                    ui.horizontal_wrapped(|ui| {
+                        number_field(
+                            ui,
+                            p,
+                            "Bootstrap samples",
+                            &mut form.bootstrap_samples,
+                            10,
+                            50000,
+                        );
+                        number_field_u64(ui, p, "Seed", &mut form.seed);
+                    });
+                }
+            }
+            AnalysisKind::Cbsem | AnalysisKind::Cfa => {
+                ui.checkbox(
+                    &mut form.raw,
+                    RichText::new("Use raw covariance matrix (unstandardised)")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        field_label(ui, p, "Cross-loadings (indicator=construct)");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut form.cbsem_cross_loadings)
+                                .desired_width(290.0)
+                                .hint_text("e.g. y3=F1, y2=F2"),
+                        );
+                    });
+                    field_group(ui, |ui| {
+                        field_label(ui, p, "Correlated residuals (a=b)");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut form.cbsem_correlated_residuals)
+                                .desired_width(260.0)
+                                .hint_text("e.g. x1=y1"),
+                        );
+                    });
+                });
+                ui.label(
+                    RichText::new(
+                        "Comma-separated pairs. Leave empty for a standard CFA/CB-SEM measurement model.",
+                    )
+                    .size(11.5)
+                    .color(p.on_surface_variant),
+                );
+                ui.add_space(4.0);
+                ui.checkbox(
+                    &mut form.run_bootstrap,
+                    RichText::new("Also run CB-SEM bootstrap")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+                if form.run_bootstrap {
+                    ui.horizontal_wrapped(|ui| {
+                        number_field(
+                            ui,
+                            p,
+                            "Bootstrap samples",
+                            &mut form.bootstrap_samples,
+                            2,
+                            5000,
+                        );
+                        number_field_u64(ui, p, "Seed", &mut form.seed);
+                    });
+                }
+            }
+            AnalysisKind::CbsemMga => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "cbmga_group",
+                            "Group column",
+                            &mut form.group_column,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                    text_field(ui, p, "Group A value", &mut form.group_a);
+                    text_field(ui, p, "Group B value", &mut form.group_b);
+                    number_field(
+                        ui,
+                        p,
+                        "Bootstrap samples",
+                        &mut form.bootstrap_samples,
+                        2,
+                        2000,
+                    );
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::CbsemInvariance => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "cbinv_group",
+                            "Group column",
+                            &mut form.group_column,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                    text_field(ui, p, "Group A value", &mut form.group_a);
+                    text_field(ui, p, "Group B value", &mut form.group_b);
+                });
+                ui.add_space(4.0);
+                ui.checkbox(
+                    &mut form.strict,
+                    RichText::new("Include strict invariance (equal error variances)")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+            }
+            AnalysisKind::CbsemCompare | AnalysisKind::CvpCompare => {
+                field_label(ui, p, "Second project");
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut form.other_project)
+                            .desired_width(460.0)
+                            .hint_text("path to the other project.json"),
+                    );
+                    if outlined_button(ui, p, "Choose file...").clicked() {
+                        if let Some(path) = rfd::FileDialog::new()
+                            .add_filter("Sembery project", &["json"])
+                            .pick_file()
+                        {
+                            form.other_project = path.display().to_string();
+                        }
+                    }
+                });
+                if form.kind == AnalysisKind::CvpCompare {
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        number_field(ui, p, "Folds", &mut form.folds, 2, 50);
+                        number_field(ui, p, "Repetitions", &mut form.repetitions, 1, 100);
+                        number_field_u64(ui, p, "Seed", &mut form.seed);
+                    });
+                }
+            }
+            AnalysisKind::Regression => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "reg_outcome",
+                            "Outcome",
+                            &mut form.outcome,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                });
+                ui.add_space(4.0);
+                toggle_list(ui, p, "Predictors", columns, &mut form.predictors);
+                ui.add_space(4.0);
+                ui.checkbox(
+                    &mut form.run_bootstrap,
+                    RichText::new("Also run regression bootstrap")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+                if form.run_bootstrap {
+                    ui.horizontal_wrapped(|ui| {
+                        number_field(
+                            ui,
+                            p,
+                            "Bootstrap samples",
+                            &mut form.bootstrap_samples,
+                            10,
+                            50000,
+                        );
+                        number_field_u64(ui, p, "Seed", &mut form.seed);
+                    });
+                }
+            }
+            AnalysisKind::Logistic => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "log_outcome",
+                            "Binary outcome",
+                            &mut form.outcome,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                });
+                ui.add_space(4.0);
+                toggle_list(ui, p, "Predictors", columns, &mut form.predictors);
+            }
+            AnalysisKind::Process => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "process_outcome",
+                            "Outcome",
+                            &mut form.outcome,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                });
+                ui.add_space(4.0);
+                toggle_list(ui, p, "Predictors", columns, &mut form.predictors);
+                toggle_list(ui, p, "Mediators", columns, &mut form.mediators);
+                toggle_list(ui, p, "Controls", columns, &mut form.controls);
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.checkbox(
+                        &mut form.standardized,
+                        RichText::new("Standardise variables")
+                            .size(13.0)
+                            .color(p.on_surface),
+                    );
+                    ui.checkbox(
+                        &mut form.no_controls,
+                        RichText::new("Ignore control variables")
+                            .size(13.0)
+                            .color(p.on_surface),
+                    );
+                    number_field(
+                        ui,
+                        p,
+                        "Bootstrap samples",
+                        &mut form.bootstrap_samples,
+                        10,
+                        50000,
+                    );
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::Nca => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "nca_cause",
+                            "Cause column",
+                            &mut form.cause,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "nca_outcome",
+                            "Outcome column",
+                            &mut form.outcome,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "nca_ceiling",
+                            "Ceiling line",
+                            &mut form.ceiling,
+                            &[NcaCeiling::CeFdh, NcaCeiling::CrFdh, NcaCeiling::CrLp],
+                            |value| value.label().to_string(),
+                        );
+                    });
+                    number_field(ui, p, "Permutations", &mut form.permutations, 0, 20000);
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::CopulaRegression => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "cop_outcome",
+                            "Outcome",
+                            &mut form.outcome,
+                            columns,
+                            |s| s.clone(),
+                        );
+                    });
+                });
+                ui.add_space(4.0);
+                toggle_list(ui, p, "Predictors", columns, &mut form.predictors);
+                let predictor_options = form.predictors.clone();
+                toggle_list(
+                    ui,
+                    p,
+                    "Endogenous predictors (copula terms)",
+                    &predictor_options,
+                    &mut form.endogenous,
+                );
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    number_field(
+                        ui,
+                        p,
+                        "Bootstrap samples",
+                        &mut form.bootstrap_samples,
+                        10,
+                        50000,
+                    );
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::CopulaPls => {
+                ui.horizontal_wrapped(|ui| {
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "cop_from",
+                            "Endogenous predictor",
+                            &mut form.from,
+                            constructs,
+                            |s| s.clone(),
+                        );
+                    });
+                    field_group(ui, |ui| {
+                        widgets::labeled_combo(
+                            ui,
+                            p,
+                            "cop_to",
+                            "Target construct",
+                            &mut form.to,
+                            constructs,
+                            |s| s.clone(),
+                        );
+                    });
+                    number_field(
+                        ui,
+                        p,
+                        "Bootstrap samples",
+                        &mut form.bootstrap_samples,
+                        10,
+                        50000,
+                    );
+                    number_field_u64(ui, p, "Seed", &mut form.seed);
+                });
+            }
+            AnalysisKind::Pca => {
+                ui.horizontal_wrapped(|ui| {
+                    number_field(
+                        ui,
+                        p,
+                        "Components (0 = all)",
+                        &mut form.components,
+                        0,
+                        columns.len().max(1),
+                    );
+                });
+            }
+            AnalysisKind::HigherOrder => {
+                ui.checkbox(
+                    &mut form.higher_order_use_file,
+                    RichText::new("Load second-stage ModelSpec from a JSON file")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+                ui.add_space(4.0);
+                if form.higher_order_use_file {
+                    field_label(ui, p, "Second-stage ModelSpec JSON");
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut form.higher_order_spec_file)
+                                .desired_width(460.0)
+                                .hint_text("path to second_stage_model.json"),
+                        );
+                        if outlined_button(ui, p, "Choose file...").clicked() {
+                            if let Some(path) = rfd::FileDialog::new()
+                                .add_filter("ModelSpec JSON", &["json"])
+                                .pick_file()
+                            {
+                                form.higher_order_spec_file = path.display().to_string();
+                            }
+                        }
+                    });
+                    ui.label(
+                        RichText::new("The file lists constructs and paths; first-stage construct names are used as indicators.")
+                            .size(12.0)
+                            .color(p.on_surface_variant),
+                    );
+                } else {
+                    ui.horizontal_wrapped(|ui| {
+                        field_group(ui, |ui| {
+                            field_label(ui, p, "Higher-order construct name");
+                            ui.add(
+                                egui::TextEdit::singleline(&mut form.higher_order_name)
+                                    .desired_width(200.0)
+                                    .hint_text("e.g. HIGHER_ORDER"),
+                            );
+                        });
+                        field_group(ui, |ui| {
+                            widgets::labeled_combo(
+                                ui,
+                                p,
+                                "ho_outcome",
+                                "Outcome construct",
+                                &mut form.higher_order_outcome,
+                                constructs,
+                                |s| s.clone(),
+                            );
+                        });
+                    });
+                    ui.add_space(4.0);
+                    toggle_list(
+                        ui,
+                        p,
+                        "Indicators of the higher-order construct (first-stage constructs)",
+                        constructs,
+                        &mut form.higher_order_indicators,
+                    );
+                    ui.label(
+                        RichText::new("Second stage: one higher-order construct (reflective) predicting a single-indicator outcome construct.")
+                            .size(12.0)
+                            .color(p.on_surface_variant),
+                    );
+                }
+            }
+            AnalysisKind::Power => {
+                ui.horizontal_wrapped(|ui| {
+                    float_field(
+                        ui,
+                        p,
+                        "Expected path coefficient",
+                        &mut form.path,
+                        0.01,
+                        0.99,
+                    );
+                    float_field(ui, p, "Alpha", &mut form.alpha, 0.001, 0.2);
+                    float_field(ui, p, "Power", &mut form.power, 0.5, 0.999);
+                });
+                ui.add_space(4.0);
+                ui.checkbox(
+                    &mut form.two_tailed,
+                    RichText::new("Two-tailed test")
+                        .size(13.0)
+                        .color(p.on_surface),
+                );
+            }
+        }
+    }
+}
+
+fn field_group(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    ui.vertical(|ui| {
+        ui.set_width(230.0);
+        add(ui);
+    });
+}
+
+fn number_field(ui: &mut Ui, p: &Palette, label: &str, value: &mut usize, min: usize, max: usize) {
+    ui.vertical(|ui| {
+        ui.set_width(140.0);
+        field_label(ui, p, label);
+        ui.add(egui::DragValue::new(value).range(min..=max).speed(1.0));
+    });
+}
+
+fn number_field_u64(ui: &mut Ui, p: &Palette, label: &str, value: &mut u64) {
+    ui.vertical(|ui| {
+        ui.set_width(140.0);
+        field_label(ui, p, label);
+        ui.add(egui::DragValue::new(value).speed(1.0));
+    });
+}
+
+fn float_field(ui: &mut Ui, p: &Palette, label: &str, value: &mut f64, min: f64, max: f64) {
+    ui.vertical(|ui| {
+        ui.set_width(160.0);
+        field_label(ui, p, label);
+        ui.add(egui::DragValue::new(value).range(min..=max).speed(0.005));
+    });
+}
+
+fn text_field(ui: &mut Ui, p: &Palette, label: &str, value: &mut String) {
+    ui.vertical(|ui| {
+        ui.set_width(120.0);
+        field_label(ui, p, label);
+        ui.add(egui::TextEdit::singleline(value).desired_width(100.0));
+    });
+}
+
+fn toggle_list(
+    ui: &mut Ui,
+    p: &Palette,
+    label: &str,
+    options: &[String],
+    selected: &mut Vec<String>,
+) {
+    ui.vertical(|ui| {
+        field_label(ui, p, label);
+        ui.horizontal_wrapped(|ui| {
+            for option in options {
+                let active = selected.contains(option);
+                if widgets::chip(ui, p, option, active).clicked() {
+                    if active {
+                        selected.retain(|item| item != option);
+                    } else {
+                        selected.push(option.clone());
+                    }
+                }
+            }
+        });
+    });
+}

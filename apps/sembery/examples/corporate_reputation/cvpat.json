@@ -1,0 +1,24 @@
+{
+  "folds": 10,
+  "repetitions": 3,
+  "model_loss": 0.35439134974862596,
+  "benchmark_loss": 0.3619160979623534,
+  "difference": 0.007524748213727081,
+  "t": 2.595227765581496,
+  "df": 343,
+  "p_value": 0.004929400295054287,
+  "constructs": [
+    {
+      "construct": "CUSA",
+      "model_loss": 0.24637644297639147,
+      "benchmark_loss": 0.24440912114475533,
+      "difference": -0.001967321831636143
+    },
+    {
+      "construct": "CUSL",
+      "model_loss": 0.3903963186727042,
+      "benchmark_loss": 0.40108509023488603,
+      "difference": 0.010688771562181842
+    }
+  ]
+}

@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corporate Reputation (PLS-SEM primer) - Sembery report</title>
+<style>
+body{margin:0;background:#f7f8fa;color:#111827;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;line-height:1.45}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1rem 2.5rem}
+h1{font-size:1.75rem;line-height:1.2;margin:0 0 1.25rem;color:#111827}
+h2{color:#1a56db;font-size:1.2rem;margin:0 0 .75rem}
+.card{background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:1.25rem;margin:0 0 1rem;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font-weight:600;color:#374151}
+th,td{padding:.45rem .7rem;border-bottom:1px solid #eef0f3;vertical-align:top}
+tbody tr:last-child td{border-bottom:none}
+.note{color:#6b7280;font-size:.9rem;margin:.6rem 0 0}
+.footer{color:#6b7280;text-align:center;font-size:.85rem;padding:0 1rem 2rem}
+@media print{body{background:#ffffff}.container{max-width:none}.card{box-shadow:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<main class="container">
+<h1>Corporate Reputation (PLS-SEM primer) - Sembery report</h1>
+<section class="card">
+<h2>Model fit</h2>
+<p class="note">SRMR: 0.074; converged: true; iterations: 5</p>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>SRMR</td><td>0.074</td></tr>
+<tr><td>Converged</td><td>true</td></tr>
+<tr><td>Iterations</td><td>5</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Validity and reliability</h2>
+<table>
+<thead><tr><th>Construct</th><th>Mode</th><th>Cronbach alpha</th><th>rho_A</th><th>rho_C</th><th>AVE</th><th>R2</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>A</td><td>0.776</td><td>0.832</td><td>0.865</td><td>0.681</td><td>0.000</td></tr>
+<tr><td>LIKE</td><td>A</td><td>0.831</td><td>0.836</td><td>0.899</td><td>0.747</td><td>0.000</td></tr>
+<tr><td>CUSA</td><td>A</td><td>1.000</td><td>1.000</td><td>1.000</td><td>1.000</td><td>0.295</td></tr>
+<tr><td>CUSL</td><td>A</td><td>0.831</td><td>0.839</td><td>0.899</td><td>0.748</td><td>0.562</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Path coefficients</h2>
+<table>
+<thead><tr><th>From</th><th>To</th><th>Direct</th><th>Indirect</th><th>Total</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>CUSA</td><td>0.162</td><td>0.000</td><td>0.162</td></tr>
+<tr><td>COMP</td><td>CUSL</td><td>0.009</td><td>0.082</td><td>0.091</td></tr>
+<tr><td>LIKE</td><td>CUSA</td><td>0.424</td><td>0.000</td><td>0.424</td></tr>
+<tr><td>LIKE</td><td>CUSL</td><td>0.342</td><td>0.214</td><td>0.556</td></tr>
+<tr><td>CUSA</td><td>CUSL</td><td>0.504</td><td>0.000</td><td>0.504</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Fornell-Larcker criterion</h2>
+<table>
+<thead><tr><th>Construct</th><th>COMP</th><th>LIKE</th><th>CUSA</th><th>CUSL</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>0.825</td><td>0.645</td><td>0.436</td><td>0.450</td></tr>
+<tr><td>LIKE</td><td>0.645</td><td>0.864</td><td>0.528</td><td>0.615</td></tr>
+<tr><td>CUSA</td><td>0.436</td><td>0.528</td><td>1.000</td><td>0.689</td></tr>
+<tr><td>CUSL</td><td>0.450</td><td>0.615</td><td>0.689</td><td>0.865</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>HTMT</h2>
+<table>
+<thead><tr><th>Construct</th><th>COMP</th><th>LIKE</th><th>CUSA</th><th>CUSL</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>1.000</td><td>0.780</td><td>0.000</td><td>0.532</td></tr>
+<tr><td>LIKE</td><td>0.780</td><td>1.000</td><td>0.000</td><td>0.737</td></tr>
+<tr><td>CUSA</td><td>0.000</td><td>0.000</td><td>1.000</td><td>0.000</td></tr>
+<tr><td>CUSL</td><td>0.532</td><td>0.737</td><td>0.000</td><td>1.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Outer weights and loadings</h2>
+<table>
+<thead><tr><th>Construct</th><th>Indicator</th><th>Weight</th><th>Loading</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>comp_1</td><td>0.536</td><td>0.858</td></tr>
+<tr><td>COMP</td><td>comp_2</td><td>0.340</td><td>0.798</td></tr>
+<tr><td>COMP</td><td>comp_3</td><td>0.328</td><td>0.818</td></tr>
+<tr><td>LIKE</td><td>like_1</td><td>0.418</td><td>0.879</td></tr>
+<tr><td>LIKE</td><td>like_2</td><td>0.378</td><td>0.870</td></tr>
+<tr><td>LIKE</td><td>like_3</td><td>0.360</td><td>0.843</td></tr>
+<tr><td>CUSA</td><td>cusa</td><td>1.000</td><td>1.000</td></tr>
+<tr><td>CUSL</td><td>cusl_1</td><td>0.369</td><td>0.833</td></tr>
+<tr><td>CUSL</td><td>cusl_2</td><td>0.420</td><td>0.917</td></tr>
+<tr><td>CUSL</td><td>cusl_3</td><td>0.365</td><td>0.843</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Bootstrap: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>samples</td><td>200</td></tr>
+<tr><td>successful</td><td>200</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Bootstrap: Htmt</h2>
+<table>
+<thead><tr><th>construct_a</th><th>construct_b</th><th>summary</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>LIKE</td><td>{&quot;bias&quot;:0.00323866963380004,&quot;ci_high&quot;:0.8519918117602692,&quot;ci_low&quot;:0.7016695191844874,&quot;estimate&quot;:0.7797567142878261,&quot;mean</td></tr>
+<tr><td>COMP</td><td>CUSA</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:0.0,&quot;ci_low&quot;:0.0,&quot;estimate&quot;:0.0,&quot;mean&quot;:0.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td></tr>
+<tr><td>COMP</td><td>CUSL</td><td>{&quot;bias&quot;:0.002576943337848525,&quot;ci_high&quot;:0.6225770397529229,&quot;ci_low&quot;:0.4211906335063853,&quot;estimate&quot;:0.532490967933289,&quot;mean</td></tr>
+<tr><td>LIKE</td><td>CUSA</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:0.0,&quot;ci_low&quot;:0.0,&quot;estimate&quot;:0.0,&quot;mean&quot;:0.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td></tr>
+<tr><td>LIKE</td><td>CUSL</td><td>{&quot;bias&quot;:0.0028589683164570445,&quot;ci_high&quot;:0.7998273127794636,&quot;ci_low&quot;:0.6387785759311464,&quot;estimate&quot;:0.7366659395024966,&quot;me</td></tr>
+<tr><td>CUSA</td><td>CUSL</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:0.0,&quot;ci_low&quot;:0.0,&quot;estimate&quot;:0.0,&quot;mean&quot;:0.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Bootstrap: Loadings</h2>
+<table>
+<thead><tr><th>construct</th><th>indicator</th><th>summary</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>comp_1</td><td>{&quot;bias&quot;:0.003887804024107933,&quot;ci_high&quot;:0.8813446311145654,&quot;ci_low&quot;:0.821739367504246,&quot;estimate&quot;:0.8577187936126793,&quot;mean</td></tr>
+<tr><td>COMP</td><td>comp_2</td><td>{&quot;bias&quot;:-0.0039479434806249936,&quot;ci_high&quot;:0.852870034991736,&quot;ci_low&quot;:0.7492577427422924,&quot;estimate&quot;:0.7984525544909884,&quot;me</td></tr>
+<tr><td>COMP</td><td>comp_3</td><td>{&quot;bias&quot;:-0.0023095238961183817,&quot;ci_high&quot;:0.8626692902285334,&quot;ci_low&quot;:0.7299354674614317,&quot;estimate&quot;:0.8176410781365991,&quot;m</td></tr>
+<tr><td>LIKE</td><td>like_1</td><td>{&quot;bias&quot;:0.0010301105672628763,&quot;ci_high&quot;:0.902218342645412,&quot;ci_low&quot;:0.8354477726506391,&quot;estimate&quot;:0.8793263263500012,&quot;mea</td></tr>
+<tr><td>LIKE</td><td>like_2</td><td>{&quot;bias&quot;:0.0004355445797844526,&quot;ci_high&quot;:0.8998331426708821,&quot;ci_low&quot;:0.8246966007237845,&quot;estimate&quot;:0.8702392872411344,&quot;me</td></tr>
+<tr><td>LIKE</td><td>like_3</td><td>{&quot;bias&quot;:-0.0009170406183502956,&quot;ci_high&quot;:0.8778180520888199,&quot;ci_low&quot;:0.7933573145718948,&quot;estimate&quot;:0.8430364357509991,&quot;m</td></tr>
+<tr><td>CUSA</td><td>cusa</td><td>{&quot;bias&quot;:-2.220446049250313e-16,&quot;ci_high&quot;:1.0000000000000022,&quot;ci_low&quot;:0.999999999999998,&quot;estimate&quot;:1.0000000000000002,&quot;me</td></tr>
+<tr><td>CUSL</td><td>cusl_1</td><td>{&quot;bias&quot;:-0.001347013218522264,&quot;ci_high&quot;:0.869920654920117,&quot;ci_low&quot;:0.7833630695967191,&quot;estimate&quot;:0.8328271905693103,&quot;mea</td></tr>
+<tr><td>CUSL</td><td>cusl_2</td><td>{&quot;bias&quot;:-0.0003576066914585674,&quot;ci_high&quot;:0.9357781439438452,&quot;ci_low&quot;:0.8897451775353257,&quot;estimate&quot;:0.9172731945776964,&quot;m</td></tr>
+<tr><td>CUSL</td><td>cusl_3</td><td>{&quot;bias&quot;:-0.002680687916290281,&quot;ci_high&quot;:0.8818214074971982,&quot;ci_low&quot;:0.7804020736166459,&quot;estimate&quot;:0.8427695282424013,&quot;me</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Bootstrap: Metrics</h2>
+<table>
+<thead><tr><th>alpha</th><th>ave</th><th>construct</th><th>rho_a</th><th>rho_c</th></tr></thead>
+<tbody>
+<tr><td>{&quot;bias&quot;:0.0008336742575383305,&quot;ci_high&quot;:0.8197018613540612,&quot;ci_low&quot;:0.7286287048083464,&quot;estimate&quot;:0.7760282730392509,&quot;me</td><td>{&quot;bias&quot;:-0.0004323465583512265,&quot;ci_high&quot;:0.7291779335917726,&quot;ci_low&quot;:0.6248050421629894,&quot;estimate&quot;:0.680581647781985,&quot;me</td><td>COMP</td><td>{&quot;bias&quot;:0.014143446785873317,&quot;ci_high&quot;:0.8856118698930221,&quot;ci_low&quot;:0.7607342850803904,&quot;estimate&quot;:0.8318793120730344,&quot;mea</td><td>{&quot;bias&quot;:-0.0007038101296237276,&quot;ci_high&quot;:0.8916174364014897,&quot;ci_low&quot;:0.8348367623716839,&quot;estimate&quot;:0.8646150531746245,&quot;m</td></tr>
+<tr><td>{&quot;bias&quot;:0.0002328247092460156,&quot;ci_high&quot;:0.8643906544403592,&quot;ci_low&quot;:0.7941924823462214,&quot;estimate&quot;:0.8309866384202821,&quot;me</td><td>{&quot;bias&quot;:0.0006795223372395576,&quot;ci_high&quot;:0.7862126366503907,&quot;ci_low&quot;:0.7080064680331558,&quot;estimate&quot;:0.747080545757965,&quot;mea</td><td>LIKE</td><td>{&quot;bias&quot;:0.0034996557471850265,&quot;ci_high&quot;:0.8651137804316367,&quot;ci_low&quot;:0.7835983679086354,&quot;estimate&quot;:0.8360572903982849,&quot;me</td><td>{&quot;bias&quot;:0.00014363122721694488,&quot;ci_high&quot;:0.916877924315478,&quot;ci_low&quot;:0.8790702409398604,&quot;estimate&quot;:0.8985663776708586,&quot;me</td></tr>
+<tr><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:1.0,&quot;ci_low&quot;:1.0,&quot;estimate&quot;:1.0,&quot;mean&quot;:1.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td><td>{&quot;bias&quot;:-4.440892098500626e-16,&quot;ci_high&quot;:1.0000000000000044,&quot;ci_low&quot;:0.9999999999999958,&quot;estimate&quot;:1.0000000000000004,&quot;m</td><td>CUSA</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:1.0,&quot;ci_low&quot;:1.0,&quot;estimate&quot;:1.0,&quot;mean&quot;:1.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:1.0,&quot;ci_low&quot;:1.0,&quot;estimate&quot;:1.0,&quot;mean&quot;:1.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td></tr>
+<tr><td>{&quot;bias&quot;:-0.0025475331554417613,&quot;ci_high&quot;:0.8746945702095796,&quot;ci_low&quot;:0.782566308578591,&quot;estimate&quot;:0.8309881695840404,&quot;me</td><td>{&quot;bias&quot;:-0.002047600028896368,&quot;ci_high&quot;:0.8000912146702875,&quot;ci_low&quot;:0.6982303776687063,&quot;estimate&quot;:0.7484172401920874,&quot;me</td><td>CUSL</td><td>{&quot;bias&quot;:-0.0005443817166576048,&quot;ci_high&quot;:0.8707771025831058,&quot;ci_low&quot;:0.7942258934091009,&quot;estimate&quot;:0.8390415081583812,&quot;m</td><td>{&quot;bias&quot;:-0.0012456651235416285,&quot;ci_high&quot;:0.9230198848626344,&quot;ci_low&quot;:0.8738114593233948,&quot;estimate&quot;:0.8990670939514809,&quot;m</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Bootstrap: Paths</h2>
+<table>
+<thead><tr><th>direct</th><th>from</th><th>indirect</th><th>to</th><th>total</th></tr></thead>
+<tbody>
+<tr><td>{&quot;bias&quot;:-0.0005871936967873082,&quot;ci_high&quot;:0.26739768124769864,&quot;ci_low&quot;:0.027700420448294297,&quot;estimate&quot;:0.1620512249090520</td><td>COMP</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:0.0,&quot;ci_low&quot;:0.0,&quot;estimate&quot;:0.0,&quot;mean&quot;:0.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td><td>CUSA</td><td>{&quot;bias&quot;:-0.0005871936967873082,&quot;ci_high&quot;:0.26739768124769864,&quot;ci_low&quot;:0.027700420448294297,&quot;estimate&quot;:0.1620512249090520</td></tr>
+<tr><td>{&quot;bias&quot;:0.0007851738393043761,&quot;ci_high&quot;:0.5389333425693618,&quot;ci_low&quot;:0.3159647889440917,&quot;estimate&quot;:0.4238696061049236,&quot;me</td><td>LIKE</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:0.0,&quot;ci_low&quot;:0.0,&quot;estimate&quot;:0.0,&quot;mean&quot;:0.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td><td>CUSA</td><td>{&quot;bias&quot;:0.0007851738393043761,&quot;ci_high&quot;:0.5389333425693618,&quot;ci_low&quot;:0.3159647889440917,&quot;estimate&quot;:0.4238696061049236,&quot;me</td></tr>
+<tr><td>{&quot;bias&quot;:0.002372376701433941,&quot;ci_high&quot;:0.09591121794428518,&quot;ci_low&quot;:-0.1150719101301382,&quot;estimate&quot;:0.009174543132545772,</td><td>COMP</td><td>{&quot;bias&quot;:-0.0001779769411696247,&quot;ci_high&quot;:0.13955028888782803,&quot;ci_low&quot;:0.020483247539404795,&quot;estimate&quot;:0.0817493832155772</td><td>CUSL</td><td>{&quot;bias&quot;:0.0021943997602642956,&quot;ci_high&quot;:0.19921793463664672,&quot;ci_low&quot;:-0.060112908768040825,&quot;estimate&quot;:0.0909239263481230</td></tr>
+<tr><td>{&quot;bias&quot;:0.001265324676159918,&quot;ci_high&quot;:0.4564000629728655,&quot;ci_low&quot;:0.24095878716981128,&quot;estimate&quot;:0.342069436585268,&quot;mea</td><td>LIKE</td><td>{&quot;bias&quot;:0.0004572948275603228,&quot;ci_high&quot;:0.2852391497254534,&quot;ci_low&quot;:0.15121687702908704,&quot;estimate&quot;:0.21382793547135728,&quot;</td><td>CUSL</td><td>{&quot;bias&quot;:0.001722619503720102,&quot;ci_high&quot;:0.6736119184607219,&quot;ci_low&quot;:0.4306976696400449,&quot;estimate&quot;:0.5558973720566253,&quot;mea</td></tr>
+<tr><td>{&quot;bias&quot;:-0.00002612685430458672,&quot;ci_high&quot;:0.5707144795232856,&quot;ci_low&quot;:0.4151088669394819,&quot;estimate&quot;:0.5044663084864519,&quot;</td><td>CUSA</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:0.0,&quot;ci_low&quot;:0.0,&quot;estimate&quot;:0.0,&quot;mean&quot;:0.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td><td>CUSL</td><td>{&quot;bias&quot;:-0.00002612685430458672,&quot;ci_high&quot;:0.5707144795232856,&quot;ci_low&quot;:0.4151088669394819,&quot;estimate&quot;:0.5044663084864519,&quot;</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Bootstrap: R2</h2>
+<table>
+<thead><tr><th>construct</th><th>summary</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:0.0,&quot;ci_low&quot;:0.0,&quot;estimate&quot;:0.0,&quot;mean&quot;:0.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td></tr>
+<tr><td>LIKE</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:0.0,&quot;ci_low&quot;:0.0,&quot;estimate&quot;:0.0,&quot;mean&quot;:0.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td></tr>
+<tr><td>CUSA</td><td>{&quot;bias&quot;:0.004647709419543289,&quot;ci_high&quot;:0.3928163538164383,&quot;ci_low&quot;:0.20950079815737055,&quot;estimate&quot;:0.2945678778803904,&quot;me</td></tr>
+<tr><td>CUSL</td><td>{&quot;bias&quot;:0.007829493516947172,&quot;ci_high&quot;:0.6146686228426843,&quot;ci_low&quot;:0.459954983396185,&quot;estimate&quot;:0.5620387600003861,&quot;mean</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Bootstrap: Weights</h2>
+<table>
+<thead><tr><th>construct</th><th>indicator</th><th>summary</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>comp_1</td><td>{&quot;bias&quot;:0.006803096002987896,&quot;ci_high&quot;:0.6163796745386648,&quot;ci_low&quot;:0.4629426939999197,&quot;estimate&quot;:0.5361266541767651,&quot;mea</td></tr>
+<tr><td>COMP</td><td>comp_2</td><td>{&quot;bias&quot;:-0.006254819604437634,&quot;ci_high&quot;:0.4064055514176544,&quot;ci_low&quot;:0.2931695056694726,&quot;estimate&quot;:0.34038658727294974,&quot;m</td></tr>
+<tr><td>COMP</td><td>comp_3</td><td>{&quot;bias&quot;:-0.0028011741082814567,&quot;ci_high&quot;:0.3839138871966965,&quot;ci_low&quot;:0.26186048912568805,&quot;estimate&quot;:0.3282266021234689,&quot;</td></tr>
+<tr><td>LIKE</td><td>like_1</td><td>{&quot;bias&quot;:0.000091749683720721,&quot;ci_high&quot;:0.45672858590845106,&quot;ci_low&quot;:0.37732880794632495,&quot;estimate&quot;:0.418423277867762,&quot;me</td></tr>
+<tr><td>LIKE</td><td>like_2</td><td>{&quot;bias&quot;:0.0009967527882403515,&quot;ci_high&quot;:0.4126464527233282,&quot;ci_low&quot;:0.3384575681199176,&quot;estimate&quot;:0.3778578872676509,&quot;me</td></tr>
+<tr><td>LIKE</td><td>like_3</td><td>{&quot;bias&quot;:-0.001996792629551658,&quot;ci_high&quot;:0.4012104474124142,&quot;ci_low&quot;:0.3234378099147977,&quot;estimate&quot;:0.35970286082455843,&quot;m</td></tr>
+<tr><td>CUSA</td><td>cusa</td><td>{&quot;bias&quot;:-1.3322676295501878e-15,&quot;ci_high&quot;:1.0000000000000049,&quot;ci_low&quot;:0.9999999999999988,&quot;estimate&quot;:1.000000000000001,&quot;m</td></tr>
+<tr><td>CUSL</td><td>cusl_1</td><td>{&quot;bias&quot;:0.0007143447295139271,&quot;ci_high&quot;:0.3980722504386162,&quot;ci_low&quot;:0.33891914832791487,&quot;estimate&quot;:0.3686665067174482,&quot;m</td></tr>
+<tr><td>CUSL</td><td>cusl_2</td><td>{&quot;bias&quot;:0.0012282042439470953,&quot;ci_high&quot;:0.44875857194213264,&quot;ci_low&quot;:0.39401133454934906,&quot;estimate&quot;:0.42021128754988846,</td></tr>
+<tr><td>CUSL</td><td>cusl_3</td><td>{&quot;bias&quot;:-0.0004406702453118028,&quot;ci_high&quot;:0.3933928425441933,&quot;ci_low&quot;:0.333356298519021,&quot;estimate&quot;:0.3648873725493323,&quot;me</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Blindfold: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>omission_distance</td><td>7</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Blindfold: Constructs</h2>
+<table>
+<thead><tr><th>construct</th><th>q2</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>0.355</td></tr>
+<tr><td>LIKE</td><td>0.467</td></tr>
+<tr><td>CUSA</td><td>0.000</td></tr>
+<tr><td>CUSL</td><td>0.478</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Blindfold: Indicators</h2>
+<table>
+<thead><tr><th>construct</th><th>indicator</th><th>q2</th><th>sse</th><th>sso</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>comp_1</td><td>0.280</td><td>508.606</td><td>706.439</td></tr>
+<tr><td>COMP</td><td>comp_2</td><td>0.367</td><td>411.619</td><td>650.035</td></tr>
+<tr><td>COMP</td><td>comp_3</td><td>0.418</td><td>425.860</td><td>731.209</td></tr>
+<tr><td>LIKE</td><td>like_1</td><td>0.471</td><td>435.557</td><td>823.555</td></tr>
+<tr><td>LIKE</td><td>like_2</td><td>0.489</td><td>599.789</td><td>1174.500</td></tr>
+<tr><td>LIKE</td><td>like_3</td><td>0.443</td><td>670.948</td><td>1203.858</td></tr>
+<tr><td>CUSA</td><td>cusa</td><td>0.000</td><td>472.525</td><td>472.525</td></tr>
+<tr><td>CUSL</td><td>cusl_1</td><td>0.410</td><td>460.741</td><td>780.323</td></tr>
+<tr><td>CUSL</td><td>cusl_2</td><td>0.567</td><td>447.985</td><td>1034.012</td></tr>
+<tr><td>CUSL</td><td>cusl_3</td><td>0.436</td><td>526.494</td><td>933.472</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Blindfold: Redundancy</h2>
+<table>
+<thead><tr><th>construct</th><th>q2</th></tr></thead>
+<tbody>
+<tr><td>CUSA</td><td>0.283</td></tr>
+<tr><td>CUSL</td><td>0.419</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Blindfold: Redundancy Indicators</h2>
+<table>
+<thead><tr><th>construct</th><th>indicator</th><th>q2</th><th>sse</th><th>sso</th></tr></thead>
+<tbody>
+<tr><td>CUSA</td><td>cusa</td><td>0.283</td><td>338.885</td><td>472.525</td></tr>
+<tr><td>CUSL</td><td>cusl_1</td><td>0.378</td><td>485.285</td><td>780.323</td></tr>
+<tr><td>CUSL</td><td>cusl_2</td><td>0.493</td><td>524.455</td><td>1034.012</td></tr>
+<tr><td>CUSL</td><td>cusl_3</td><td>0.373</td><td>585.738</td><td>933.472</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Predict: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>folds</td><td>10</td></tr>
+<tr><td>repetitions</td><td>5</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Predict: Indicators</h2>
+<table>
+<thead><tr><th>construct</th><th>indicator</th><th>lm_mae</th><th>lm_rmse</th><th>mae</th><th>q2_predict</th><th>rmse</th></tr></thead>
+<tbody>
+<tr><td>CUSA</td><td>cusa</td><td>0.777</td><td>0.991</td><td>0.775</td><td>0.284</td><td>0.994</td></tr>
+<tr><td>CUSL</td><td>cusl_1</td><td>0.882</td><td>1.201</td><td>0.881</td><td>0.378</td><td>1.191</td></tr>
+<tr><td>CUSL</td><td>cusl_2</td><td>0.931</td><td>1.259</td><td>0.921</td><td>0.491</td><td>1.240</td></tr>
+<tr><td>CUSL</td><td>cusl_3</td><td>0.970</td><td>1.334</td><td>0.959</td><td>0.368</td><td>1.313</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cvpat: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>benchmark_loss</td><td>0.3619</td></tr>
+<tr><td>df</td><td>343</td></tr>
+<tr><td>difference</td><td>0.0075</td></tr>
+<tr><td>folds</td><td>10</td></tr>
+<tr><td>model_loss</td><td>0.3544</td></tr>
+<tr><td>p_value</td><td>0.0049</td></tr>
+<tr><td>repetitions</td><td>3</td></tr>
+<tr><td>t</td><td>2.5952</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cvpat: Constructs</h2>
+<table>
+<thead><tr><th>benchmark_loss</th><th>construct</th><th>difference</th><th>model_loss</th></tr></thead>
+<tbody>
+<tr><td>0.244</td><td>CUSA</td><td>-0.002</td><td>0.246</td></tr>
+<tr><td>0.401</td><td>CUSL</td><td>0.011</td><td>0.390</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cvpat Compare: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>aic_a</td><td>626.7639</td></tr>
+<tr><td>aic_b</td><td>653.4177</td></tr>
+<tr><td>akaike_weight_a</td><td>1</td></tr>
+<tr><td>akaike_weight_b</td><td>0</td></tr>
+<tr><td>bic_a</td><td>642.1265</td></tr>
+<tr><td>bic_b</td><td>668.7802</td></tr>
+<tr><td>df</td><td>343</td></tr>
+<tr><td>difference</td><td>-0.0285</td></tr>
+<tr><td>folds</td><td>5</td></tr>
+<tr><td>indicators_a</td><td>4</td></tr>
+<tr><td>indicators_b</td><td>4</td></tr>
+<tr><td>model_a_loss</td><td>0.3538</td></tr>
+<tr><td>model_b_loss</td><td>0.3823</td></tr>
+<tr><td>n</td><td>344</td></tr>
+<tr><td>p_value</td><td>0.0011</td></tr>
+<tr><td>preferred_aic</td><td>A</td></tr>
+<tr><td>preferred_bic</td><td>A</td></tr>
+<tr><td>preferred_cvpat</td><td>A</td></tr>
+<tr><td>repetitions</td><td>2</td></tr>
+<tr><td>t</td><td>-3.2843</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ipma: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>performance_scale</td><td>theoretical scale [1, 5] (0-100)</td></tr>
+<tr><td>target</td><td>CUSL</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ipma: Indicators</h2>
+<table>
+<thead><tr><th>construct</th><th>importance</th><th>indicator</th><th>performance</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>0.091</td><td>comp_1</td><td>91.206</td></tr>
+<tr><td>COMP</td><td>0.091</td><td>comp_2</td><td>100.000</td></tr>
+<tr><td>COMP</td><td>0.091</td><td>comp_3</td><td>100.000</td></tr>
+<tr><td>LIKE</td><td>0.556</td><td>like_1</td><td>89.608</td></tr>
+<tr><td>LIKE</td><td>0.556</td><td>like_2</td><td>81.250</td></tr>
+<tr><td>LIKE</td><td>0.556</td><td>like_3</td><td>86.991</td></tr>
+<tr><td>CUSA</td><td>0.504</td><td>cusa</td><td>100.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ipma: Points</h2>
+<table>
+<thead><tr><th>construct</th><th>importance</th><th>performance</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>0.091</td><td>97.069</td></tr>
+<tr><td>LIKE</td><td>0.556</td><td>85.950</td></tr>
+<tr><td>CUSA</td><td>0.504</td><td>100.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Mga: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>group_a</td><td>1</td></tr>
+<tr><td>group_b</td><td>2</td></tr>
+<tr><td>n_a</td><td>125</td></tr>
+<tr><td>n_b</td><td>219</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Mga: Paths</h2>
+<table>
+<thead><tr><th>coefficient_a</th><th>coefficient_b</th><th>difference</th><th>from</th><th>p_parametric</th><th>p_permutation</th><th>se_pooled</th><th>t</th><th>to</th></tr></thead>
+<tbody>
+<tr><td>0.224</td><td>0.131</td><td>0.093</td><td>COMP</td><td>0.458</td><td>0.581</td><td>0.126</td><td>0.743</td><td>CUSA</td></tr>
+<tr><td>0.358</td><td>0.460</td><td>-0.102</td><td>LIKE</td><td>0.417</td><td>0.516</td><td>0.126</td><td>-0.813</td><td>CUSA</td></tr>
+<tr><td>0.133</td><td>-0.051</td><td>0.184</td><td>COMP</td><td>0.054</td><td>0.065</td><td>0.095</td><td>1.936</td><td>CUSL</td></tr>
+<tr><td>0.206</td><td>0.419</td><td>-0.213</td><td>LIKE</td><td>0.034</td><td>0.097</td><td>0.100</td><td>-2.130</td><td>CUSL</td></tr>
+<tr><td>0.599</td><td>0.440</td><td>0.159</td><td>CUSA</td><td>0.061</td><td>0.065</td><td>0.085</td><td>1.878</td><td>CUSL</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Mga Bootstrap: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>group_a</td><td>1</td></tr>
+<tr><td>group_b</td><td>2</td></tr>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>n_a</td><td>125</td></tr>
+<tr><td>n_b</td><td>219</td></tr>
+<tr><td>samples</td><td>25</td></tr>
+<tr><td>successful</td><td>25</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Mga Bootstrap: Paths</h2>
+<table>
+<thead><tr><th>coefficient_a</th><th>coefficient_b</th><th>difference</th><th>from</th><th>p_bootstrap</th><th>to</th></tr></thead>
+<tbody>
+<tr><td>0.224</td><td>0.131</td><td>{&quot;bias&quot;:-0.018649059374214863,&quot;ci_high&quot;:0.27405234464205463,&quot;ci_low&quot;:-0.1766143677475724,&quot;estimate&quot;:0.09323810505709568,</td><td>COMP</td><td>0.615</td><td>CUSA</td></tr>
+<tr><td>0.358</td><td>0.460</td><td>{&quot;bias&quot;:0.01433405909370758,&quot;ci_high&quot;:0.22679520221741928,&quot;ci_low&quot;:-0.28859045753749446,&quot;estimate&quot;:-0.10212533644942356,</td><td>LIKE</td><td>0.615</td><td>CUSA</td></tr>
+<tr><td>0.133</td><td>-0.051</td><td>{&quot;bias&quot;:-0.004726352174386411,&quot;ci_high&quot;:0.5354183817932638,&quot;ci_low&quot;:0.004401057291163135,&quot;estimate&quot;:0.1840515658538999,&quot;</td><td>COMP</td><td>0.154</td><td>CUSL</td></tr>
+<tr><td>0.206</td><td>0.419</td><td>{&quot;bias&quot;:-0.021570630987993028,&quot;ci_high&quot;:-0.0415544791678385,&quot;ci_low&quot;:-0.3082295755597675,&quot;estimate&quot;:-0.21258058929145104</td><td>LIKE</td><td>0.077</td><td>CUSL</td></tr>
+<tr><td>0.599</td><td>0.440</td><td>{&quot;bias&quot;:0.019562567239578776,&quot;ci_high&quot;:0.2403662829835022,&quot;ci_low&quot;:-0.020221830626998283,&quot;estimate&quot;:0.15872086669609853,</td><td>CUSA</td><td>0.154</td><td>CUSL</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Plsc: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>admissible</td><td>true</td></tr>
+<tr><td>construct_names</td><td>COMP, LIKE, CUSA, CUSL</td></tr>
+<tr><td>r2</td><td>0, 0, 0.3363, 0.7053</td></tr>
+<tr><td>reliabilities</td><td>0.8319, 0.8361, 1, 0.839</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Plsc: Correlations</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.000</td><td>0.774</td><td>0.478</td><td>0.538</td></tr>
+<tr><td>2</td><td>0.774</td><td>1.000</td><td>0.578</td><td>0.734</td></tr>
+<tr><td>3</td><td>0.478</td><td>0.578</td><td>1.000</td><td>0.752</td></tr>
+<tr><td>4</td><td>0.538</td><td>0.734</td><td>0.752</td><td>1.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Plsc: Loadings</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.873</td><td>0.554</td><td>0.534</td></tr>
+<tr><td>2</td><td>0.782</td><td>0.706</td><td>0.672</td></tr>
+<tr><td>3</td><td>1.000</td><td></td><td></td></tr>
+<tr><td>4</td><td>0.694</td><td>0.791</td><td>0.687</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Plsc: Path Matrix</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.000</td><td>0.000</td><td>0.076</td><td>-0.111</td></tr>
+<tr><td>2</td><td>0.000</td><td>0.000</td><td>0.519</td><td>0.532</td></tr>
+<tr><td>3</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.498</td></tr>
+<tr><td>4</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Plsc Bootstrap: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>admissible_original</td><td>true</td></tr>
+<tr><td>admissible_share</td><td>0.975</td></tr>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>samples</td><td>40</td></tr>
+<tr><td>successful</td><td>39</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Plsc Bootstrap: Loadings</h2>
+<table>
+<thead><tr><th>construct</th><th>indicator</th><th>summary</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>comp_1</td><td>{&quot;bias&quot;:0.02375672249906935,&quot;ci_high&quot;:0.9904569785329392,&quot;ci_low&quot;:0.7618967006632357,&quot;estimate&quot;:0.8727370922469145,&quot;mean</td></tr>
+<tr><td>COMP</td><td>comp_2</td><td>{&quot;bias&quot;:-0.015779520804932834,&quot;ci_high&quot;:0.6946255738337915,&quot;ci_low&quot;:0.48554248042911535,&quot;estimate&quot;:0.5541004128447962,&quot;m</td></tr>
+<tr><td>COMP</td><td>comp_3</td><td>{&quot;bias&quot;:0.00954134361736314,&quot;ci_high&quot;:0.6170057904239473,&quot;ci_low&quot;:0.4119743507638398,&quot;estimate&quot;:0.5343057057574954,&quot;mean</td></tr>
+<tr><td>LIKE</td><td>like_1</td><td>{&quot;bias&quot;:0.004491848214829286,&quot;ci_high&quot;:0.867826155782595,&quot;ci_low&quot;:0.7230162811017439,&quot;estimate&quot;:0.7821868107619704,&quot;mean</td></tr>
+<tr><td>LIKE</td><td>like_2</td><td>{&quot;bias&quot;:0.0013891383916124769,&quot;ci_high&quot;:0.8284679209334647,&quot;ci_low&quot;:0.6445392276984124,&quot;estimate&quot;:0.7063551943602598,&quot;me</td></tr>
+<tr><td>LIKE</td><td>like_3</td><td>{&quot;bias&quot;:0.001904709025253748,&quot;ci_high&quot;:0.7587327485830314,&quot;ci_low&quot;:0.5791984418171758,&quot;estimate&quot;:0.6724167808351172,&quot;mea</td></tr>
+<tr><td>CUSA</td><td>cusa</td><td>{&quot;bias&quot;:1.5543122344752194e-15,&quot;ci_high&quot;:1.0000000000000018,&quot;ci_low&quot;:0.9999999999999952,&quot;estimate&quot;:0.9999999999999988,&quot;m</td></tr>
+<tr><td>CUSL</td><td>cusl_1</td><td>{&quot;bias&quot;:0.007146718562506926,&quot;ci_high&quot;:0.7447048556647496,&quot;ci_low&quot;:0.6075517397999626,&quot;estimate&quot;:0.6941247519711748,&quot;mea</td></tr>
+<tr><td>CUSL</td><td>cusl_2</td><td>{&quot;bias&quot;:-0.005114149296087889,&quot;ci_high&quot;:0.8610246414922724,&quot;ci_low&quot;:0.7381784849915296,&quot;estimate&quot;:0.7911731888614492,&quot;me</td></tr>
+<tr><td>CUSL</td><td>cusl_3</td><td>{&quot;bias&quot;:-0.006712909062973171,&quot;ci_high&quot;:0.7739275235791152,&quot;ci_low&quot;:0.6322198716597202,&quot;estimate&quot;:0.6870094037653784,&quot;me</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Plsc Bootstrap: Paths</h2>
+<table>
+<thead><tr><th>from</th><th>summary</th><th>to</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>{&quot;bias&quot;:0.003949016749387593,&quot;ci_high&quot;:0.21019458649654288,&quot;ci_low&quot;:-0.0797542558983137,&quot;estimate&quot;:0.07572592182813048,&quot;</td><td>CUSA</td></tr>
+<tr><td>LIKE</td><td>{&quot;bias&quot;:0.0009680220480570156,&quot;ci_high&quot;:0.6676225180434711,&quot;ci_low&quot;:0.35930974042409985,&quot;estimate&quot;:0.5193351283867886,&quot;m</td><td>CUSA</td></tr>
+<tr><td>COMP</td><td>{&quot;bias&quot;:-0.007641187117727807,&quot;ci_high&quot;:0.10294991841409187,&quot;ci_low&quot;:-0.34063835851498525,&quot;estimate&quot;:-0.1113493695483285</td><td>CUSL</td></tr>
+<tr><td>LIKE</td><td>{&quot;bias&quot;:0.02347362246418971,&quot;ci_high&quot;:0.7141081880401704,&quot;ci_low&quot;:0.36372702536812895,&quot;estimate&quot;:0.5320382257109171,&quot;mea</td><td>CUSL</td></tr>
+<tr><td>CUSA</td><td>{&quot;bias&quot;:-0.008823000472553355,&quot;ci_high&quot;:0.5934563167644784,&quot;ci_low&quot;:0.4126597312869844,&quot;estimate&quot;:0.4981287151468479,&quot;me</td><td>CUSL</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Plsc Bootstrap: Reliabilities</h2>
+<table>
+<thead><tr><th>construct</th><th>summary</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>{&quot;bias&quot;:0.016463828978708905,&quot;ci_high&quot;:0.8895303127263453,&quot;ci_low&quot;:0.776796961490145,&quot;estimate&quot;:0.8318793120730344,&quot;mean</td></tr>
+<tr><td>LIKE</td><td>{&quot;bias&quot;:0.003611994231421445,&quot;ci_high&quot;:0.8654183551847758,&quot;ci_low&quot;:0.7835983679086354,&quot;estimate&quot;:0.8360572903982849,&quot;mea</td></tr>
+<tr><td>CUSA</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:1.0,&quot;ci_low&quot;:1.0,&quot;estimate&quot;:1.0,&quot;mean&quot;:1.0,&quot;p&quot;:1.0,&quot;se&quot;:0.0,&quot;t&quot;:0.0}</td></tr>
+<tr><td>CUSL</td><td>{&quot;bias&quot;:-0.0005947671167111368,&quot;ci_high&quot;:0.8709110544653081,&quot;ci_low&quot;:0.8027989176141164,&quot;estimate&quot;:0.8390415081583812,&quot;m</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Nca: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>cause</td><td>comp_1</td></tr>
+<tr><td>ceiling_type</td><td>cr-lp</td></tr>
+<tr><td>effect_size</td><td>0</td></tr>
+<tr><td>outcome</td><td>cusl_1</td></tr>
+<tr><td>p_value</td><td>1</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Regression: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>adjusted_r2</td><td>0.3106</td></tr>
+<tr><td>n</td><td>344</td></tr>
+<tr><td>outcome</td><td>cusl_1</td></tr>
+<tr><td>r2</td><td>0.3146</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Regression: Coefficients</h2>
+<table>
+<thead><tr><th>estimate</th><th>name</th><th>p</th><th>se</th><th>t</th></tr></thead>
+<tbody>
+<tr><td>2.297</td><td>(Intercept)</td><td>0.000</td><td>0.246</td><td>9.343</td></tr>
+<tr><td>0.194</td><td>comp_1</td><td>0.001</td><td>0.058</td><td>3.340</td></tr>
+<tr><td>0.421</td><td>like_1</td><td>0.000</td><td>0.054</td><td>7.832</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Regression Bootstrap: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>adjusted_r2</td><td>0.3106</td></tr>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>n</td><td>344</td></tr>
+<tr><td>outcome</td><td>cusl_1</td></tr>
+<tr><td>predictors</td><td>comp_1, like_1</td></tr>
+<tr><td>r2</td><td>0.3146</td></tr>
+<tr><td>samples</td><td>100</td></tr>
+<tr><td>successful</td><td>100</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Regression Bootstrap: Coefficients</h2>
+<table>
+<thead><tr><th>ci_high</th><th>ci_low</th><th>estimate</th><th>name</th><th>p</th><th>se</th></tr></thead>
+<tbody>
+<tr><td>2.871</td><td>1.855</td><td>2.297</td><td>(Intercept)</td><td>0.000</td><td>0.248</td></tr>
+<tr><td>0.335</td><td>0.016</td><td>0.194</td><td>comp_1</td><td>0.011</td><td>0.075</td></tr>
+<tr><td>0.538</td><td>0.274</td><td>0.421</td><td>like_1</td><td>0.000</td><td>0.071</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Pca: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>communalities</td><td>0.2057, 0.0276, 0.5591, 0.5797, 0.6098, 0.6304, 0.5146, 0.4854, 0.6046, 0.7486, 0.6191, 0.6318, 0.5336, 0.5046, 0.5636, 0.4938, 0.609, 0.6945, 0.3942, 0.2088, 0.4865, 0.512, 0.5455, 0.4376, 0.2927, 0.4475, 0.3602, 0.7117, 0.487, 0.3947, 0.5523, 0.5387, 0.5861, 0.6491, 0.4859, 0.4006, 0.6561, 0.8803, 0.6158, 0.4747, 0.5595, 0.6275</td></tr>
+<tr><td>cumulative_variance</td><td>0.4182, 0.4738, 0.5219</td></tr>
+<tr><td>eigenvalues</td><td>17.565, 2.3347, 2.0205</td></tr>
+<tr><td>explained_variance</td><td>0.4182, 0.0556, 0.0481</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Pca: Loadings</h2>
+<p class="note">Showing first 30 of 42 columns.</p>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th><th>C6</th><th>C7</th><th>C8</th><th>C9</th><th>C10</th><th>C11</th><th>C12</th><th>C13</th><th>C14</th><th>C15</th><th>C16</th><th>C17</th><th>C18</th><th>C19</th><th>C20</th><th>C21</th><th>C22</th><th>C23</th><th>C24</th><th>C25</th><th>C26</th><th>C27</th><th>C28</th><th>C29</th><th>C30</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>-0.168</td><td>0.002</td><td>0.747</td><td>0.630</td><td>0.652</td><td>0.766</td><td>0.678</td><td>0.680</td><td>0.610</td><td>0.596</td><td>0.482</td><td>0.598</td><td>0.613</td><td>0.453</td><td>0.656</td><td>0.507</td><td>0.684</td><td>0.700</td><td>0.590</td><td>0.398</td><td>0.692</td><td>0.686</td><td>0.735</td><td>0.588</td><td>0.487</td><td>0.593</td><td>0.554</td><td>0.694</td><td>0.672</td><td>0.574</td></tr>
+<tr><td>2</td><td>0.383</td><td>0.086</td><td>0.039</td><td>-0.349</td><td>-0.342</td><td>0.208</td><td>0.231</td><td>0.141</td><td>0.431</td><td>0.577</td><td>0.548</td><td>0.503</td><td>-0.096</td><td>-0.066</td><td>0.002</td><td>0.074</td><td>0.033</td><td>-0.094</td><td>-0.191</td><td>0.141</td><td>-0.090</td><td>-0.198</td><td>-0.069</td><td>-0.269</td><td>-0.218</td><td>-0.203</td><td>-0.140</td><td>-0.328</td><td>-0.170</td><td>0.180</td></tr>
+<tr><td>3</td><td>0.175</td><td>-0.142</td><td>0.004</td><td>-0.246</td><td>-0.259</td><td>-0.003</td><td>-0.039</td><td>-0.057</td><td>-0.216</td><td>-0.246</td><td>-0.294</td><td>-0.146</td><td>0.386</td><td>0.543</td><td>0.365</td><td>0.481</td><td>0.375</td><td>0.442</td><td>-0.097</td><td>0.174</td><td>0.008</td><td>-0.039</td><td>-0.006</td><td>-0.139</td><td>-0.091</td><td>-0.235</td><td>-0.185</td><td>-0.349</td><td>-0.085</td><td>0.182</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Micom: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>alpha</td><td>0.05</td></tr>
+<tr><td>configural_note</td><td>Configural invariance requires identical indicators, scaling and algorithm settings in both groups.</td></tr>
+<tr><td>group_a</td><td>2</td></tr>
+<tr><td>group_a_size</td><td>219</td></tr>
+<tr><td>group_b</td><td>1</td></tr>
+<tr><td>group_b_size</td><td>125</td></tr>
+<tr><td>group_column</td><td>servicetype</td></tr>
+<tr><td>permutations</td><td>100</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Micom: Constructs</h2>
+<table>
+<thead><tr><th>compositional_invariance</th><th>construct</th><th>correlation</th><th>correlation_quantile</th><th>mean_ci_high</th><th>mean_ci_low</th><th>mean_difference</th><th>mean_invariance</th><th>variance_ci_high</th><th>variance_ci_low</th><th>variance_difference</th><th>variance_invariance</th></tr></thead>
+<tbody>
+<tr><td>true</td><td>COMP</td><td>0.993</td><td>0.988</td><td>0.175</td><td>-0.246</td><td>-0.059</td><td>true</td><td>0.170</td><td>-0.202</td><td>-0.116</td><td>true</td></tr>
+<tr><td>true</td><td>LIKE</td><td>1.000</td><td>0.997</td><td>0.176</td><td>-0.189</td><td>0.054</td><td>true</td><td>0.210</td><td>-0.204</td><td>-0.028</td><td>true</td></tr>
+<tr><td>true</td><td>CUSA</td><td>1.000</td><td>1.000</td><td>0.293</td><td>-0.198</td><td>0.097</td><td>true</td><td>0.306</td><td>-0.303</td><td>-0.240</td><td>true</td></tr>
+<tr><td>true</td><td>CUSL</td><td>1.000</td><td>0.998</td><td>0.240</td><td>-0.191</td><td>0.061</td><td>true</td><td>0.323</td><td>-0.314</td><td>-0.013</td><td>true</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Moderation: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>f2</td><td>0.0127</td></tr>
+<tr><td>from</td><td>COMP</td></tr>
+<tr><td>interaction_coefficient</td><td>-0.076</td></tr>
+<tr><td>moderator</td><td>CUSA</td></tr>
+<tr><td>r2_base</td><td>0.562</td></tr>
+<tr><td>r2_interaction</td><td>0.5675</td></tr>
+<tr><td>to</td><td>CUSL</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Moderation: Slopes</h2>
+<table>
+<thead><tr><th>moderator_value</th><th>slope</th></tr></thead>
+<tbody>
+<tr><td>-1.000</td><td>0.079</td></tr>
+<tr><td>0.000</td><td>0.003</td></tr>
+<tr><td>1.000</td><td>-0.073</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Mediation: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>from</td><td>COMP</td></tr>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>mediators</td><td>CUSA</td></tr>
+<tr><td>samples</td><td>100</td></tr>
+<tr><td>successful</td><td>100</td></tr>
+<tr><td>to</td><td>CUSL</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Mediation: Direct</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>bias</td><td>0.0045</td></tr>
+<tr><td>ci_high</td><td>0.1311</td></tr>
+<tr><td>ci_low</td><td>-0.1151</td></tr>
+<tr><td>estimate</td><td>0.0092</td></tr>
+<tr><td>mean</td><td>0.0137</td></tr>
+<tr><td>p</td><td>0.8821</td></tr>
+<tr><td>se</td><td>0.0617</td></tr>
+<tr><td>t</td><td>0.1486</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Mediation: Specific Indirect</h2>
+<table>
+<thead><tr><th>a_path</th><th>b_path</th><th>estimate</th><th>from</th><th>mediator</th><th>proportion_of_total</th><th>summary</th><th>to</th></tr></thead>
+<tbody>
+<tr><td>0.162</td><td>0.504</td><td>0.082</td><td>COMP</td><td>CUSA</td><td>0.899</td><td>{&quot;bias&quot;:0.001576239331419385,&quot;ci_high&quot;:0.13128970933625198,&quot;ci_low&quot;:0.0217272494414613,&quot;estimate&quot;:0.08174938321557725,&quot;m</td><td>CUSL</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Mediation: Total</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>bias</td><td>0.0061</td></tr>
+<tr><td>ci_high</td><td>0.2037</td></tr>
+<tr><td>ci_low</td><td>-0.0601</td></tr>
+<tr><td>estimate</td><td>0.0909</td></tr>
+<tr><td>mean</td><td>0.097</td></tr>
+<tr><td>p</td><td>0.1777</td></tr>
+<tr><td>se</td><td>0.067</td></tr>
+<tr><td>t</td><td>1.3574</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Mediation: Total Indirect</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>bias</td><td>0.0016</td></tr>
+<tr><td>ci_high</td><td>0.1313</td></tr>
+<tr><td>ci_low</td><td>0.0217</td></tr>
+<tr><td>estimate</td><td>0.0817</td></tr>
+<tr><td>mean</td><td>0.0833</td></tr>
+<tr><td>p</td><td>0.0075</td></tr>
+<tr><td>se</td><td>0.0299</td></tr>
+<tr><td>t</td><td>2.7318</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cta: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>alpha</td><td>0.05</td></tr>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>samples</td><td>60</td></tr>
+<tr><td>successful</td><td>60</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cta: Constructs</h2>
+<table>
+<thead><tr><th>construct</th><th>tetrads</th><th>verdict</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td></td><td>inconclusive</td></tr>
+<tr><td>LIKE</td><td></td><td>inconclusive</td></tr>
+<tr><td>CUSA</td><td></td><td>inconclusive</td></tr>
+<tr><td>CUSL</td><td></td><td>inconclusive</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Fimix: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>aic</td><td>1497.1202</td></tr>
+<tr><td>best_repetition</td><td>1</td></tr>
+<tr><td>bic</td><td>1570.0924</td></tr>
+<tr><td>caic</td><td>1589.0924</td></tr>
+<tr><td>construct_names</td><td>COMP, LIKE, CUSA, CUSL</td></tr>
+<tr><td>converged</td><td>true</td></tr>
+<tr><td>endogenous</td><td>CUSA, CUSL</td></tr>
+<tr><td>entropy</td><td>0.4756</td></tr>
+<tr><td>hq</td><td>1526.1842</td></tr>
+<tr><td>iterations</td><td>74</td></tr>
+<tr><td>log_likelihood</td><td>-729.5601</td></tr>
+<tr><td>parameters</td><td>19</td></tr>
+<tr><td>repetitions</td><td>1</td></tr>
+<tr><td>segments</td><td>2</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Fimix: Classes</h2>
+<table>
+<thead><tr><th>class</th><th>path_matrix</th><th>proportion</th><th>r2</th><th>residual_variances</th><th>size</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>[[0.0,0.0,0.24726493799355304,-0.06974538033624508],[0.0,0.0,0.5990418407616809,</td><td>0.293</td><td>0.000, 0.000, 0.444, 0.574</td><td>0.000, 0.000, 0.802, 0.613</td><td>100.812</td></tr>
+<tr><td>2</td><td>[[0.0,0.0,0.09309478401010444,0.0662236216744061],[0.0,0.0,0.3011862186020229,0.</td><td>0.707</td><td>0.000, 0.000, 0.223, 0.536</td><td>0.000, 0.000, 0.450, 0.198</td><td>243.188</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Fimix Selection: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>best_aic_segments</td><td>3</td></tr>
+<tr><td>best_bic_segments</td><td>2</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Fimix Selection: Candidates</h2>
+<table>
+<thead><tr><th>aic</th><th>best_repetition</th><th>bic</th><th>caic</th><th>classes</th><th>construct_names</th><th>converged</th><th>endogenous</th><th>entropy</th><th>hq</th><th>iterations</th><th>log_likelihood</th><th>parameters</th><th>repetitions</th><th>segments</th></tr></thead>
+<tbody>
+<tr><td>1564.405</td><td>1</td><td>1598.970</td><td>1607.970</td><td>[{&quot;class&quot;:1,&quot;path_matrix&quot;:[[0.0,0.0,0.16205122490960877,0.00917454313384214],[0.</td><td>COMP, LIKE, CUSA, CUSL</td><td>true</td><td>CUSA, CUSL</td><td>1.000</td><td>1578.172</td><td>2</td><td>-773.202</td><td>9</td><td>1</td><td>1</td></tr>
+<tr><td>1497.120</td><td>1</td><td>1570.092</td><td>1589.092</td><td>[{&quot;class&quot;:1,&quot;path_matrix&quot;:[[0.0,0.0,0.24726493799355304,-0.06974538033624508],[0</td><td>COMP, LIKE, CUSA, CUSL</td><td>true</td><td>CUSA, CUSL</td><td>0.476</td><td>1526.184</td><td>74</td><td>-729.560</td><td>19</td><td>1</td><td>2</td></tr>
+<tr><td>1483.414</td><td>1</td><td>1594.793</td><td>1623.793</td><td>[{&quot;class&quot;:1,&quot;path_matrix&quot;:[[0.0,0.0,0.24255206811320568,-0.013544142696711505],[</td><td>COMP, LIKE, CUSA, CUSL</td><td>true</td><td>CUSA, CUSL</td><td>0.470</td><td>1527.775</td><td>93</td><td>-712.707</td><td>29</td><td>1</td><td>3</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Process: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>bootstrap_samples</td><td>100</td></tr>
+<tr><td>controls</td><td></td></tr>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>mediators</td><td>cusa</td></tr>
+<tr><td>metric</td><td>unstandardized</td></tr>
+<tr><td>n</td><td>344</td></tr>
+<tr><td>outcome</td><td>cusl_1</td></tr>
+<tr><td>predictors</td><td>comp_1, like_1</td></tr>
+<tr><td>successful</td><td>100</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Process: Indirect Effects</h2>
+<table>
+<thead><tr><th>a_path</th><th>b_path</th><th>ci_high</th><th>ci_low</th><th>estimate</th><th>mediator</th><th>outcome</th><th>p</th><th>predictor</th><th>se</th></tr></thead>
+<tbody>
+<tr><td>0.206</td><td>0.423</td><td>0.143</td><td>0.042</td><td>0.087</td><td>cusa</td><td>cusl_1</td><td>0.001</td><td>comp_1</td><td>0.026</td></tr>
+<tr><td>0.275</td><td>0.423</td><td>0.190</td><td>0.058</td><td>0.116</td><td>cusa</td><td>cusl_1</td><td>0.001</td><td>like_1</td><td>0.034</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Process: Mediator Equations</h2>
+<table>
+<thead><tr><th>adjusted_r2</th><th>coefficients</th><th>outcome</th><th>predictors</th><th>r2</th></tr></thead>
+<tbody>
+<tr><td>0.298</td><td>[{&quot;estimate&quot;:3.220888843063061,&quot;name&quot;:&quot;(Intercept)&quot;,&quot;p&quot;:0.0,&quot;se&quot;:0.1929722087102</td><td>cusa</td><td>comp_1, like_1</td><td>0.302</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Process: Outcome Equation</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>adjusted_r2</td><td>0.3848</td></tr>
+<tr><td>outcome</td><td>cusl_1</td></tr>
+<tr><td>r2</td><td>0.3902</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Process: Total Effect</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>adjusted_r2</td><td>0.3106</td></tr>
+<tr><td>outcome</td><td>cusl_1</td></tr>
+<tr><td>r2</td><td>0.3146</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Copula Regression: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>copula_terms</td><td>GC_comp_1</td></tr>
+<tr><td>endogenous</td><td>comp_1</td></tr>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>outcome</td><td>cusl_1</td></tr>
+<tr><td>predictors</td><td>comp_1, like_1</td></tr>
+<tr><td>samples</td><td>60</td></tr>
+<tr><td>successful</td><td>60</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Copula Regression: Augmented</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>adjusted_r2</td><td>0.3132</td></tr>
+<tr><td>n</td><td>344</td></tr>
+<tr><td>outcome</td><td>cusl_1</td></tr>
+<tr><td>r2</td><td>0.3192</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Copula Regression: Baseline</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>adjusted_r2</td><td>0.3106</td></tr>
+<tr><td>n</td><td>344</td></tr>
+<tr><td>outcome</td><td>cusl_1</td></tr>
+<tr><td>r2</td><td>0.3146</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Copula Regression: Bootstrap</h2>
+<table>
+<thead><tr><th>ci_high</th><th>ci_low</th><th>estimate</th><th>name</th><th>p</th><th>se</th></tr></thead>
+<tbody>
+<tr><td>22.802</td><td>4.812</td><td>10.703</td><td>(Intercept)</td><td>0.056</td><td>5.492</td></tr>
+<tr><td>-0.424</td><td>-4.169</td><td>-1.611</td><td>comp_1</td><td>0.179</td><td>1.184</td></tr>
+<tr><td>0.531</td><td>0.296</td><td>0.422</td><td>like_1</td><td>0.000</td><td>0.070</td></tr>
+<tr><td>6.543</td><td>0.910</td><td>2.758</td><td>GC_comp_1</td><td>0.121</td><td>1.755</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Copula Pls: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>construct_names</td><td>COMP, LIKE, CUSA, CUSL, GC_COMP_to_CUSA</td></tr>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>r2</td><td>0, 0, 0.3143, 0.562, 0</td></tr>
+<tr><td>samples</td><td>30</td></tr>
+<tr><td>successful</td><td>30</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Copula Pls: Effects</h2>
+<table>
+<thead><tr><th>copula_coefficient</th><th>copula_construct</th><th>endogenous_predictor_normality_cvm</th><th>from</th><th>path_with_copula</th><th>path_without_copula</th><th>to</th></tr></thead>
+<tbody>
+<tr><td>{&quot;bias&quot;:-0.23093087203444673,&quot;ci_high&quot;:1.9859216177248031,&quot;ci_low&quot;:0.881839051126178,&quot;estimate&quot;:1.268361397544043,&quot;mean&quot;</td><td>GC_COMP_to_CUSA</td><td>0.242</td><td>COMP</td><td>{&quot;bias&quot;:0.23478620857541377,&quot;ci_high&quot;:-0.5853876813702281,&quot;ci_low&quot;:-1.8551984349644923,&quot;estimate&quot;:-1.0954882109654849,&quot;m</td><td>{&quot;bias&quot;:0.007073086686936542,&quot;ci_high&quot;:0.24545180564852828,&quot;ci_low&quot;:0.054993712640974246,&quot;estimate&quot;:0.16205122490905205,</td><td>CUSA</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Copula Pls: Path Matrix</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.000</td><td>0.000</td><td>-1.095</td><td>0.009</td><td>0.000</td></tr>
+<tr><td>2</td><td>0.000</td><td>0.000</td><td>0.419</td><td>0.342</td><td>0.000</td></tr>
+<tr><td>3</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.504</td><td>0.000</td></tr>
+<tr><td>4</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.000</td></tr>
+<tr><td>5</td><td>0.000</td><td>0.000</td><td>1.268</td><td>0.000</td><td>0.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>construct_names</td><td>COMP, LIKE, CUSA, CUSL</td></tr>
+<tr><td>converged</td><td>true</td></tr>
+<tr><td>indicator_names</td><td>comp_1, comp_2, comp_3, like_1, like_2, like_3, cusa, cusl_1, cusl_2, cusl_3</td></tr>
+<tr><td>iterations</td><td>5</td></tr>
+<tr><td>r2</td><td>0, 0, 0.2758, 0.5586</td></tr>
+<tr><td>srmr</td><td>0.0756</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Cross Loadings</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.858</td><td>0.602</td><td>0.457</td><td>0.443</td></tr>
+<tr><td>2</td><td>0.798</td><td>0.460</td><td>0.271</td><td>0.269</td></tr>
+<tr><td>3</td><td>0.814</td><td>0.536</td><td>0.268</td><td>0.280</td></tr>
+<tr><td>4</td><td>0.599</td><td>0.882</td><td>0.495</td><td>0.574</td></tr>
+<tr><td>5</td><td>0.528</td><td>0.880</td><td>0.415</td><td>0.539</td></tr>
+<tr><td>6</td><td>0.589</td><td>0.847</td><td>0.418</td><td>0.498</td></tr>
+<tr><td>7</td><td>0.427</td><td>0.511</td><td>1.000</td><td>0.675</td></tr>
+<tr><td>8</td><td>0.410</td><td>0.567</td><td>0.511</td><td>0.832</td></tr>
+<tr><td>9</td><td>0.367</td><td>0.565</td><td>0.654</td><td>0.911</td></tr>
+<tr><td>10</td><td>0.321</td><td>0.468</td><td>0.576</td><td>0.843</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: F2</h2>
+<table>
+<thead><tr><th>f2</th><th>from</th><th>to</th></tr></thead>
+<tbody>
+<tr><td>0.020</td><td>COMP</td><td>CUSA</td></tr>
+<tr><td>0.129</td><td>LIKE</td><td>CUSA</td></tr>
+<tr><td>0.003</td><td>COMP</td><td>CUSL</td></tr>
+<tr><td>0.182</td><td>LIKE</td><td>CUSL</td></tr>
+<tr><td>0.397</td><td>CUSA</td><td>CUSL</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Fornell Larcker</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.823</td><td>0.658</td><td>0.427</td><td>0.423</td></tr>
+<tr><td>2</td><td>0.658</td><td>0.870</td><td>0.511</td><td>0.619</td></tr>
+<tr><td>3</td><td>0.427</td><td>0.511</td><td>1.000</td><td>0.675</td></tr>
+<tr><td>4</td><td>0.423</td><td>0.619</td><td>0.675</td><td>0.863</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Htmt</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.000</td><td>0.794</td><td>0.000</td><td>0.498</td></tr>
+<tr><td>2</td><td>0.794</td><td>1.000</td><td>0.000</td><td>0.739</td></tr>
+<tr><td>3</td><td>0.000</td><td>0.000</td><td>1.000</td><td>0.000</td></tr>
+<tr><td>4</td><td>0.498</td><td>0.739</td><td>0.000</td><td>1.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Inner Vif</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td></td><td></td><td></td></tr>
+<tr><td>2</td><td></td><td></td><td></td></tr>
+<tr><td>3</td><td>1.763</td><td>1.763</td><td></td></tr>
+<tr><td>4</td><td>1.798</td><td>1.991</td><td>1.381</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Loadings</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.858</td><td>0.798</td><td>0.814</td></tr>
+<tr><td>2</td><td>0.882</td><td>0.880</td><td>0.847</td></tr>
+<tr><td>3</td><td>1.000</td><td></td><td></td></tr>
+<tr><td>4</td><td>0.832</td><td>0.911</td><td>0.843</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Metrics</h2>
+<table>
+<thead><tr><th>alpha</th><th>ave</th><th>mode</th><th>name</th><th>rho_a</th><th>rho_c</th></tr></thead>
+<tbody>
+<tr><td>0.775</td><td>0.678</td><td>a</td><td>COMP</td><td>0.839</td><td>0.863</td></tr>
+<tr><td>0.840</td><td>0.757</td><td>a</td><td>LIKE</td><td>0.845</td><td>0.903</td></tr>
+<tr><td>1.000</td><td>1.000</td><td>a</td><td>CUSA</td><td>1.000</td><td>1.000</td></tr>
+<tr><td>0.828</td><td>0.745</td><td>a</td><td>CUSL</td><td>0.837</td><td>0.897</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Outer Vif</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.368</td><td>1.860</td><td>1.922</td></tr>
+<tr><td>2</td><td>1.996</td><td>2.139</td><td>1.859</td></tr>
+<tr><td>3</td><td>1.000</td><td></td><td></td></tr>
+<tr><td>4</td><td>1.766</td><td>2.404</td><td>1.896</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Path Matrix</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.000</td><td>0.000</td><td>0.160</td><td>-0.050</td></tr>
+<tr><td>2</td><td>0.000</td><td>0.000</td><td>0.406</td><td>0.400</td></tr>
+<tr><td>3</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.492</td></tr>
+<tr><td>4</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Total Effects</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.000</td><td>0.000</td><td>0.160</td><td>0.028</td></tr>
+<tr><td>2</td><td>0.000</td><td>0.000</td><td>0.406</td><td>0.600</td></tr>
+<tr><td>3</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.492</td></tr>
+<tr><td>4</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Ordpls: Weights</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.546</td><td>0.327</td><td>0.333</td></tr>
+<tr><td>2</td><td>0.417</td><td>0.374</td><td>0.358</td></tr>
+<tr><td>3</td><td>1.000</td><td></td><td></td></tr>
+<tr><td>4</td><td>0.367</td><td>0.425</td><td>0.364</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>construct_names</td><td>COMP, LIKE, CUSA, CUSL</td></tr>
+<tr><td>converged</td><td>true</td></tr>
+<tr><td>fit</td><td>0.7011</td></tr>
+<tr><td>indicator_names</td><td>comp_1, comp_2, comp_3, like_1, like_2, like_3, cusa, cusl_1, cusl_2, cusl_3</td></tr>
+<tr><td>iterations</td><td>11</td></tr>
+<tr><td>r2</td><td>0, 0, 0.2886, 0.5626</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca: Htmt</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.000</td><td>0.780</td><td>0.000</td><td>0.532</td></tr>
+<tr><td>2</td><td>0.780</td><td>1.000</td><td>0.000</td><td>0.737</td></tr>
+<tr><td>3</td><td>0.000</td><td>0.000</td><td>1.000</td><td>0.000</td></tr>
+<tr><td>4</td><td>0.532</td><td>0.737</td><td>0.000</td><td>1.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca: Loadings</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.778</td><td>0.848</td><td>0.866</td></tr>
+<tr><td>2</td><td>0.878</td><td>0.871</td><td>0.844</td></tr>
+<tr><td>3</td><td>1.000</td><td></td><td></td></tr>
+<tr><td>4</td><td>0.831</td><td>0.920</td><td>0.841</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca: Metrics</h2>
+<table>
+<thead><tr><th>alpha</th><th>ave</th><th>mode</th><th>name</th><th>rho_a</th><th>rho_c</th></tr></thead>
+<tbody>
+<tr><td>0.776</td><td>0.692</td><td>a</td><td>COMP</td><td>0.778</td><td>0.871</td></tr>
+<tr><td>0.831</td><td>0.747</td><td>a</td><td>LIKE</td><td>0.835</td><td>0.899</td></tr>
+<tr><td>1.000</td><td>1.000</td><td>a</td><td>CUSA</td><td>1.000</td><td>1.000</td></tr>
+<tr><td>0.831</td><td>0.748</td><td>a</td><td>CUSL</td><td>0.845</td><td>0.899</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca: Path Matrix</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.000</td><td>0.000</td><td>0.126</td><td>0.001</td></tr>
+<tr><td>2</td><td>0.000</td><td>0.000</td><td>0.449</td><td>0.347</td></tr>
+<tr><td>3</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.506</td></tr>
+<tr><td>4</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca: Total Effects</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.000</td><td>0.000</td><td>0.126</td><td>0.065</td></tr>
+<tr><td>2</td><td>0.000</td><td>0.000</td><td>0.449</td><td>0.574</td></tr>
+<tr><td>3</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.506</td></tr>
+<tr><td>4</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca: Weights</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.385</td><td>0.407</td><td>0.409</td></tr>
+<tr><td>2</td><td>0.414</td><td>0.380</td><td>0.362</td></tr>
+<tr><td>3</td><td>1.000</td><td></td><td></td></tr>
+<tr><td>4</td><td>0.363</td><td>0.433</td><td>0.357</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca Bootstrap: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>level</td><td>0.95</td></tr>
+<tr><td>samples</td><td>20</td></tr>
+<tr><td>successful</td><td>20</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca Bootstrap: Loadings</h2>
+<table>
+<thead><tr><th>construct</th><th>indicator</th><th>summary</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>comp_1</td><td>{&quot;bias&quot;:-0.002881454101695713,&quot;ci_high&quot;:0.8217134985040352,&quot;ci_low&quot;:0.6869186780850406,&quot;estimate&quot;:0.7784872974480173,&quot;me</td></tr>
+<tr><td>COMP</td><td>comp_2</td><td>{&quot;bias&quot;:-0.0006687010173506147,&quot;ci_high&quot;:0.869261178346421,&quot;ci_low&quot;:0.8238987804497278,&quot;estimate&quot;:0.8484653609547443,&quot;me</td></tr>
+<tr><td>COMP</td><td>comp_3</td><td>{&quot;bias&quot;:-0.0007859704110281251,&quot;ci_high&quot;:0.8868243402125325,&quot;ci_low&quot;:0.840589456250688,&quot;estimate&quot;:0.8659314876111571,&quot;me</td></tr>
+<tr><td>LIKE</td><td>like_1</td><td>{&quot;bias&quot;:-0.0011732198131714222,&quot;ci_high&quot;:0.8976347533320971,&quot;ci_low&quot;:0.8357324581356639,&quot;estimate&quot;:0.8778383958043436,&quot;m</td></tr>
+<tr><td>LIKE</td><td>like_2</td><td>{&quot;bias&quot;:-0.00418623876239832,&quot;ci_high&quot;:0.8972814030336341,&quot;ci_low&quot;:0.8464331008323354,&quot;estimate&quot;:0.8710363254869299,&quot;mea</td></tr>
+<tr><td>LIKE</td><td>like_3</td><td>{&quot;bias&quot;:-0.0027347503971686393,&quot;ci_high&quot;:0.8805800577359848,&quot;ci_low&quot;:0.7983708356882636,&quot;estimate&quot;:0.8439164971696715,&quot;m</td></tr>
+<tr><td>CUSA</td><td>cusa</td><td>{&quot;bias&quot;:6.661338147750939e-16,&quot;ci_high&quot;:1.000000000000003,&quot;ci_low&quot;:0.9999999999999972,&quot;estimate&quot;:1.0,&quot;mean&quot;:1.0000000000</td></tr>
+<tr><td>CUSL</td><td>cusl_1</td><td>{&quot;bias&quot;:0.002672336900372607,&quot;ci_high&quot;:0.8520646793571345,&quot;ci_low&quot;:0.7713012592295861,&quot;estimate&quot;:0.8312951520231671,&quot;mea</td></tr>
+<tr><td>CUSL</td><td>cusl_2</td><td>{&quot;bias&quot;:-0.002514290453029755,&quot;ci_high&quot;:0.94302173028022,&quot;ci_low&quot;:0.8887813953635428,&quot;estimate&quot;:0.920431537493256,&quot;mean&quot;</td></tr>
+<tr><td>CUSL</td><td>cusl_3</td><td>{&quot;bias&quot;:-0.0034738611733459157,&quot;ci_high&quot;:0.873572380183988,&quot;ci_low&quot;:0.8105869180098553,&quot;estimate&quot;:0.8405909340201605,&quot;me</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca Bootstrap: Paths</h2>
+<table>
+<thead><tr><th>from</th><th>summary</th><th>to</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>{&quot;bias&quot;:-0.0030220657546758956,&quot;ci_high&quot;:0.23769017017968683,&quot;ci_low&quot;:0.02628490042312337,&quot;estimate&quot;:0.12603762457107792</td><td>CUSA</td></tr>
+<tr><td>LIKE</td><td>{&quot;bias&quot;:0.005188604378181971,&quot;ci_high&quot;:0.5123831629768006,&quot;ci_low&quot;:0.3050582431187569,&quot;estimate&quot;:0.449405934556157,&quot;mean</td><td>CUSA</td></tr>
+<tr><td>COMP</td><td>{&quot;bias&quot;:-0.009216235525651505,&quot;ci_high&quot;:0.08698308928529921,&quot;ci_low&quot;:-0.1029428579667796,&quot;estimate&quot;:0.001263298147668387</td><td>CUSL</td></tr>
+<tr><td>LIKE</td><td>{&quot;bias&quot;:0.02474091094024772,&quot;ci_high&quot;:0.4564367353682971,&quot;ci_low&quot;:0.26197510913943023,&quot;estimate&quot;:0.3466988161876879,&quot;mea</td><td>CUSL</td></tr>
+<tr><td>CUSA</td><td>{&quot;bias&quot;:-0.00649926044584026,&quot;ci_high&quot;:0.5734392583680813,&quot;ci_low&quot;:0.4499923100952558,&quot;estimate&quot;:0.5059838874708658,&quot;mea</td><td>CUSL</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Gsca Bootstrap: Weights</h2>
+<table>
+<thead><tr><th>construct</th><th>indicator</th><th>summary</th></tr></thead>
+<tbody>
+<tr><td>COMP</td><td>comp_1</td><td>{&quot;bias&quot;:0.00025890057760757923,&quot;ci_high&quot;:0.4041036299241445,&quot;ci_low&quot;:0.35148690029989377,&quot;estimate&quot;:0.38535131579864174,</td></tr>
+<tr><td>COMP</td><td>comp_2</td><td>{&quot;bias&quot;:-0.00036047138299760695,&quot;ci_high&quot;:0.43101470285938753,&quot;ci_low&quot;:0.3914955447207549,&quot;estimate&quot;:0.4074979660322848,</td></tr>
+<tr><td>COMP</td><td>comp_3</td><td>{&quot;bias&quot;:0.001828365906803131,&quot;ci_high&quot;:0.4216892256468565,&quot;ci_low&quot;:0.3759605080990516,&quot;estimate&quot;:0.4091097180624183,&quot;mea</td></tr>
+<tr><td>LIKE</td><td>like_1</td><td>{&quot;bias&quot;:0.001228746311001061,&quot;ci_high&quot;:0.45538325532239554,&quot;ci_low&quot;:0.3945720841845301,&quot;estimate&quot;:0.4142782552985115,&quot;me</td></tr>
+<tr><td>LIKE</td><td>like_2</td><td>{&quot;bias&quot;:0.0009494103922008112,&quot;ci_high&quot;:0.4080153265671396,&quot;ci_low&quot;:0.3252379769549224,&quot;estimate&quot;:0.3801319841297254,&quot;me</td></tr>
+<tr><td>LIKE</td><td>like_3</td><td>{&quot;bias&quot;:0.000856482559912275,&quot;ci_high&quot;:0.4049020802071035,&quot;ci_low&quot;:0.3319474731629083,&quot;estimate&quot;:0.36167307466956133,&quot;me</td></tr>
+<tr><td>CUSA</td><td>cusa</td><td>{&quot;bias&quot;:0.0,&quot;ci_high&quot;:1.0000000000000036,&quot;ci_low&quot;:0.9999999999999976,&quot;estimate&quot;:1.0,&quot;mean&quot;:1.0,&quot;p&quot;:0.0,&quot;se&quot;:1.9582309439</td></tr>
+<tr><td>CUSL</td><td>cusl_1</td><td>{&quot;bias&quot;:0.00843002191924469,&quot;ci_high&quot;:0.39557818187227706,&quot;ci_low&quot;:0.3356929113906915,&quot;estimate&quot;:0.36286478602980177,&quot;me</td></tr>
+<tr><td>CUSL</td><td>cusl_2</td><td>{&quot;bias&quot;:-0.0017624558068347618,&quot;ci_high&quot;:0.46760398884050575,&quot;ci_low&quot;:0.3854227929800265,&quot;estimate&quot;:0.4326320044003447,&quot;</td></tr>
+<tr><td>CUSL</td><td>cusl_3</td><td>{&quot;bias&quot;:-0.005238037992664868,&quot;ci_high&quot;:0.3831533100516311,&quot;ci_low&quot;:0.3235497678618354,&quot;estimate&quot;:0.35706323897529035,&quot;m</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>ave</td><td>0.5422, 0.6211, 1, 0.6392</td></tr>
+<tr><td>cfi</td><td>0.9579</td></tr>
+<tr><td>chi_square</td><td>102.3243</td></tr>
+<tr><td>composite_reliability</td><td>0.7802, 0.8308, 1, 0.8405</td></tr>
+<tr><td>construct_names</td><td>COMP, LIKE, CUSA, CUSL</td></tr>
+<tr><td>converged</td><td>false</td></tr>
+<tr><td>df</td><td>30</td></tr>
+<tr><td>f_ml</td><td>0.2983</td></tr>
+<tr><td>gfi</td><td>0.901</td></tr>
+<tr><td>indicator_names</td><td>comp_1, comp_2, comp_3, like_1, like_2, like_3, cusa, cusl_1, cusl_2, cusl_3</td></tr>
+<tr><td>iterations</td><td>400</td></tr>
+<tr><td>n</td><td>344</td></tr>
+<tr><td>p_value</td><td>0</td></tr>
+<tr><td>parameters</td><td>25</td></tr>
+<tr><td>r2</td><td>0, 0, 0.3382, 0.6819</td></tr>
+<tr><td>rmsea</td><td>0.0838</td></tr>
+<tr><td>srmr</td><td>0.0596</td></tr>
+<tr><td>tli</td><td>0.9368</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem: Error Variances</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.493</td><td>0.469</td><td>0.411</td></tr>
+<tr><td>2</td><td>0.327</td><td>0.384</td><td>0.426</td></tr>
+<tr><td>3</td><td>0.000</td><td></td><td></td></tr>
+<tr><td>4</td><td>0.460</td><td>0.195</td><td>0.428</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem: Implied Covariance</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th><th>C6</th><th>C7</th><th>C8</th><th>C9</th><th>C10</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.000</td><td>0.519</td><td>0.546</td><td>0.449</td><td>0.430</td><td>0.415</td><td>0.322</td><td>0.257</td><td>0.314</td><td>0.264</td></tr>
+<tr><td>2</td><td>0.519</td><td>1.000</td><td>0.559</td><td>0.459</td><td>0.440</td><td>0.424</td><td>0.329</td><td>0.263</td><td>0.321</td><td>0.270</td></tr>
+<tr><td>3</td><td>0.546</td><td>0.559</td><td>1.000</td><td>0.484</td><td>0.463</td><td>0.447</td><td>0.347</td><td>0.277</td><td>0.338</td><td>0.285</td></tr>
+<tr><td>4</td><td>0.449</td><td>0.459</td><td>0.484</td><td>1.000</td><td>0.644</td><td>0.621</td><td>0.477</td><td>0.432</td><td>0.528</td><td>0.445</td></tr>
+<tr><td>5</td><td>0.430</td><td>0.440</td><td>0.463</td><td>0.644</td><td>1.000</td><td>0.595</td><td>0.457</td><td>0.414</td><td>0.505</td><td>0.426</td></tr>
+<tr><td>6</td><td>0.415</td><td>0.424</td><td>0.447</td><td>0.621</td><td>0.595</td><td>1.000</td><td>0.441</td><td>0.399</td><td>0.488</td><td>0.411</td></tr>
+<tr><td>7</td><td>0.322</td><td>0.329</td><td>0.347</td><td>0.477</td><td>0.457</td><td>0.441</td><td>1.000</td><td>0.544</td><td>0.665</td><td>0.560</td></tr>
+<tr><td>8</td><td>0.257</td><td>0.263</td><td>0.277</td><td>0.432</td><td>0.414</td><td>0.399</td><td>0.544</td><td>1.000</td><td>0.660</td><td>0.556</td></tr>
+<tr><td>9</td><td>0.314</td><td>0.321</td><td>0.338</td><td>0.528</td><td>0.505</td><td>0.488</td><td>0.665</td><td>0.660</td><td>1.000</td><td>0.679</td></tr>
+<tr><td>10</td><td>0.264</td><td>0.270</td><td>0.285</td><td>0.445</td><td>0.426</td><td>0.411</td><td>0.560</td><td>0.556</td><td>0.679</td><td>1.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem: Latent Correlations</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.000</td><td>0.769</td><td>0.452</td><td>0.491</td></tr>
+<tr><td>2</td><td>0.769</td><td>1.000</td><td>0.582</td><td>0.717</td></tr>
+<tr><td>3</td><td>0.452</td><td>0.582</td><td>1.000</td><td>0.740</td></tr>
+<tr><td>4</td><td>0.491</td><td>0.717</td><td>0.740</td><td>1.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem: Latent Covariances</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.507</td><td>0.449</td><td>0.322</td><td>0.257</td></tr>
+<tr><td>2</td><td>0.449</td><td>0.673</td><td>0.477</td><td>0.432</td></tr>
+<tr><td>3</td><td>0.322</td><td>0.477</td><td>1.000</td><td>0.544</td></tr>
+<tr><td>4</td><td>0.257</td><td>0.432</td><td>0.544</td><td>0.540</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem: Loadings</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.000</td><td>1.023</td><td>1.077</td></tr>
+<tr><td>2</td><td>1.000</td><td>0.957</td><td>0.924</td></tr>
+<tr><td>3</td><td>1.000</td><td></td><td></td></tr>
+<tr><td>4</td><td>1.000</td><td>1.221</td><td>1.029</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem: Observed Covariance</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th><th>C6</th><th>C7</th><th>C8</th><th>C9</th><th>C10</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1.000</td><td>0.459</td><td>0.503</td><td>0.584</td><td>0.505</td><td>0.477</td><td>0.464</td><td>0.437</td><td>0.418</td><td>0.350</td></tr>
+<tr><td>2</td><td>0.459</td><td>1.000</td><td>0.645</td><td>0.434</td><td>0.347</td><td>0.409</td><td>0.286</td><td>0.304</td><td>0.258</td><td>0.228</td></tr>
+<tr><td>3</td><td>0.503</td><td>0.645</td><td>1.000</td><td>0.430</td><td>0.407</td><td>0.455</td><td>0.272</td><td>0.281</td><td>0.256</td><td>0.232</td></tr>
+<tr><td>4</td><td>0.584</td><td>0.434</td><td>0.430</td><td>1.000</td><td>0.648</td><td>0.600</td><td>0.510</td><td>0.541</td><td>0.497</td><td>0.419</td></tr>
+<tr><td>5</td><td>0.505</td><td>0.347</td><td>0.407</td><td>0.648</td><td>1.000</td><td>0.615</td><td>0.434</td><td>0.471</td><td>0.511</td><td>0.389</td></tr>
+<tr><td>6</td><td>0.477</td><td>0.409</td><td>0.455</td><td>0.600</td><td>0.615</td><td>1.000</td><td>0.420</td><td>0.425</td><td>0.479</td><td>0.386</td></tr>
+<tr><td>7</td><td>0.464</td><td>0.286</td><td>0.272</td><td>0.510</td><td>0.434</td><td>0.420</td><td>1.000</td><td>0.536</td><td>0.655</td><td>0.593</td></tr>
+<tr><td>8</td><td>0.437</td><td>0.304</td><td>0.281</td><td>0.541</td><td>0.471</td><td>0.425</td><td>0.536</td><td>1.000</td><td>0.664</td><td>0.508</td></tr>
+<tr><td>9</td><td>0.418</td><td>0.258</td><td>0.256</td><td>0.497</td><td>0.511</td><td>0.479</td><td>0.655</td><td>0.664</td><td>1.000</td><td>0.692</td></tr>
+<tr><td>10</td><td>0.350</td><td>0.228</td><td>0.232</td><td>0.419</td><td>0.389</td><td>0.386</td><td>0.593</td><td>0.508</td><td>0.692</td><td>1.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem: Path Matrix</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th><th>C4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.000</td><td>0.000</td><td>0.016</td><td>-0.158</td></tr>
+<tr><td>2</td><td>0.000</td><td>0.000</td><td>0.698</td><td>0.493</td></tr>
+<tr><td>3</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.360</td></tr>
+<tr><td>4</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.000</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem: Standardized Loadings</h2>
+<table>
+<thead><tr><th>#</th><th>C1</th><th>C2</th><th>C3</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.712</td><td>0.728</td><td>0.767</td></tr>
+<tr><td>2</td><td>0.820</td><td>0.785</td><td>0.758</td></tr>
+<tr><td>3</td><td>1.000</td><td></td><td></td></tr>
+<tr><td>4</td><td>0.735</td><td>0.897</td><td>0.756</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem Invariance: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>group_a</td><td>1</td></tr>
+<tr><td>group_b</td><td>2</td></tr>
+<tr><td>group_column</td><td>servicetype</td></tr>
+<tr><td>n_a</td><td>125</td></tr>
+<tr><td>n_b</td><td>219</td></tr>
+<tr><td>strict</td><td>false</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem Invariance: Steps</h2>
+<table>
+<thead><tr><th>cfi</th><th>chi_square</th><th>constraints</th><th>delta_chi_square</th><th>delta_df</th><th>df</th><th>model</th><th>p_value</th><th>rmsea</th><th>srmr</th><th>supported</th><th>tli</th></tr></thead>
+<tbody>
+<tr><td>0.951</td><td>146.494</td><td>No cross-group constraints</td><td></td><td></td><td>60</td><td>Configural</td><td></td><td>0.065</td><td>0.070</td><td></td><td>0.926</td></tr>
+<tr><td>0.951</td><td>151.150</td><td>Equal loadings</td><td>-4.656</td><td>6</td><td>66</td><td>Metric</td><td>1.000</td><td>0.061</td><td>0.074</td><td>true</td><td>0.934</td></tr>
+<tr><td>0.926</td><td>201.222</td><td>Equal loadings and intercepts</td><td>-50.072</td><td>6</td><td>72</td><td>Scalar</td><td>1.000</td><td>0.072</td><td>0.074</td><td>true</td><td>0.908</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card">
+<h2>Cbsem Compare: Summary</h2>
+<table>
+<thead><tr><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>aic_a</td><td>152.3243</td></tr>
+<tr><td>aic_b</td><td>206.7156</td></tr>
+<tr><td>bic_a</td><td>248.3403</td></tr>
+<tr><td>bic_b</td><td>295.0504</td></tr>
+<tr><td>cfi_a</td><td>0.9579</td></tr>
+<tr><td>cfi_b</td><td>0.9251</td></tr>
+<tr><td>chi_square_a</td><td>102.3243</td></tr>
+<tr><td>chi_square_b</td><td>160.7156</td></tr>
+<tr><td>delta_chi_square</td><td>-58.3914</td></tr>
+<tr><td>delta_df</td><td>-2</td></tr>
+<tr><td>df_a</td><td>30</td></tr>
+<tr><td>df_b</td><td>32</td></tr>
+<tr><td>lower_aic</td><td>A</td></tr>
+<tr><td>lower_bic</td><td>A</td></tr>
+<tr><td>p_a</td><td>0</td></tr>
+<tr><td>p_b</td><td>0</td></tr>
+<tr><td>p_value</td><td>0</td></tr>
+<tr><td>rmsea_a</td><td>0.0838</td></tr>
+<tr><td>rmsea_b</td><td>0.1083</td></tr>
+<tr><td>srmr_a</td><td>0.0596</td></tr>
+<tr><td>srmr_b</td><td>0.1094</td></tr>
+</tbody>
+</table>
+</section>
+</main>
+<footer class="footer">Generated by Sembery</footer>
+</body>
+</html>

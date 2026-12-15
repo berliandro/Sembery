@@ -1,0 +1,11 @@
+# Keep encrypted blobs and binary assets byte-exact (no EOL conversion).
+*.age binary
+*.exe binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.docx binary
+*.xlsx binary
+*.zip binary
+*.woff2 binary

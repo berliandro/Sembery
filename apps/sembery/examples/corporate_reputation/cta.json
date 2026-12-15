@@ -1,0 +1,28 @@
+{
+  "samples": 60,
+  "successful": 60,
+  "level": 0.95,
+  "alpha": 0.05,
+  "constructs": [
+    {
+      "construct": "COMP",
+      "tetrads": [],
+      "verdict": "inconclusive"
+    },
+    {
+      "construct": "LIKE",
+      "tetrads": [],
+      "verdict": "inconclusive"
+    },
+    {
+      "construct": "CUSA",
+      "tetrads": [],
+      "verdict": "inconclusive"
+    },
+    {
+      "construct": "CUSL",
+      "tetrads": [],
+      "verdict": "inconclusive"
+    }
+  ]
+}

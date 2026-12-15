@@ -1,0 +1,20 @@
+[package]
+name = "pls-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+pls-core = { path = "../pls-core" }
+serde.workspace = true
+serde_json.workspace = true
+csv.workspace = true
+calamine.workspace = true
+ambers.workspace = true
+arrow-array.workspace = true
+rust_xlsxwriter.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+arrow = { version = "57", default-features = false }

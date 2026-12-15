@@ -1,0 +1,22 @@
+{
+  "model_a_loss": 0.35375708698269004,
+  "model_b_loss": 0.38225668929752893,
+  "difference": -0.02849960231483865,
+  "t": -3.284319747375048,
+  "df": 343,
+  "p_value": 0.001127708340484146,
+  "aic_a": 626.7639008997143,
+  "aic_b": 653.4176613669226,
+  "bic_a": 642.1264675292078,
+  "bic_b": 668.7802279964162,
+  "akaike_weight_a": 0.9999983699206505,
+  "akaike_weight_b": 1.6300793494523336e-6,
+  "preferred_cvpat": "A",
+  "preferred_aic": "A",
+  "preferred_bic": "A",
+  "indicators_a": 4,
+  "indicators_b": 4,
+  "n": 344,
+  "folds": 5,
+  "repetitions": 2
+}

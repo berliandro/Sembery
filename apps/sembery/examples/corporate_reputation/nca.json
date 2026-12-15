@@ -1,0 +1,93 @@
+{
+  "cause": "comp_1",
+  "outcome": "cusl_1",
+  "ceiling_type": "cr-lp",
+  "effect_size": 0.0,
+  "p_value": 1.0,
+  "ceiling": [
+    {
+      "x": 0.0,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.05,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.1,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.15,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.2,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.25,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.3,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.35,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.4,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.45,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.5,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.55,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.6,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.65,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.7,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.75,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.8,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.85,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.9,
+      "ceiling": 1.0
+    },
+    {
+      "x": 0.95,
+      "ceiling": 1.0
+    },
+    {
+      "x": 1.0,
+      "ceiling": 1.0
+    }
+  ]
+}

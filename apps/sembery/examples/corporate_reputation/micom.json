@@ -1,0 +1,68 @@
+{
+  "group_column": "servicetype",
+  "group_a": 2.0,
+  "group_b": 1.0,
+  "group_a_size": 219,
+  "group_b_size": 125,
+  "permutations": 100,
+  "alpha": 0.05,
+  "configural_note": "Configural invariance requires identical indicators, scaling and algorithm settings in both groups.",
+  "constructs": [
+    {
+      "construct": "COMP",
+      "correlation": 0.9929829276910658,
+      "correlation_quantile": 0.9884685126444815,
+      "compositional_invariance": true,
+      "mean_difference": -0.058959216216552944,
+      "mean_ci_low": -0.24577325245935894,
+      "mean_ci_high": 0.17523379737505695,
+      "variance_difference": -0.11570741125163875,
+      "variance_ci_low": -0.20165574603411535,
+      "variance_ci_high": 0.16997203265762123,
+      "mean_invariance": true,
+      "variance_invariance": true
+    },
+    {
+      "construct": "LIKE",
+      "correlation": 0.9996674526899579,
+      "correlation_quantile": 0.997347938696626,
+      "compositional_invariance": true,
+      "mean_difference": 0.05434307516944198,
+      "mean_ci_low": -0.18931894457792675,
+      "mean_ci_high": 0.17640350191245638,
+      "variance_difference": -0.02784634230745242,
+      "variance_ci_low": -0.2035766154286121,
+      "variance_ci_high": 0.21026422469383765,
+      "mean_invariance": true,
+      "variance_invariance": true
+    },
+    {
+      "construct": "CUSA",
+      "correlation": 1.0,
+      "correlation_quantile": 0.9999999999999994,
+      "compositional_invariance": true,
+      "mean_difference": 0.09666876386249573,
+      "mean_ci_low": -0.19802192060089246,
+      "mean_ci_high": 0.2932993347219698,
+      "variance_difference": -0.23986590301869215,
+      "variance_ci_low": -0.3028143944813989,
+      "variance_ci_high": 0.30559960506763223,
+      "mean_invariance": true,
+      "variance_invariance": true
+    },
+    {
+      "construct": "CUSL",
+      "correlation": 0.9999056588120597,
+      "correlation_quantile": 0.9984165390672737,
+      "compositional_invariance": true,
+      "mean_difference": 0.06068650997348642,
+      "mean_ci_low": -0.19145685330706227,
+      "mean_ci_high": 0.23956353412006998,
+      "variance_difference": -0.013135393481493618,
+      "variance_ci_low": -0.3144334721318269,
+      "variance_ci_high": 0.32277893816048786,
+      "mean_invariance": true,
+      "variance_invariance": true
+    }
+  ]
+}

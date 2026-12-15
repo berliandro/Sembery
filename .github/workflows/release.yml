@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows release binaries
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/sembery
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        with:
+          toolchain: stable
+          cache: true
+          cache-workspaces: "apps/sembery -> target"
+      - name: Build release binaries
+        run: cargo build --release --locked -p pls-cli -p pls-gui
+      - name: Package Windows zip and checksums
+        run: |
+          $dist = "dist"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          $stage = Join-Path $dist "sembery-${{ github.ref_name }}-windows-x86_64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/release/sembery.exe" $stage
+          Copy-Item "target/release/sembery-gui.exe" $stage
+          Copy-Item "README.md", "LICENSE-MIT", "LICENSE-APACHE" $stage
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage "examples") | Out-Null
+          Copy-Item "examples/corporate_reputation" (Join-Path $stage "examples/corporate_reputation") -Recurse
+          $zip = Join-Path $dist "sembery-${{ github.ref_name }}-windows-x86_64.zip"
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+          "$hash  $(Split-Path -Leaf $zip)" | Set-Content -Path (Join-Path $dist "SHA256SUMS.txt") -Encoding ascii
+          Get-ChildItem $dist | Select-Object Name, Length
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3.0.6
+        with:
+          files: |
+            apps/sembery/dist/sembery-*.zip
+            apps/sembery/dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+          generate_release_notes: true

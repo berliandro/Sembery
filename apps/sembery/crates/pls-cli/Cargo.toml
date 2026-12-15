@@ -1,0 +1,20 @@
+[package]
+name = "pls-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "sembery"
+path = "src/main.rs"
+
+[dependencies]
+pls-core = { path = "../pls-core" }
+pls-io = { path = "../pls-io" }
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+rust_xlsxwriter.workspace = true
+zip.workspace = true

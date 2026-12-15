@@ -1,0 +1,23 @@
+{
+  "from": "COMP",
+  "moderator": "CUSA",
+  "to": "CUSL",
+  "interaction_coefficient": -0.0759789745172481,
+  "r2_base": 0.5620387600003861,
+  "r2_interaction": 0.5675448205287631,
+  "f2": 0.012732095231485607,
+  "slopes": [
+    {
+      "moderator_value": -1.0,
+      "slope": 0.07922453261590921
+    },
+    {
+      "moderator_value": 0.0,
+      "slope": 0.003245558098661119
+    },
+    {
+      "moderator_value": 1.0,
+      "slope": -0.07273341641858698
+    }
+  ]
+}
