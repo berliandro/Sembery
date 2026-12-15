@@ -2,6 +2,8 @@
 
 Sembery is a Rust application for partial least squares structural equation modeling (PLS-SEM) and covariance-based SEM, built as a clean-room SmartPLS 4 reimplementation. The workspace separates the estimation engine (`pls-core`), file/report IO (`pls-io`), a command-line front end (`pls-cli`, binary `sembery`) and a Material 3 desktop GUI (`pls-gui`, binary `sembery-gui`).
 
+Current version: 1.1.0 (micro-parity and cosmetics pass: themes, Preferences, EN/ID localization, animations, optional procedural sounds, validation markers, graph PNG/SVG export, data filter/groups and file-conflict check).
+
 ## Capabilities
 
 - **PLS-SEM**: Mode A and Mode B, path/factor/PCA weighting, standardised or raw indicators, configurable tolerance and iteration limit; weights, loadings, scores, paths, total effects, R2, alpha, rho_A, rho_C, AVE, Fornell-Larcker, HTMT, cross-loadings, VIF, f2, SRMR.
@@ -13,7 +15,7 @@ Sembery is a Rust application for partial least squares structural equation mode
 - **Utilities**: PCA, inverse-square-root minimum sample size.
 - **Data**: CSV/TXT (delimiter auto-detection), Excel/ODS (calamine) and SPSS .sav/.zsav (ambers); mean replacement or casewise deletion.
 - **Reporting**: HTML, Markdown, CSV, Excel workbook and Word document exports.
-- **GUI**: Material 3 / Material You desktop app with Overview dashboard, paged Data table, interactive Model canvas (drag constructs, add/remove constructs, rename, edit indicators and measurement mode, click-to-connect and delete paths, auto layout, saved layout), Results browser for every saved analysis, an Analysis launcher covering 31 analyses, Report export view, and light/dark themes.
+- **GUI (v1.1.0)**: Material 3 / Material You desktop app with Overview dashboard (PLS settings, recent projects, saved analyses), paged Data table (sorting, column summary stats, substring filter across visible columns, Columns menu to hide/show columns, Data groups toolbar generating a deterministic balanced `data_group` column for 2-6 groups, CSV export, import), interactive Model canvas (drag/group-drag constructs, rubber-band box selection, wheel zoom, Space/middle-drag pan, Fit, arrow-key nudge, click-to-connect, reverse/delete paths, context menus, hover tooltips, double-click add/rename, undo/redo, copy/paste, align selected, hide indicators, optional Snap 30px grid and dot-grid toggle, auto layout, auto-recalc, live validation Problems strip with red/amber markers, graph export dialog with Copy PNG to clipboard / Save PNG / Save SVG plus plain-white background override and hide-indicators options, cycle check, saved layout), Results browser for every saved analysis, an Analysis launcher covering 32 analyses, Report export view (HTML, Markdown, CSV, XLSX, DOCX), F1 keyboard-shortcuts window, Ctrl+, Preferences window (8 theme sets incl. procedural matte grain, ColorblindDark, own Aurora/Sage; EN/ID language; UI scale 0.75-1.5, font scale 0.8-1.4, high contrast; animations toggle; procedural sound notifications default off; persisted to `%APPDATA%/Sembery/preferences.json`), file-changed-on-disk dialog on save/autosave, autosave, drag-and-drop import, status bar, and legacy light/dark themes mapping to Classic/Nightfall.
 
 See [`FEATURE_PARITY.md`](../../foundation/engineering/FEATURE_PARITY.md) for the row-by-row SmartPLS 4 mapping and honest scope notes, [`PORTING.md`](../../foundation/engineering/PORTING.md) for the algorithm mapping, and [`PRODUCT.md`](../../foundation/product/PRODUCT.md) / [`DESIGN.md`](../../foundation/design/DESIGN.md) for the GUI product and design context.
 
@@ -37,6 +39,11 @@ cargo build --release -p pls-cli -p pls-gui
 - NCA CR-LP is a clean-room supporting-line procedure; CE-FDH and CR-FDH follow SmartPLS documentation.
 - PLS-POS applies a minimum-group-size safeguard to prevent degenerate tiny groups in the unweighted R2 objective.
 - The GUI runs analyses synchronously on the UI thread; large bootstraps briefly block the window.
+- Micro-detail parity is tracked in [`foundation/engineering/MICRO_PARITY.md`](../../foundation/engineering/MICRO_PARITY.md): 90 Implemented, 0 Gap, 8 Intentional of 98 items in v1.1.0; see that file for evidence and partial-coverage notes.
+- Localization dictionary is partial: EN/ID runtime switch with English fallback for long analysis help/descriptions and some status/error strings.
+- Procedural sound notifications are Windows-only (winmm playback, no-op elsewhere) and off by default.
+- Graph export background override is plain white only (no raster image background beside it); graph PNG is the cropped current canvas view.
+- Live validation covers model problems against the dataset, not statistical diagnostics; the data row filter is substring matching across visible columns.
 - Centroid weighting is intentionally absent because SmartPLS 4 dropped it.
 
 ## Workspace layout
@@ -87,11 +94,11 @@ Run `sembery --help` for the full subcommand list (run, bootstrap, blindfold, pr
 
 ```sh
 cargo run -p pls-gui -- --project examples/corporate_reputation/project.json
-# optional flags: --view overview|data|model|results|analysis|report, --theme light|dark, --select CONSTRUCT, --analysis-kind higher-order|cbsem|...
+# optional flags: --view overview|data|model|results|analysis|report, --theme classic|ash-grey|matte-carbon|nightfall|meteorite|aurora|sage|colorblind-dark (legacy light|dark map to classic|nightfall), --lang en|id, --select CONSTRUCT, --analysis-kind higher-order|cbsem|..., --shortcuts (open help window)
 # verification screenshots: --screenshot screenshots/overview.png (exits after saving)
 ```
 
-Screenshots captured during verification live in `screenshots/` (overview, model, results, analysis, data, report, overview_dark, analysis_higher_order, analysis_cbsem).
+Screenshots captured during verification live in `screenshots/`: overview, welcome, model, data, results, analysis, analysis_higher_order, analysis_cbsem, report, overview_dark, shortcuts, preferences, graph_export, problems, lang_id, theme_matte_carbon, theme_nightfall, theme_meteorite, theme_colorblind_dark, theme_aurora, theme_ash_grey, theme_sage.
 
 ## Reference validation
 

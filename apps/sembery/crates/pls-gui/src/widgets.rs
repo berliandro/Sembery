@@ -29,6 +29,14 @@ pub enum Icon {
     Chart,
     Sparkle,
     Sliders,
+    Undo,
+    Redo,
+    Copy,
+    Paste,
+    Help,
+    ZoomIn,
+    ZoomOut,
+    Fit,
 }
 
 pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32, width: f32) {
@@ -216,12 +224,157 @@ pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color3
             ));
         }
         Icon::Sliders => {
-            for (y, knob) in [(0.28, 0.38), (0.5, 0.66), (0.72, 0.46)] {
+            for (y, _knob) in [(0.28, 0.38), (0.5, 0.66), (0.72, 0.46)] {
                 line(p(0.12, y), p(0.88, y));
-                dot(knob, y, 0.075);
+            }
+            for (y, knob) in [(0.28, 0.38), (0.5, 0.66), (0.72, 0.46)] {
+                painter.circle_filled(p(knob, y), 0.085 * w, color);
+            }
+        }
+        Icon::Undo => {
+            let points: Vec<Pos2> = (0..=24)
+                .map(|i| {
+                    let angle = 0.4 + 3.9 * i as f32 / 24.0;
+                    p(0.56 + 0.27 * angle.cos(), 0.58 + 0.27 * angle.sin())
+                })
+                .collect();
+            painter.line(points.clone(), sw);
+            let first = *points.first().unwrap_or(&p(0.5, 0.5));
+            line(first, first + Vec2::new(-0.02 * w, -0.17 * h));
+            line(first, first + Vec2::new(0.16 * w, -0.04 * h));
+        }
+        Icon::Redo => {
+            let points: Vec<Pos2> = (0..=24)
+                .map(|i| {
+                    let angle = std::f32::consts::PI - 0.4 - 3.9 * i as f32 / 24.0;
+                    p(0.44 + 0.27 * angle.cos(), 0.58 + 0.27 * angle.sin())
+                })
+                .collect();
+            painter.line(points.clone(), sw);
+            let first = *points.first().unwrap_or(&p(0.5, 0.5));
+            line(first, first + Vec2::new(0.02 * w, -0.17 * h));
+            line(first, first + Vec2::new(-0.16 * w, -0.04 * h));
+        }
+        Icon::Copy => {
+            painter.rect_stroke(
+                Rect::from_min_max(p(0.16, 0.12), p(0.62, 0.62)),
+                CornerRadius::same(2),
+                sw,
+                StrokeKind::Inside,
+            );
+            painter.rect_stroke(
+                Rect::from_min_max(p(0.38, 0.36), p(0.84, 0.86)),
+                CornerRadius::same(2),
+                sw,
+                StrokeKind::Inside,
+            );
+        }
+        Icon::Paste => {
+            painter.rect_stroke(
+                Rect::from_min_max(p(0.18, 0.22), p(0.82, 0.88)),
+                CornerRadius::same(2),
+                sw,
+                StrokeKind::Inside,
+            );
+            painter.rect_stroke(
+                Rect::from_min_max(p(0.36, 0.1), p(0.64, 0.28)),
+                CornerRadius::same(2),
+                sw,
+                StrokeKind::Inside,
+            );
+            line(p(0.32, 0.5), p(0.68, 0.5));
+            line(p(0.32, 0.66), p(0.6, 0.66));
+        }
+        Icon::Help => {
+            painter.circle_stroke(p(0.5, 0.5), 0.34 * w, sw);
+            let points: Vec<Pos2> = (0..=10)
+                .map(|i| {
+                    let angle = -2.3 + 3.4 * i as f32 / 10.0;
+                    p(0.5 + 0.13 * angle.cos(), 0.4 + 0.13 * angle.sin())
+                })
+                .collect();
+            painter.line(points, sw);
+            line(p(0.5, 0.53), p(0.5, 0.62));
+            dot(0.5, 0.73, 0.05);
+        }
+        Icon::ZoomIn | Icon::ZoomOut | Icon::Fit => {
+            if icon == Icon::Fit {
+                for (cx, cy, dx, dy) in [
+                    (0.16, 0.16, 0.16, 0.16),
+                    (0.84, 0.16, -0.16, 0.16),
+                    (0.16, 0.84, 0.16, -0.16),
+                    (0.84, 0.84, -0.16, -0.16),
+                ] {
+                    line(p(cx, cy), p(cx + dx, cy));
+                    line(p(cx, cy), p(cx, cy + dy));
+                }
+            } else {
+                painter.circle_stroke(p(0.44, 0.44), 0.24 * w, sw);
+                line(p(0.62, 0.62), p(0.84, 0.84));
+                line(p(0.32, 0.44), p(0.56, 0.44));
+                if icon == Icon::ZoomIn {
+                    line(p(0.44, 0.32), p(0.44, 0.56));
+                }
             }
         }
     }
+}
+
+/// Deterministic procedural matte grain (no image assets): sparse light and
+/// dark micro-dots seeded from grid coordinates. Used by matte theme sets.
+pub fn paint_matte_texture(painter: &egui::Painter, rect: Rect, p: &Palette, strength: f32) {
+    if !p.texture || rect.width() < 4.0 || rect.height() < 4.0 {
+        return;
+    }
+    let step = if rect.width() * rect.height() > 400_000.0 {
+        19.0
+    } else {
+        14.0
+    };
+    let mut row = 0u32;
+    let mut y = rect.top();
+    while y < rect.bottom() {
+        let mut col = 0u32;
+        let mut x = rect.left();
+        while x < rect.right() {
+            let mut h = row
+                .wrapping_mul(0x9E37_79B1)
+                .wrapping_add(col.wrapping_mul(0x85EB_CA77));
+            h ^= h >> 13;
+            h = h.wrapping_mul(0xC2B2_AE3D);
+            h ^= h >> 16;
+            let r1 = (h & 0xFF) as f32 / 255.0;
+            let r2 = ((h >> 8) & 0xFF) as f32 / 255.0;
+            let light = (h >> 16) & 1 == 0;
+            let alpha = ((if light { 16.0 } else { 20.0 }) * strength).clamp(0.0, 60.0) as u8;
+            if alpha > 0 {
+                let base = if light {
+                    Color32::from_rgb(0xFF, 0xFF, 0xFF)
+                } else {
+                    Color32::from_rgb(0x00, 0x00, 0x00)
+                };
+                painter.circle_filled(
+                    Pos2::new(x + r1 * step, y + r2 * step),
+                    if light { 0.9 } else { 1.1 },
+                    Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), alpha),
+                );
+            }
+            x += step;
+            col += 1;
+        }
+        y += step;
+        row += 1;
+    }
+}
+
+/// Lightweight hover/press tween respecting the Style animation time (0 = off).
+pub fn animate_bool(ui: &Ui, id: egui::Id, value: bool) -> f32 {
+    let time = ui.style().animation_time;
+    if time <= 0.0 {
+        return if value { 1.0 } else { 0.0 };
+    }
+    ui.ctx()
+        .animate_bool_with_time(id, value, (time * 1.8).clamp(0.08, 0.22))
 }
 
 pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
@@ -285,23 +438,25 @@ fn button_impl(
     if enabled && response.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
+    let hover_t = if enabled {
+        animate_bool(ui, response.id.with("hover"), response.hovered())
+    } else {
+        0.0
+    };
+    let pressed = enabled && response.is_pointer_button_down_on();
     let (fill, border, text_color, icon_color) = match style {
         ButtonStyle::Primary => {
-            let fill = if response.is_pointer_button_down_on() {
-                mix(p.primary, Color32::BLACK, 0.16)
-            } else if response.hovered() {
-                mix(p.primary, Color32::BLACK, 0.08)
-            } else {
-                p.primary
-            };
+            let mut fill = mix(p.primary, Color32::BLACK, 0.09 * hover_t);
+            if pressed {
+                fill = mix(fill, Color32::BLACK, 0.12);
+            }
             (fill, Stroke::NONE, p.on_primary, p.on_primary)
         }
         ButtonStyle::Tonal => {
-            let fill = if response.hovered() {
-                mix(p.primary_container, p.primary, 0.12)
-            } else {
-                p.primary_container
-            };
+            let mut fill = mix(p.primary_container, p.primary, 0.13 * hover_t);
+            if pressed {
+                fill = mix(fill, p.primary, 0.1);
+            }
             (
                 fill,
                 Stroke::NONE,
@@ -310,27 +465,23 @@ fn button_impl(
             )
         }
         ButtonStyle::Outlined => {
-            let fill = if response.hovered() {
-                p.surface_high
-            } else {
-                p.surface
-            };
+            let fill = mix(p.surface, p.surface_high, hover_t);
             let border = Stroke::new(
-                if response.has_focus() { 1.6 } else { 1.0 },
-                if response.hovered() || response.has_focus() {
-                    p.primary
+                if response.has_focus() {
+                    1.8
                 } else {
-                    p.outline
+                    1.0 + 0.5 * hover_t
                 },
+                mix(
+                    p.outline,
+                    p.primary,
+                    if response.has_focus() { 1.0 } else { hover_t },
+                ),
             );
             (fill, border, p.on_surface, p.on_surface)
         }
         ButtonStyle::Danger => {
-            let fill = if response.hovered() {
-                mix(p.error_container, p.error, 0.12)
-            } else {
-                p.error_container
-            };
+            let fill = mix(p.error_container, p.error, 0.14 * hover_t);
             (
                 fill,
                 Stroke::NONE,
@@ -338,6 +489,11 @@ fn button_impl(
                 p.on_error_container,
             )
         }
+    };
+    let rect = if pressed {
+        rect.translate(Vec2::new(0.0, 1.0))
+    } else {
+        rect
     };
     if !enabled {
         let faded = mix(fill, p.surface, 0.55);
@@ -421,10 +577,17 @@ pub fn disabled_button(ui: &mut Ui, p: &Palette, label: &str) -> Response {
 
 pub fn icon_button(ui: &mut Ui, p: &Palette, icon: Icon, tooltip: &str) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::click());
+    let hover_t = animate_bool(ui, response.id.with("icon_hover"), response.hovered());
     if response.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(12), p.nav_hover);
+    }
+    if hover_t > 0.01 {
+        let fill = mix(p.surface, p.nav_hover, hover_t);
+        ui.painter().rect_filled(
+            rect,
+            CornerRadius::same(12),
+            Color32::from_rgba_unmultiplied(fill.r(), fill.g(), fill.b(), (hover_t * 255.0) as u8),
+        );
     }
     if response.has_focus() {
         ui.painter().rect_stroke(
@@ -448,17 +611,61 @@ pub fn icon_button(ui: &mut Ui, p: &Palette, icon: Icon, tooltip: &str) -> Respo
     response.on_hover_text(tooltip)
 }
 
+pub fn icon_button_enabled(
+    ui: &mut Ui,
+    p: &Palette,
+    icon: Icon,
+    tooltip: &str,
+    enabled: bool,
+) -> Response {
+    if !enabled {
+        let (rect, response) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::hover());
+        let faded = mix(p.on_surface_variant, p.bg, 0.45);
+        paint_icon(
+            ui.painter(),
+            Rect::from_center_size(rect.center(), Vec2::splat(18.0)),
+            icon,
+            faded,
+            1.7,
+        );
+        return response.on_hover_text(tooltip);
+    }
+    icon_button(ui, p, icon, tooltip)
+}
+
 pub fn nav_item(ui: &mut Ui, p: &Palette, icon: Icon, label: &str, selected: bool) -> Response {
     let (rect, response) =
         ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::click());
     if response.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
+    let selected_t = animate_bool(ui, response.id.with("nav_selected"), selected);
+    let hover_t = animate_bool(
+        ui,
+        response.id.with("nav_hover"),
+        response.hovered() && !selected,
+    );
     let painter = ui.painter();
-    if selected {
-        painter.rect_filled(rect, CornerRadius::same(14), p.primary_container);
-    } else if response.hovered() {
-        painter.rect_filled(rect, CornerRadius::same(14), p.nav_hover);
+    if hover_t > 0.01 {
+        let fill = mix(p.surface, p.nav_hover, hover_t);
+        painter.rect_filled(
+            rect,
+            CornerRadius::same(14),
+            Color32::from_rgba_unmultiplied(fill.r(), fill.g(), fill.b(), (hover_t * 255.0) as u8),
+        );
+    }
+    if selected_t > 0.01 {
+        let fill = mix(p.surface, p.primary_container, selected_t);
+        painter.rect_filled(
+            rect,
+            CornerRadius::same(14),
+            Color32::from_rgba_unmultiplied(
+                fill.r(),
+                fill.g(),
+                fill.b(),
+                (selected_t * 255.0) as u8,
+            ),
+        );
     }
     if response.has_focus() {
         painter.rect_stroke(

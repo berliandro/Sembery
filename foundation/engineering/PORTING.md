@@ -18,7 +18,12 @@ approximations remain.
 - **pls-cli** (binary `sembery`): command-line analyses and report export.
 - **pls-gui** (binary `sembery-gui`): egui desktop app redesigned with Material 3
   / Material You tokens (see [PRODUCT.md](../product/PRODUCT.md) and [DESIGN.md](../design/DESIGN.md)): Overview, Data, Model
-  editor, Results browser, Analysis launcher and Report export views.
+  editor, Results browser, Analysis launcher and Report export views. v1.1.0 additions:
+  live validation (`validation.rs`), Preferences persistence (`prefs.rs`),
+  EN/ID localization (`i18n.rs`), procedural sounds (`sounds.rs`), 8 theme sets
+  with procedural matte grain (`theme.rs`, `widgets.rs`), graph PNG/SVG export
+  dialog, data filter/hide-columns and data groups, and a file-change check on
+  save/autosave.
 
 ## Algorithm mapping
 
@@ -74,12 +79,32 @@ approximations remain.
   SmartPLS default ceiling); CE-FDH and CR-FDH follow the SmartPLS documentation.
 - The GUI runs analyses synchronously and writes the same JSON files as the CLI,
   so either front end can inspect the other's saved results.
+- Procedural matte texture (Matte carbon, Meteorite): dependency-free, painted in
+  code by `widgets.rs::paint_matte_texture` (deterministic light/dark micro-dots
+  seeded from grid coordinates; root background/panels transparent under the texture,
+  canvas can also paint grain). No image assets.
+- Procedural sounds: `sounds.rs` synthesizes 16-bit mono WAV tones in memory
+  (Success, Notify, Error) and plays them on Windows via winmm `PlaySoundW`;
+  no audio files/assets; off by default (Preferences toggle); non-Windows no-op.
+- Localization: `i18n.rs` global `tr` lookup, `Lang::{En, Id}` (default English),
+  Indonesian dictionary with English fallback. Coverage is shell/chrome, data and
+  model toolbar/inspector, report chrome, preferences, graph dialog and shortcuts;
+  long analysis help/descriptions and some status/error strings remain English.
+- Preferences persistence: `%APPDATA%/Sembery/preferences.json` (temp fallback)
+  storing theme, language, animations, sounds, ui_scale, font_scale, high_contrast,
+  snap_to_grid and show_grid; window via top-bar sliders icon or Ctrl+,.
+- Graph capture: PNG copy/save crops the current canvas view
+  (`canvas_view.last_rect * pixels_per_point`) from `request_screenshot`;
+  async outcome is picked up by `tick_capture` to update the status banner.
+  Background override is plain white (no dot grid); no raster image background.
+- File-change check: stamp (modified secs + length) recorded at load/save/autosave;
+  conflicts open Overwrite disk / Reload from disk / Cancel.
 
 ## Dependencies added in this pass
 
 - `calamine 0.40` (Excel/ODS import), `ambers 0.6` + `arrow-array 57` (SPSS .sav/.zsav import).
 - `rust_xlsxwriter 0.106` (Excel report export), `zip 9` (Word .docx export).
-- `rfd 0.15.4` (native file dialogs), `image 0.25` png feature (GUI screenshot verification).
+- `rfd 0.15.4` (native file dialogs), `image 0.25` png feature (GUI screenshot verification and graph PNG save). Procedural matte texture and WAV sounds add no image/audio assets or crates; sound playback uses the Windows system winmm API directly.
 
 ## Reproducing checks
 
@@ -92,4 +117,6 @@ cargo test --workspace
 cargo run -p pls-cli -- run --project examples/corporate_reputation/project.json
 cargo run -p pls-cli -- report --project examples/corporate_reputation/project.json --format all
 cargo run -p pls-gui -- --project examples/corporate_reputation/project.json
+# GUI verification flags: --theme classic|ash-grey|matte-carbon|nightfall|meteorite|aurora|sage|colorblind-dark, --lang en|id
+# pls-gui unit tests: canvas 2 (SVG export, zoom clamp), validation 2, sounds 1 (WAV header); pls-core 62, pls-io 15, pls-cli reference 1
 ```

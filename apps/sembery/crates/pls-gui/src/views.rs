@@ -10,9 +10,11 @@ use crate::View;
 use crate::analysis::{AnalysisKind, humanize};
 use crate::canvas;
 use crate::theme::Palette;
+use crate::validation::{Severity, validate_model};
 use crate::widgets::{
     self, Icon, Tone, banner, danger_button, empty_state, field_label, icon_button,
-    outlined_button, outlined_button_icon, primary_button_icon, render_table, tonal_button_icon,
+    icon_button_enabled, outlined_button, outlined_button_icon, primary_button_icon, render_table,
+    tonal_button_icon,
 };
 
 enum InspectorAction {
@@ -49,6 +51,50 @@ impl SemberyApp {
         let mut toggle_connect = false;
         let mut auto_layout = false;
         let mut focus_new = false;
+        let mut undo_clicked = false;
+        let mut redo_clicked = false;
+        let mut zoom_in = false;
+        let mut zoom_out = false;
+        let mut fit_view = false;
+        let mut toggle_indicators = false;
+        let mut paste_clicked = false;
+        let mut toggle_auto_recalc = false;
+        let mut graph_dialog_clicked = false;
+        let mut toggle_snap = false;
+        let auto_recalc = self.auto_recalculate;
+        let problems = match (self.project.as_ref(), self.dataset.as_ref()) {
+            (Some(project), Some(dataset)) => validate_model(dataset, project),
+            _ => Vec::new(),
+        };
+        let error_constructs: Vec<String> = problems
+            .iter()
+            .filter(|problem| problem.severity == Severity::Error)
+            .filter_map(|problem| problem.construct.clone())
+            .collect();
+        let warning_constructs: Vec<String> = problems
+            .iter()
+            .filter(|problem| problem.severity == Severity::Warning)
+            .filter_map(|problem| problem.construct.clone())
+            .collect();
+        let error_paths: Vec<usize> = problems
+            .iter()
+            .filter(|problem| problem.severity == Severity::Error)
+            .filter_map(|problem| problem.path)
+            .collect();
+        let bg_override = if self.graph_override_background {
+            Some(egui::Color32::WHITE)
+        } else {
+            None
+        };
+        let show_grid = self.prefs.show_grid;
+        let snap_to_grid = self.prefs.snap_to_grid;
+        let mut problem_select: Option<(Option<String>, Option<usize>)> = None;
+        let can_paste = !self.clipboard.is_empty();
+        let can_undo = !self.undo_stack.is_empty();
+        let can_redo = !self.redo_stack.is_empty();
+        let zoom = self.canvas_view.zoom;
+        let show_indicators = self.show_indicators;
+        let selected_set = self.selected_set.clone();
 
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(
@@ -57,18 +103,87 @@ impl SemberyApp {
                 |ui| {
                     ui.horizontal_wrapped(|ui| {
                         let connect_label = if self.add_path_mode {
-                            "Cancel connect"
+                            crate::i18n::tr("Cancel connect")
                         } else {
-                            "Add path"
+                            crate::i18n::tr("Add path")
                         };
                         if tonal_button_icon(ui, p, Icon::Connect, connect_label).clicked() {
                             toggle_connect = true;
                         }
-                        if outlined_button_icon(ui, p, Icon::Refresh, "Auto layout").clicked() {
+                        if outlined_button_icon(ui, p, Icon::Plus, crate::i18n::tr("New construct"))
+                            .clicked()
+                        {
+                            focus_new = true;
+                        }
+                        if icon_button_enabled(
+                            ui,
+                            p,
+                            Icon::Paste,
+                            "Paste construct (Ctrl+V)",
+                            can_paste,
+                        )
+                        .clicked()
+                        {
+                            paste_clicked = true;
+                        }
+                        if outlined_button_icon(
+                            ui,
+                            p,
+                            Icon::Refresh,
+                            crate::i18n::tr("Auto layout"),
+                        )
+                        .clicked()
+                        {
                             auto_layout = true;
                         }
-                        if outlined_button_icon(ui, p, Icon::Plus, "New construct").clicked() {
-                            focus_new = true;
+                        if icon_button_enabled(ui, p, Icon::Undo, "Undo (Ctrl+Z)", can_undo)
+                            .clicked()
+                        {
+                            undo_clicked = true;
+                        }
+                        if icon_button_enabled(ui, p, Icon::Redo, "Redo (Ctrl+Y)", can_redo)
+                            .clicked()
+                        {
+                            redo_clicked = true;
+                        }
+                        if icon_button(ui, p, Icon::ZoomOut, "Zoom out (-)").clicked() {
+                            zoom_out = true;
+                        }
+                        ui.label(
+                            RichText::new(format!("{:.0}%", zoom * 100.0))
+                                .size(12.0)
+                                .color(p.on_surface_variant),
+                        );
+                        if icon_button(ui, p, Icon::ZoomIn, "Zoom in (+)").clicked() {
+                            zoom_in = true;
+                        }
+                        if icon_button(ui, p, Icon::Fit, "Fit canvas (F)").clicked() {
+                            fit_view = true;
+                        }
+                        if widgets::chip(ui, p, crate::i18n::tr("Indicators"), show_indicators)
+                            .on_hover_text("Show or hide indicator labels on the canvas")
+                            .clicked()
+                        {
+                            toggle_indicators = true;
+                        }
+                        if widgets::chip(ui, p, crate::i18n::tr("Auto recalc"), auto_recalc)
+                            .on_hover_text(
+                                "Recalculate the PLS model automatically after model edits",
+                            )
+                            .clicked()
+                        {
+                            toggle_auto_recalc = true;
+                        }
+                        if outlined_button(ui, p, crate::i18n::tr("Export graph")).clicked() {
+                            graph_dialog_clicked = true;
+                        }
+                        if widgets::chip(ui, p, crate::i18n::tr("Snap"), snap_to_grid)
+                            .on_hover_text(
+                                "Snap dragged constructs to the 30px grid (toggle in Preferences)",
+                            )
+                            .clicked()
+                        {
+                            toggle_snap = true;
                         }
                         if self.add_path_mode {
                             let hint = match &self.connect_from {
@@ -80,6 +195,56 @@ impl SemberyApp {
                             ui.label(RichText::new(hint).size(12.0).color(p.secondary));
                         }
                     });
+                    if !problems.is_empty() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} ({}):",
+                                    crate::i18n::tr("Problems"),
+                                    problems.len()
+                                ))
+                                .size(12.0)
+                                .strong()
+                                .color(p.error),
+                            );
+                            for problem in problems.iter().take(6) {
+                                let color = if problem.severity == Severity::Error {
+                                    p.error
+                                } else {
+                                    p.chart_amber
+                                };
+                                let fill = if problem.severity == Severity::Error {
+                                    p.error_container
+                                } else {
+                                    p.surface_container
+                                };
+                                let response = ui.add(
+                                    egui::Button::new(
+                                        RichText::new(&problem.message).size(11.5).color(color),
+                                    )
+                                    .fill(fill)
+                                    .stroke(egui::Stroke::new(1.0, color))
+                                    .corner_radius(egui::CornerRadius::same(8))
+                                    .min_size(Vec2::new(0.0, 24.0)),
+                                );
+                                if response
+                                    .on_hover_text("Click to select the affected element")
+                                    .clicked()
+                                {
+                                    problem_select =
+                                        Some((problem.construct.clone(), problem.path));
+                                }
+                            }
+                            if problems.len() > 6 {
+                                ui.label(
+                                    RichText::new(format!("+{} more", problems.len() - 6))
+                                        .size(11.5)
+                                        .color(p.on_surface_variant),
+                                );
+                            }
+                        });
+                        ui.add_space(4.0);
+                    }
                     ui.add_space(8.0);
                     let Some(project) = self.project.as_mut() else {
                         return;
@@ -97,9 +262,18 @@ impl SemberyApp {
                         &mut project.layout,
                         result,
                         selected_construct,
+                        &selected_set,
                         selected_path,
                         connect_from,
                         add_path_mode,
+                        &mut self.canvas_view,
+                        show_indicators,
+                        &error_constructs,
+                        &warning_constructs,
+                        &error_paths,
+                        bg_override,
+                        show_grid,
+                        snap_to_grid,
                     );
                 },
             );
@@ -115,24 +289,133 @@ impl SemberyApp {
             );
         });
 
+        if paste_clicked {
+            self.paste_clipboard(None);
+        }
+        if undo_clicked {
+            self.undo();
+        }
+        if redo_clicked {
+            self.redo();
+        }
+        if zoom_in {
+            self.canvas_view.zoom_by(1.15);
+        }
+        if zoom_out {
+            self.canvas_view.zoom_by(1.0 / 1.15);
+        }
+        if fit_view {
+            self.canvas_view.fit();
+        }
+        if toggle_indicators {
+            self.show_indicators = !self.show_indicators;
+        }
+        if toggle_auto_recalc {
+            self.auto_recalculate = !self.auto_recalculate;
+            if self.auto_recalculate && self.pls_result.is_some() {
+                self.model_dirty = true;
+            }
+        }
+        if graph_dialog_clicked {
+            self.graph_dialog_open = true;
+        }
+        if toggle_snap {
+            self.prefs.snap_to_grid = !self.prefs.snap_to_grid;
+            self.prefs.save();
+        }
+        if let Some((construct, path)) = problem_select {
+            if let Some(name) = construct {
+                self.selected_construct = Some(name.clone());
+                self.selected_set = vec![name.clone()];
+                self.rename_buffer = name;
+                self.selected_path = None;
+                self.rename_focus = false;
+            } else if let Some(index) = path {
+                self.selected_path = Some(index);
+                self.selected_construct = None;
+                self.selected_set.clear();
+            }
+        }
         if toggle_connect {
             self.add_path_mode = !self.add_path_mode;
             self.connect_from = None;
         }
         if auto_layout {
-            if let Some(project) = self.project.as_mut() {
-                project.layout =
-                    canvas::default_layout(&project.model.constructs, &project.model.paths);
-            }
-            self.status = Some((Tone::Info, "Constructs arranged in layers.".into()));
+            self.handle_canvas_actions(vec![canvas::CanvasAction::AutoLayout], false);
         }
-        self.handle_canvas_actions(actions);
+        let additive = ui.input(|input| {
+            input.modifiers.ctrl || input.modifiers.command || input.modifiers.shift
+        });
+        self.handle_canvas_actions(actions, additive);
     }
 
-    fn inspector(&mut self, ui: &mut Ui, p: &Palette, _focus_new: bool) {
+    fn inspector(&mut self, ui: &mut Ui, p: &Palette, focus_new: bool) {
         let Some(project) = self.project.as_ref() else {
             return;
         };
+        if self.selected_set.len() > 1 {
+            let names = self.selected_set.clone();
+            let mut copy = false;
+            let mut delete = false;
+            let mut align: Option<&'static str> = None;
+            widgets::card(p).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    RichText::new(format!("{} constructs selected", names.len()))
+                        .size(15.0)
+                        .strong()
+                        .color(p.on_surface),
+                );
+                ui.label(
+                    RichText::new(
+                        "Drag any selected construct to move the group, or use the actions below.",
+                    )
+                    .size(12.5)
+                    .color(p.on_surface_variant),
+                );
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    for name in &names {
+                        let _ = widgets::chip(ui, p, name, true);
+                    }
+                });
+                ui.add_space(8.0);
+                field_label(ui, p, "Align selected elements");
+                ui.horizontal_wrapped(|ui| {
+                    if outlined_button(ui, p, "Left").clicked() {
+                        align = Some("left");
+                    }
+                    if outlined_button(ui, p, "Right").clicked() {
+                        align = Some("right");
+                    }
+                    if outlined_button(ui, p, "Top").clicked() {
+                        align = Some("top");
+                    }
+                    if outlined_button(ui, p, "Bottom").clicked() {
+                        align = Some("bottom");
+                    }
+                });
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    if tonal_button_icon(ui, p, Icon::Copy, "Copy").clicked() {
+                        copy = true;
+                    }
+                    if danger_button(ui, p, Some(Icon::Trash), "Delete selected").clicked() {
+                        delete = true;
+                    }
+                });
+            });
+            if let Some(edge) = align {
+                self.align_selected(&names, edge);
+            }
+            if copy {
+                self.copy_selected();
+            }
+            if delete {
+                self.delete_selection();
+            }
+            return;
+        }
         let selected_construct = self.selected_construct.clone();
         let selected_path = self.selected_path;
         let path_info = selected_path.and_then(|index| {
@@ -188,7 +471,7 @@ impl SemberyApp {
         if let Some((from, to, path_count)) = path_info {
             widgets::card(p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Structural path").size(15.0).strong().color(p.on_surface));
+                ui.label(RichText::new(crate::i18n::tr("Structural path")).size(15.0).strong().color(p.on_surface));
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(format!("{from}  →  {to}"))
@@ -203,10 +486,10 @@ impl SemberyApp {
                 );
                 ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
-                    if outlined_button_icon(ui, p, Icon::Refresh, "Swap direction").clicked() {
+                    if outlined_button_icon(ui, p, Icon::Refresh, crate::i18n::tr("Swap direction")).clicked() {
                         action = Some(InspectorAction::SwapPath(selected_path.unwrap_or(0)));
                     }
-                    if danger_button(ui, p, Some(Icon::Trash), "Delete path").clicked() {
+                    if danger_button(ui, p, Some(Icon::Trash), crate::i18n::tr("Delete path")).clicked() {
                         action = Some(InspectorAction::DeletePath(selected_path.unwrap_or(0)));
                     }
                 });
@@ -220,25 +503,29 @@ impl SemberyApp {
         } else if let Some((name, indicators, mode, indicator_count)) = construct_info {
             widgets::card(p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Construct").size(15.0).strong().color(p.on_surface));
+                ui.label(RichText::new(crate::i18n::tr("Construct")).size(15.0).strong().color(p.on_surface));
                 ui.add_space(4.0);
-                field_label(ui, p, "Name");
+                field_label(ui, p, crate::i18n::tr("Name"));
                 let response = ui.add(
                     egui::TextEdit::singleline(&mut self.rename_buffer)
                         .desired_width(ui.available_width())
                         .hint_text("Construct name"),
                 );
+                if self.rename_focus {
+                    response.request_focus();
+                    self.rename_focus = false;
+                }
                 let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
                 if self.rename_buffer.trim() != name && (response.lost_focus() || enter) {
                     action = Some(InspectorAction::Rename(self.rename_buffer.trim().to_string()));
                 }
                 ui.add_space(6.0);
-                field_label(ui, p, "Measurement mode");
+                field_label(ui, p, crate::i18n::tr("Measurement mode"));
                 ui.horizontal(|ui| {
-                    if widgets::chip(ui, p, "Reflective (Mode A)", mode == Mode::A).clicked() {
+                    if widgets::chip(ui, p, crate::i18n::tr("Reflective (Mode A)"), mode == Mode::A).clicked() {
                         action = Some(InspectorAction::SetMode(Mode::A));
                     }
-                    if widgets::chip(ui, p, "Formative (Mode B)", mode == Mode::B).clicked() {
+                    if widgets::chip(ui, p, crate::i18n::tr("Formative (Mode B)"), mode == Mode::B).clicked() {
                         action = Some(InspectorAction::SetMode(Mode::B));
                     }
                 });
@@ -271,7 +558,7 @@ impl SemberyApp {
                 }
                 ui.add_space(4.0);
                 egui::ComboBox::from_id_salt("add_indicator_combo")
-                    .selected_text("Add indicator...")
+                    .selected_text(crate::i18n::tr("Add indicator..."))
                     .width(ui.available_width())
                     .show_ui(ui, |ui| {
                         if available_columns.is_empty() {
@@ -288,7 +575,7 @@ impl SemberyApp {
                         ui.add_space(10.0);
                         ui.separator();
                         ui.add_space(4.0);
-                        field_label(ui, p, "Estimated quality");
+                        field_label(ui, p, crate::i18n::tr("Estimated quality"));
                         let metric = &result.metrics[index];
                         egui::Grid::new("inspector_quality").spacing([14.0, 4.0]).show(ui, |ui| {
                             for (label, value) in [
@@ -308,14 +595,14 @@ impl SemberyApp {
                 ui.add_space(12.0);
                 ui.separator();
                 ui.add_space(6.0);
-                if danger_button(ui, p, Some(Icon::Trash), "Delete construct").clicked() {
+                if danger_button(ui, p, Some(Icon::Trash), crate::i18n::tr("Delete construct")).clicked() {
                     action = Some(InspectorAction::DeleteConstruct);
                 }
             });
         } else {
             widgets::card(p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Model builder").size(15.0).strong().color(p.on_surface));
+                ui.label(RichText::new(crate::i18n::tr("Model builder")).size(15.0).strong().color(p.on_surface));
                 ui.label(
                     RichText::new("Select a construct or a path on the canvas to edit it. New constructs start empty; add indicators afterwards.")
                         .size(12.5)
@@ -328,6 +615,9 @@ impl SemberyApp {
                         .desired_width(ui.available_width())
                         .hint_text("e.g. SATISFACTION"),
                 );
+                if focus_new {
+                    response.request_focus();
+                }
                 let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
                 ui.add_space(4.0);
                 let add_clicked = tonal_button_icon(ui, p, Icon::Plus, "Add construct").clicked();
@@ -360,6 +650,54 @@ impl SemberyApp {
         }
     }
 
+    fn align_selected(&mut self, names: &[String], edge: &str) {
+        let Some(project) = self.project.as_ref() else {
+            return;
+        };
+        let positions: Vec<(String, [f32; 2])> = names
+            .iter()
+            .filter_map(|name| {
+                project
+                    .layout
+                    .get(name)
+                    .map(|position| (name.clone(), *position))
+            })
+            .collect();
+        if positions.len() < 2 {
+            return;
+        }
+        let target = match edge {
+            "left" => positions
+                .iter()
+                .map(|(_, position)| position[0])
+                .fold(f32::INFINITY, f32::min),
+            "right" => positions
+                .iter()
+                .map(|(_, position)| position[0])
+                .fold(f32::NEG_INFINITY, f32::max),
+            "top" => positions
+                .iter()
+                .map(|(_, position)| position[1])
+                .fold(f32::INFINITY, f32::min),
+            _ => positions
+                .iter()
+                .map(|(_, position)| position[1])
+                .fold(f32::NEG_INFINITY, f32::max),
+        };
+        self.push_undo();
+        if let Some(project) = self.project.as_mut() {
+            for (name, mut position) in positions {
+                match edge {
+                    "left" | "right" => position[0] = target,
+                    _ => position[1] = target,
+                }
+                project.layout.insert(name, position);
+            }
+        }
+        self.mark_dirty();
+        self.status = Some((Tone::Info, format!("Aligned selected constructs ({edge}).")));
+    }
+
     fn apply_inspector_action(&mut self, action: InspectorAction) {
         match action {
             InspectorAction::Rename(new_name) => {
@@ -373,10 +711,9 @@ impl SemberyApp {
                 if new_name == old_name {
                     return;
                 }
-                let Some(project) = self.project.as_mut() else {
-                    return;
-                };
-                if project.model.constructs.iter().any(|c| c.name == new_name) {
+                if self.project.as_ref().is_some_and(|project| {
+                    project.model.constructs.iter().any(|c| c.name == new_name)
+                }) {
                     self.status = Some((
                         Tone::Error,
                         format!("A construct named {new_name} already exists."),
@@ -384,6 +721,10 @@ impl SemberyApp {
                     self.rename_buffer = old_name;
                     return;
                 }
+                self.push_undo();
+                let Some(project) = self.project.as_mut() else {
+                    return;
+                };
                 if let Some(construct) = project
                     .model
                     .constructs
@@ -404,45 +745,72 @@ impl SemberyApp {
                     project.layout.insert(new_name.clone(), position);
                 }
                 self.selected_construct = Some(new_name.clone());
+                self.selected_set = vec![new_name.clone()];
                 self.rename_buffer = new_name.clone();
+                self.rename_focus = false;
+                self.mark_dirty();
                 self.status = Some((Tone::Success, format!("Renamed {old_name} to {new_name}.")));
             }
             InspectorAction::SetMode(mode) => {
-                if let (Some(project), Some(name)) =
-                    (self.project.as_mut(), self.selected_construct.as_ref())
-                {
-                    if let Some(construct) = project
+                let target = self.selected_construct.clone();
+                let Some(name) = target else {
+                    return;
+                };
+                let current = self.project.as_ref().and_then(|project| {
+                    project
                         .model
                         .constructs
-                        .iter_mut()
-                        .find(|c| &c.name == name)
+                        .iter()
+                        .find(|construct| construct.name == name)
+                        .map(|construct| construct.mode)
+                });
+                if current == Some(mode) {
+                    return;
+                }
+                self.push_undo();
+                if let Some(project) = self.project.as_mut() {
+                    if let Some(construct) =
+                        project.model.constructs.iter_mut().find(|c| c.name == name)
                     {
                         construct.mode = mode;
                     }
                 }
+                self.mark_dirty();
             }
             InspectorAction::RemoveIndicator(indicator) => {
-                if let (Some(project), Some(name)) =
-                    (self.project.as_mut(), self.selected_construct.as_ref())
-                {
-                    if let Some(construct) = project
-                        .model
-                        .constructs
-                        .iter_mut()
-                        .find(|c| &c.name == name)
+                let target = self.selected_construct.clone();
+                let Some(name) = target else {
+                    return;
+                };
+                let Some(project) = self.project.as_ref() else {
+                    return;
+                };
+                let Some(construct) = project.model.constructs.iter().find(|c| c.name == name)
+                else {
+                    return;
+                };
+                if construct.indicators.len() <= 1 {
+                    self.status = Some((
+                        Tone::Error,
+                        "A construct needs at least one indicator.".into(),
+                    ));
+                    return;
+                }
+                self.push_undo();
+                if let Some(project) = self.project.as_mut() {
+                    if let Some(construct) =
+                        project.model.constructs.iter_mut().find(|c| c.name == name)
                     {
-                        if construct.indicators.len() <= 1 {
-                            self.status = Some((
-                                Tone::Error,
-                                "A construct needs at least one indicator.".into(),
-                            ));
-                        } else {
-                            construct.indicators.retain(|item| item != &indicator);
-                        }
+                        construct.indicators.retain(|item| item != &indicator);
                     }
                 }
+                self.mark_dirty();
             }
             InspectorAction::AddIndicator(column) => {
+                let target = self.selected_construct.clone();
+                let Some(name) = target else {
+                    return;
+                };
                 let already_used = self.project.as_ref().is_some_and(|project| {
                     project
                         .model
@@ -457,55 +825,72 @@ impl SemberyApp {
                     ));
                     return;
                 }
-                if let (Some(project), Some(name)) =
-                    (self.project.as_mut(), self.selected_construct.as_ref())
-                {
-                    if let Some(construct) = project
-                        .model
-                        .constructs
-                        .iter_mut()
-                        .find(|c| &c.name == name)
+                self.push_undo();
+                if let Some(project) = self.project.as_mut() {
+                    if let Some(construct) =
+                        project.model.constructs.iter_mut().find(|c| c.name == name)
                     {
                         construct.indicators.push(column);
                     }
                 }
+                self.mark_dirty();
             }
             InspectorAction::DeleteConstruct => {
-                if let (Some(project), Some(name)) =
-                    (self.project.as_mut(), self.selected_construct.clone())
-                {
+                let target = self.selected_construct.clone();
+                let Some(name) = target else {
+                    return;
+                };
+                self.push_undo();
+                if let Some(project) = self.project.as_mut() {
                     project.model.constructs.retain(|c| c.name != name);
                     project
                         .model
                         .paths
                         .retain(|path| path.from != name && path.to != name);
                     project.layout.remove(&name);
-                    self.selected_construct = None;
-                    self.selected_path = None;
-                    self.rename_buffer.clear();
-                    self.status = Some((
-                        Tone::Success,
-                        format!("Deleted construct {name} and its paths."),
-                    ));
                 }
+                self.selected_construct = None;
+                self.selected_set.clear();
+                self.selected_path = None;
+                self.rename_buffer.clear();
+                self.rename_focus = false;
+                self.mark_dirty();
+                self.status = Some((
+                    Tone::Success,
+                    format!("Deleted construct {name} and its paths."),
+                ));
             }
             InspectorAction::DeletePath(index) => {
-                if let Some(project) = self.project.as_mut() {
-                    if index < project.model.paths.len() {
+                if self
+                    .project
+                    .as_ref()
+                    .is_some_and(|project| index < project.model.paths.len())
+                {
+                    self.push_undo();
+                    if let Some(project) = self.project.as_mut() {
                         let removed = project.model.paths.remove(index);
-                        self.selected_path = None;
                         self.status = Some((
                             Tone::Success,
                             format!("Deleted path {} → {}.", removed.from, removed.to),
                         ));
                     }
+                    self.selected_path = None;
+                    self.mark_dirty();
                 }
             }
             InspectorAction::SwapPath(index) => {
-                if let Some(project) = self.project.as_mut() {
-                    if let Some(path) = project.model.paths.get_mut(index) {
-                        std::mem::swap(&mut path.from, &mut path.to);
+                if self
+                    .project
+                    .as_ref()
+                    .is_some_and(|project| index < project.model.paths.len())
+                {
+                    self.push_undo();
+                    if let Some(project) = self.project.as_mut() {
+                        if let Some(path) = project.model.paths.get_mut(index) {
+                            std::mem::swap(&mut path.from, &mut path.to);
+                        }
                     }
+                    self.mark_dirty();
                 }
             }
             InspectorAction::AddConstruct => {
@@ -517,16 +902,21 @@ impl SemberyApp {
                     ));
                     return;
                 }
-                let Some(project) = self.project.as_mut() else {
-                    return;
-                };
-                if project.model.constructs.iter().any(|c| c.name == name) {
+                if self
+                    .project
+                    .as_ref()
+                    .is_some_and(|project| project.model.constructs.iter().any(|c| c.name == name))
+                {
                     self.status = Some((
                         Tone::Error,
                         format!("A construct named {name} already exists."),
                     ));
                     return;
                 }
+                self.push_undo();
+                let Some(project) = self.project.as_mut() else {
+                    return;
+                };
                 project.model.constructs.push(ConstructSpec {
                     name: name.clone(),
                     indicators: Vec::new(),
@@ -534,8 +924,11 @@ impl SemberyApp {
                 });
                 self.new_construct_name.clear();
                 self.selected_construct = Some(name.clone());
+                self.selected_set = vec![name.clone()];
                 self.selected_path = None;
                 self.rename_buffer = name.clone();
+                self.rename_focus = false;
+                self.mark_dirty();
                 self.status = Some((
                     Tone::Info,
                     format!("Added construct {name}. Add its indicators in the inspector."),
@@ -631,7 +1024,7 @@ impl SemberyApp {
                             .color(p.on_surface),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if outlined_button(ui, p, "Export report").clicked() {
+                        if outlined_button(ui, p, crate::i18n::tr("Export report")).clicked() {
                             export_clicked = true;
                         }
                         if tonal_button_icon(ui, p, Icon::Play, "Run PLS").clicked() {
@@ -722,7 +1115,7 @@ impl SemberyApp {
         ScrollArea::vertical().id_salt("analysis_scroll").show(ui, |ui| {
             widgets::card(p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new("Analysis launcher").size(17.0).strong().color(p.on_surface));
+                ui.label(RichText::new(crate::i18n::tr("Analysis launcher")).size(17.0).strong().color(p.on_surface));
                 ui.label(
                     RichText::new("Pick an analysis, fill in its parameters and run it. Results are saved beside the project and open in Results.")
                         .size(13.0)
@@ -765,7 +1158,7 @@ impl SemberyApp {
                     ui.add_space(6.0);
                 }
                 ui.horizontal(|ui| {
-                    if primary_button_icon(ui, p, Icon::Play, "Run analysis").clicked() {
+                    if primary_button_icon(ui, p, Icon::Play, crate::i18n::tr("Run analysis")).clicked() {
                         run_clicked = true;
                     }
                     ui.label(

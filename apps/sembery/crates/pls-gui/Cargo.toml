@@ -13,6 +13,7 @@ path = "src/main.rs"
 pls-core = { path = "../pls-core" }
 pls-io = { path = "../pls-io" }
 serde.workspace = true
+csv.workspace = true
 serde_json.workspace = true
 eframe.workspace = true
 rfd.workspace = true

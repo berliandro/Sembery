@@ -1,28 +1,111 @@
-//! Material 3 / Material You design tokens and egui styling.
+//! Theme sets, Material 3 / Material You tokens, procedural matte texture
+//! support, high-contrast adjustment, font scaling and egui styling.
 
 use eframe::egui::{
     self, Color32, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke, TextStyle, Theme,
     ThemePreference, Vec2,
 };
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum ThemeMode {
-    Light,
-    Dark,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThemeSet {
+    #[default]
+    Classic,
+    AshGrey,
+    MatteCarbon,
+    Nightfall,
+    Meteorite,
+    Aurora,
+    Sage,
+    ColorblindDark,
 }
 
-impl ThemeMode {
-    pub fn is_dark(self) -> bool {
-        matches!(self, ThemeMode::Dark)
-    }
+impl ThemeSet {
+    pub const ALL: [ThemeSet; 8] = [
+        ThemeSet::Classic,
+        ThemeSet::AshGrey,
+        ThemeSet::MatteCarbon,
+        ThemeSet::Nightfall,
+        ThemeSet::Meteorite,
+        ThemeSet::Aurora,
+        ThemeSet::Sage,
+        ThemeSet::ColorblindDark,
+    ];
 
-    pub fn palette(self) -> Palette {
-        if self.is_dark() {
-            Palette::dark()
-        } else {
-            Palette::light()
+    pub fn parse(text: &str) -> Option<Self> {
+        let normalized = text.trim().to_lowercase().replace('_', "-");
+        match normalized.as_str() {
+            "classic" | "light" => Some(ThemeSet::Classic),
+            "ash-grey" | "ashgrey" | "ash" => Some(ThemeSet::AshGrey),
+            "matte-carbon" | "mattecarbon" | "carbon" => Some(ThemeSet::MatteCarbon),
+            "nightfall" | "dark" => Some(ThemeSet::Nightfall),
+            "meteorite" => Some(ThemeSet::Meteorite),
+            "aurora" => Some(ThemeSet::Aurora),
+            "sage" => Some(ThemeSet::Sage),
+            "colorblind-dark" | "colorblind" | "color-blind-dark" => Some(ThemeSet::ColorblindDark),
+            _ => None,
         }
     }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ThemeSet::Classic => "Classic",
+            ThemeSet::AshGrey => "Ash grey",
+            ThemeSet::MatteCarbon => "Matte carbon",
+            ThemeSet::Nightfall => "Nightfall",
+            ThemeSet::Meteorite => "Meteorite",
+            ThemeSet::Aurora => "Aurora",
+            ThemeSet::Sage => "Sage",
+            ThemeSet::ColorblindDark => "Colorblind dark",
+        }
+    }
+
+    pub fn is_dark(self) -> bool {
+        matches!(
+            self,
+            ThemeSet::MatteCarbon
+                | ThemeSet::Nightfall
+                | ThemeSet::Meteorite
+                | ThemeSet::ColorblindDark
+        )
+    }
+
+    pub fn next(self) -> Self {
+        let index = Self::ALL
+            .iter()
+            .position(|theme| *theme == self)
+            .unwrap_or(0);
+        Self::ALL[(index + 1) % Self::ALL.len()]
+    }
+
+    pub fn palette(self, high_contrast: bool) -> Palette {
+        let palette = match self {
+            ThemeSet::Classic => Palette::classic(),
+            ThemeSet::AshGrey => Palette::ash_grey(),
+            ThemeSet::MatteCarbon => Palette::matte_carbon(),
+            ThemeSet::Nightfall => Palette::nightfall(),
+            ThemeSet::Meteorite => Palette::meteorite(),
+            ThemeSet::Aurora => Palette::aurora(),
+            ThemeSet::Sage => Palette::sage(),
+            ThemeSet::ColorblindDark => Palette::colorblind_dark(),
+        };
+        if high_contrast {
+            palette.high_contrast()
+        } else {
+            palette
+        }
+    }
+}
+
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t.clamp(0.0, 1.0)).round() as u8;
+    Color32::from_rgba_unmultiplied(
+        f(a.r(), b.r()),
+        f(a.g(), b.g()),
+        f(a.b(), b.b()),
+        f(a.a(), b.a()),
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -56,73 +139,358 @@ pub struct Palette {
     pub row_alt: Color32,
     pub shadow: Color32,
     pub nav_hover: Color32,
+    /// Procedural matte grain enabled (Matte carbon / Meteorite).
+    pub texture: bool,
+    pub high_contrast: bool,
 }
 
 impl Palette {
-    pub fn light() -> Self {
+    #[allow(clippy::too_many_arguments)]
+    fn build(
+        bg: Color32,
+        surface: Color32,
+        surface_container: Color32,
+        surface_high: Color32,
+        input_bg: Color32,
+        primary: Color32,
+        on_primary: Color32,
+        primary_container: Color32,
+        on_primary_container: Color32,
+        secondary: Color32,
+        secondary_container: Color32,
+        on_secondary_container: Color32,
+        on_surface: Color32,
+        on_surface_variant: Color32,
+        outline: Color32,
+        outline_variant: Color32,
+        error: Color32,
+        error_container: Color32,
+        on_error_container: Color32,
+        success: Color32,
+        success_container: Color32,
+        on_success_container: Color32,
+        chart_teal: Color32,
+        chart_amber: Color32,
+        chart_rose: Color32,
+        row_alt: Color32,
+        shadow: Color32,
+        nav_hover: Color32,
+        texture: bool,
+    ) -> Self {
         Self {
-            bg: Color32::from_rgb(0xF6, 0xF4, 0xFA),
-            surface: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            surface_container: Color32::from_rgb(0xEF, 0xEC, 0xF5),
-            surface_high: Color32::from_rgb(0xE7, 0xE3, 0xF0),
-            input_bg: Color32::from_rgb(0xF3, 0xF1, 0xF8),
-            primary: Color32::from_rgb(0x4A, 0x4B, 0xD8),
-            on_primary: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            primary_container: Color32::from_rgb(0xE2, 0xE1, 0xFF),
-            on_primary_container: Color32::from_rgb(0x1B, 0x1B, 0x6F),
-            secondary: Color32::from_rgb(0x0F, 0x76, 0x6E),
-            secondary_container: Color32::from_rgb(0xC9, 0xF2, 0xEC),
-            on_secondary_container: Color32::from_rgb(0x06, 0x40, 0x3B),
-            on_surface: Color32::from_rgb(0x1B, 0x1B, 0x23),
-            on_surface_variant: Color32::from_rgb(0x5E, 0x5C, 0x6B),
-            outline: Color32::from_rgb(0xB9, 0xB5, 0xC7),
-            outline_variant: Color32::from_rgb(0xD9, 0xD5, 0xE3),
-            error: Color32::from_rgb(0xB3, 0x26, 0x1E),
-            error_container: Color32::from_rgb(0xFC, 0xE8, 0xE6),
-            on_error_container: Color32::from_rgb(0x6B, 0x14, 0x0F),
-            success: Color32::from_rgb(0x14, 0x6C, 0x43),
-            success_container: Color32::from_rgb(0xD7, 0xF3, 0xE4),
-            on_success_container: Color32::from_rgb(0x08, 0x3A, 0x22),
-            chart_teal: Color32::from_rgb(0x0E, 0x8A, 0x7E),
-            chart_amber: Color32::from_rgb(0xB4, 0x6A, 0x0A),
-            chart_rose: Color32::from_rgb(0xB4, 0x3E, 0x6A),
-            row_alt: Color32::from_rgb(0xF7, 0xF5, 0xFB),
-            shadow: Color32::from_rgba_unmultiplied(0x1B, 0x1B, 0x23, 0x14),
-            nav_hover: Color32::from_rgb(0xEC, 0xE9, 0xF6),
+            bg,
+            surface,
+            surface_container,
+            surface_high,
+            input_bg,
+            primary,
+            on_primary,
+            primary_container,
+            on_primary_container,
+            secondary,
+            secondary_container,
+            on_secondary_container,
+            on_surface,
+            on_surface_variant,
+            outline,
+            outline_variant,
+            error,
+            error_container,
+            on_error_container,
+            success,
+            success_container,
+            on_success_container,
+            chart_teal,
+            chart_amber,
+            chart_rose,
+            row_alt,
+            shadow,
+            nav_hover,
+            texture,
+            high_contrast: false,
         }
     }
 
-    pub fn dark() -> Self {
-        Self {
-            bg: Color32::from_rgb(0x12, 0x12, 0x18),
-            surface: Color32::from_rgb(0x1B, 0x1B, 0x23),
-            surface_container: Color32::from_rgb(0x24, 0x23, 0x2E),
-            surface_high: Color32::from_rgb(0x2D, 0x2B, 0x39),
-            input_bg: Color32::from_rgb(0x22, 0x21, 0x2B),
-            primary: Color32::from_rgb(0xB9, 0xB8, 0xFF),
-            on_primary: Color32::from_rgb(0x1D, 0x1D, 0x6B),
-            primary_container: Color32::from_rgb(0x30, 0x30, 0x70),
-            on_primary_container: Color32::from_rgb(0xE2, 0xE1, 0xFF),
-            secondary: Color32::from_rgb(0x7D, 0xD8, 0xCD),
-            secondary_container: Color32::from_rgb(0x0B, 0x4B, 0x45),
-            on_secondary_container: Color32::from_rgb(0xC9, 0xF2, 0xEC),
-            on_surface: Color32::from_rgb(0xE8, 0xE5, 0xF0),
-            on_surface_variant: Color32::from_rgb(0xB4, 0xB0, 0xC4),
-            outline: Color32::from_rgb(0x6B, 0x68, 0x7C),
-            outline_variant: Color32::from_rgb(0x3A, 0x38, 0x48),
-            error: Color32::from_rgb(0xFF, 0xB4, 0xAB),
-            error_container: Color32::from_rgb(0x4A, 0x18, 0x14),
-            on_error_container: Color32::from_rgb(0xFF, 0xDA, 0xD6),
-            success: Color32::from_rgb(0x7D, 0xDB, 0xAE),
-            success_container: Color32::from_rgb(0x0E, 0x3D, 0x28),
-            on_success_container: Color32::from_rgb(0xD7, 0xF3, 0xE4),
-            chart_teal: Color32::from_rgb(0x5C, 0xC4, 0xB8),
-            chart_amber: Color32::from_rgb(0xE8, 0xB3, 0x5A),
-            chart_rose: Color32::from_rgb(0xE8, 0x8B, 0xAE),
-            row_alt: Color32::from_rgb(0x20, 0x1F, 0x29),
-            shadow: Color32::from_rgba_unmultiplied(0x00, 0x00, 0x00, 0x40),
-            nav_hover: Color32::from_rgb(0x28, 0x27, 0x34),
-        }
+    fn classic() -> Self {
+        Self::build(
+            Color32::from_rgb(0xF6, 0xF4, 0xFA),
+            Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            Color32::from_rgb(0xEF, 0xEC, 0xF5),
+            Color32::from_rgb(0xE7, 0xE3, 0xF0),
+            Color32::from_rgb(0xF3, 0xF1, 0xF8),
+            Color32::from_rgb(0x4A, 0x4B, 0xD8),
+            Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            Color32::from_rgb(0xE2, 0xE1, 0xFF),
+            Color32::from_rgb(0x1B, 0x1B, 0x6F),
+            Color32::from_rgb(0x0F, 0x76, 0x6E),
+            Color32::from_rgb(0xC9, 0xF2, 0xEC),
+            Color32::from_rgb(0x06, 0x40, 0x3B),
+            Color32::from_rgb(0x1B, 0x1B, 0x23),
+            Color32::from_rgb(0x5E, 0x5C, 0x6B),
+            Color32::from_rgb(0xB9, 0xB5, 0xC7),
+            Color32::from_rgb(0xD9, 0xD5, 0xE3),
+            Color32::from_rgb(0xB3, 0x26, 0x1E),
+            Color32::from_rgb(0xFC, 0xE8, 0xE6),
+            Color32::from_rgb(0x6B, 0x14, 0x0F),
+            Color32::from_rgb(0x14, 0x6C, 0x43),
+            Color32::from_rgb(0xD7, 0xF3, 0xE4),
+            Color32::from_rgb(0x08, 0x3A, 0x22),
+            Color32::from_rgb(0x0E, 0x8A, 0x7E),
+            Color32::from_rgb(0xB4, 0x6A, 0x0A),
+            Color32::from_rgb(0xB4, 0x3E, 0x6A),
+            Color32::from_rgb(0xF7, 0xF5, 0xFB),
+            Color32::from_rgba_unmultiplied(0x1B, 0x1B, 0x23, 0x14),
+            Color32::from_rgb(0xEC, 0xE9, 0xF6),
+            false,
+        )
+    }
+
+    fn ash_grey() -> Self {
+        Self::build(
+            Color32::from_rgb(0xEB, 0xED, 0xEF),
+            Color32::from_rgb(0xF9, 0xFA, 0xFB),
+            Color32::from_rgb(0xE1, 0xE4, 0xE7),
+            Color32::from_rgb(0xD4, 0xD8, 0xDC),
+            Color32::from_rgb(0xEF, 0xF1, 0xF3),
+            Color32::from_rgb(0x3F, 0x5D, 0x7D),
+            Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            Color32::from_rgb(0xD5, 0xE2, 0xEE),
+            Color32::from_rgb(0x1D, 0x33, 0x49),
+            Color32::from_rgb(0x5C, 0x6B, 0x73),
+            Color32::from_rgb(0xD8, 0xE0, 0xE4),
+            Color32::from_rgb(0x25, 0x32, 0x38),
+            Color32::from_rgb(0x1B, 0x1E, 0x21),
+            Color32::from_rgb(0x58, 0x5F, 0x66),
+            Color32::from_rgb(0xA6, 0xAE, 0xB5),
+            Color32::from_rgb(0xCE, 0xD4, 0xD9),
+            Color32::from_rgb(0xB3, 0x26, 0x1E),
+            Color32::from_rgb(0xFA, 0xE7, 0xE5),
+            Color32::from_rgb(0x60, 0x14, 0x0F),
+            Color32::from_rgb(0x1F, 0x6B, 0x4A),
+            Color32::from_rgb(0xD6, 0xF0, 0xE2),
+            Color32::from_rgb(0x0B, 0x36, 0x24),
+            Color32::from_rgb(0x2F, 0x7F, 0x76),
+            Color32::from_rgb(0xA8, 0x74, 0x24),
+            Color32::from_rgb(0xA4, 0x48, 0x5C),
+            Color32::from_rgb(0xF1, 0xF3, 0xF5),
+            Color32::from_rgba_unmultiplied(0x1B, 0x1E, 0x21, 0x18),
+            Color32::from_rgb(0xDD, 0xE1, 0xE5),
+            false,
+        )
+    }
+
+    fn matte_carbon() -> Self {
+        Self::build(
+            Color32::from_rgb(0x14, 0x16, 0x18),
+            Color32::from_rgb(0x1D, 0x20, 0x23),
+            Color32::from_rgb(0x26, 0x2A, 0x2E),
+            Color32::from_rgb(0x30, 0x35, 0x3A),
+            Color32::from_rgb(0x22, 0x25, 0x29),
+            Color32::from_rgb(0xD6, 0xF0, 0x6E),
+            Color32::from_rgb(0x18, 0x20, 0x04),
+            Color32::from_rgb(0x32, 0x40, 0x1C),
+            Color32::from_rgb(0xE7, 0xF8, 0xBD),
+            Color32::from_rgb(0x9C, 0xCF, 0xD8),
+            Color32::from_rgb(0x1F, 0x3F, 0x45),
+            Color32::from_rgb(0xD2, 0xF3, 0xF7),
+            Color32::from_rgb(0xEC, 0xEE, 0xF0),
+            Color32::from_rgb(0xB1, 0xB7, 0xBD),
+            Color32::from_rgb(0x7A, 0x83, 0x8A),
+            Color32::from_rgb(0x3B, 0x41, 0x47),
+            Color32::from_rgb(0xFF, 0xB4, 0xAB),
+            Color32::from_rgb(0x4A, 0x1A, 0x16),
+            Color32::from_rgb(0xFF, 0xDA, 0xD6),
+            Color32::from_rgb(0x8A, 0xDF, 0xAE),
+            Color32::from_rgb(0x12, 0x3F, 0x2B),
+            Color32::from_rgb(0xD7, 0xF3, 0xE4),
+            Color32::from_rgb(0x7F, 0xD4, 0xC1),
+            Color32::from_rgb(0xE8, 0xC4, 0x68),
+            Color32::from_rgb(0xE8, 0x9A, 0xB0),
+            Color32::from_rgb(0x22, 0x25, 0x29),
+            Color32::from_rgba_unmultiplied(0, 0, 0, 0x52),
+            Color32::from_rgb(0x2B, 0x30, 0x35),
+            true,
+        )
+    }
+
+    fn nightfall() -> Self {
+        Self::build(
+            Color32::from_rgb(0x0D, 0x12, 0x21),
+            Color32::from_rgb(0x15, 0x1C, 0x30),
+            Color32::from_rgb(0x1D, 0x26, 0x40),
+            Color32::from_rgb(0x27, 0x32, 0x51),
+            Color32::from_rgb(0x1A, 0x22, 0x38),
+            Color32::from_rgb(0x9C, 0xB9, 0xFF),
+            Color32::from_rgb(0x0B, 0x1A, 0x45),
+            Color32::from_rgb(0x27, 0x3C, 0x77),
+            Color32::from_rgb(0xDC, 0xE6, 0xFF),
+            Color32::from_rgb(0x7F, 0xD3, 0xE0),
+            Color32::from_rgb(0x17, 0x3F, 0x4B),
+            Color32::from_rgb(0xCF, 0xF5, 0xFA),
+            Color32::from_rgb(0xE6, 0xEC, 0xFA),
+            Color32::from_rgb(0xAE, 0xB9, 0xD4),
+            Color32::from_rgb(0x77, 0x84, 0xA6),
+            Color32::from_rgb(0x2E, 0x3A, 0x5A),
+            Color32::from_rgb(0xFF, 0xB4, 0xAB),
+            Color32::from_rgb(0x5A, 0x1D, 0x18),
+            Color32::from_rgb(0xFF, 0xDA, 0xD6),
+            Color32::from_rgb(0x8C, 0xE0, 0xB8),
+            Color32::from_rgb(0x12, 0x40, 0x2D),
+            Color32::from_rgb(0xD6, 0xF5, 0xE6),
+            Color32::from_rgb(0x6F, 0xD2, 0xC4),
+            Color32::from_rgb(0xF0, 0xC0, 0x6A),
+            Color32::from_rgb(0xF0, 0x9D, 0xB7),
+            Color32::from_rgb(0x19, 0x21, 0x35),
+            Color32::from_rgba_unmultiplied(0, 0, 0, 0x55),
+            Color32::from_rgb(0x20, 0x2A, 0x46),
+            false,
+        )
+    }
+
+    fn meteorite() -> Self {
+        Self::build(
+            Color32::from_rgb(0x10, 0x0F, 0x0E),
+            Color32::from_rgb(0x1B, 0x19, 0x17),
+            Color32::from_rgb(0x24, 0x21, 0x1E),
+            Color32::from_rgb(0x2F, 0x2B, 0x27),
+            Color32::from_rgb(0x20, 0x1D, 0x1A),
+            Color32::from_rgb(0xE3, 0xB3, 0x8A),
+            Color32::from_rgb(0x3F, 0x24, 0x12),
+            Color32::from_rgb(0x4C, 0x33, 0x22),
+            Color32::from_rgb(0xFB, 0xE1, 0xCC),
+            Color32::from_rgb(0xA7, 0xB5, 0xA4),
+            Color32::from_rgb(0x2F, 0x3B, 0x2F),
+            Color32::from_rgb(0xDC, 0xE9, 0xD8),
+            Color32::from_rgb(0xEF, 0xE8, 0xE1),
+            Color32::from_rgb(0xBE, 0xB2, 0xA7),
+            Color32::from_rgb(0x88, 0x7B, 0x6F),
+            Color32::from_rgb(0x40, 0x39, 0x32),
+            Color32::from_rgb(0xFF, 0xB4, 0xAB),
+            Color32::from_rgb(0x4A, 0x1A, 0x16),
+            Color32::from_rgb(0xFF, 0xDA, 0xD6),
+            Color32::from_rgb(0x9A, 0xD6, 0xB0),
+            Color32::from_rgb(0x1E, 0x3D, 0x2B),
+            Color32::from_rgb(0xDD, 0xF3, 0xE4),
+            Color32::from_rgb(0x86, 0xC7, 0xBB),
+            Color32::from_rgb(0xE4, 0xB2, 0x6C),
+            Color32::from_rgb(0xD8, 0x94, 0x9C),
+            Color32::from_rgb(0x20, 0x1D, 0x1A),
+            Color32::from_rgba_unmultiplied(0, 0, 0, 0x5A),
+            Color32::from_rgb(0x2A, 0x25, 0x21),
+            true,
+        )
+    }
+
+    fn aurora() -> Self {
+        Self::build(
+            Color32::from_rgb(0xEB, 0xF4, 0xF3),
+            Color32::from_rgb(0xFC, 0xFF, 0xFE),
+            Color32::from_rgb(0xDE, 0xEE, 0xEB),
+            Color32::from_rgb(0xCF, 0xE4, 0xE0),
+            Color32::from_rgb(0xE7, 0xF2, 0xF0),
+            Color32::from_rgb(0x25, 0x63, 0xA8),
+            Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            Color32::from_rgb(0xD3, 0xE7, 0xFB),
+            Color32::from_rgb(0x0B, 0x2C, 0x50),
+            Color32::from_rgb(0x3B, 0x8A, 0x7A),
+            Color32::from_rgb(0xCF, 0xF0, 0xE7),
+            Color32::from_rgb(0x0E, 0x3B, 0x33),
+            Color32::from_rgb(0x0F, 0x22, 0x24),
+            Color32::from_rgb(0x4F, 0x64, 0x68),
+            Color32::from_rgb(0x8F, 0xA7, 0xAA),
+            Color32::from_rgb(0xC6, 0xD9, 0xDA),
+            Color32::from_rgb(0xB3, 0x26, 0x1E),
+            Color32::from_rgb(0xFC, 0xE8, 0xE6),
+            Color32::from_rgb(0x6B, 0x14, 0x0F),
+            Color32::from_rgb(0x14, 0x6C, 0x43),
+            Color32::from_rgb(0xD7, 0xF3, 0xE4),
+            Color32::from_rgb(0x08, 0x3A, 0x22),
+            Color32::from_rgb(0x2A, 0x91, 0x82),
+            Color32::from_rgb(0xC0, 0x8A, 0x2E),
+            Color32::from_rgb(0xB5, 0x52, 0x77),
+            Color32::from_rgb(0xE7, 0xF2, 0xF0),
+            Color32::from_rgba_unmultiplied(0x0F, 0x22, 0x24, 0x14),
+            Color32::from_rgb(0xE1, 0xEF, 0xED),
+            false,
+        )
+    }
+
+    fn sage() -> Self {
+        Self::build(
+            Color32::from_rgb(0xF1, 0xF4, 0xED),
+            Color32::from_rgb(0xFC, 0xFD, 0xF9),
+            Color32::from_rgb(0xE6, 0xEC, 0xE1),
+            Color32::from_rgb(0xDA, 0xE3, 0xD4),
+            Color32::from_rgb(0xED, 0xF1, 0xE8),
+            Color32::from_rgb(0x4E, 0x6E, 0x4A),
+            Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            Color32::from_rgb(0xD6, 0xE9, 0xD1),
+            Color32::from_rgb(0x17, 0x30, 0x1A),
+            Color32::from_rgb(0x7B, 0x6A, 0x4B),
+            Color32::from_rgb(0xEF, 0xE4, 0xCF),
+            Color32::from_rgb(0x3A, 0x2E, 0x15),
+            Color32::from_rgb(0x1C, 0x23, 0x1A),
+            Color32::from_rgb(0x57, 0x63, 0x53),
+            Color32::from_rgb(0x97, 0xA5, 0x91),
+            Color32::from_rgb(0xCF, 0xD9, 0xC9),
+            Color32::from_rgb(0xB3, 0x26, 0x1E),
+            Color32::from_rgb(0xFC, 0xE8, 0xE6),
+            Color32::from_rgb(0x6B, 0x14, 0x0F),
+            Color32::from_rgb(0x14, 0x6C, 0x43),
+            Color32::from_rgb(0xD7, 0xF3, 0xE4),
+            Color32::from_rgb(0x08, 0x3A, 0x22),
+            Color32::from_rgb(0x3C, 0x85, 0x7A),
+            Color32::from_rgb(0xB7, 0x82, 0x32),
+            Color32::from_rgb(0xB0, 0x5D, 0x74),
+            Color32::from_rgb(0xF4, 0xF7, 0xF0),
+            Color32::from_rgba_unmultiplied(0x1C, 0x23, 0x1A, 0x14),
+            Color32::from_rgb(0xE9, 0xF0, 0xE4),
+            false,
+        )
+    }
+
+    fn colorblind_dark() -> Self {
+        Self::build(
+            Color32::from_rgb(0x0C, 0x10, 0x16),
+            Color32::from_rgb(0x15, 0x1A, 0x21),
+            Color32::from_rgb(0x1E, 0x25, 0x2F),
+            Color32::from_rgb(0x29, 0x32, 0x3E),
+            Color32::from_rgb(0x1A, 0x21, 0x2B),
+            Color32::from_rgb(0x56, 0xB4, 0xE9),
+            Color32::from_rgb(0x04, 0x26, 0x3A),
+            Color32::from_rgb(0x12, 0x3A, 0x52),
+            Color32::from_rgb(0xD8, 0xF0, 0xFF),
+            Color32::from_rgb(0xE6, 0x9F, 0x00),
+            Color32::from_rgb(0x4A, 0x36, 0x08),
+            Color32::from_rgb(0xFF, 0xE8, 0xB8),
+            Color32::from_rgb(0xF0, 0xF3, 0xF6),
+            Color32::from_rgb(0xB8, 0xC2, 0xCC),
+            Color32::from_rgb(0x8A, 0x96, 0xA3),
+            Color32::from_rgb(0x3A, 0x45, 0x52),
+            Color32::from_rgb(0xD5, 0x5E, 0x00),
+            Color32::from_rgb(0x55, 0x1F, 0x00),
+            Color32::from_rgb(0xFF, 0xE0, 0xCC),
+            Color32::from_rgb(0x00, 0x9E, 0x73),
+            Color32::from_rgb(0x0B, 0x3D, 0x2E),
+            Color32::from_rgb(0xC9, 0xF5, 0xE4),
+            Color32::from_rgb(0x56, 0xB4, 0xE9),
+            Color32::from_rgb(0xE6, 0x9F, 0x00),
+            Color32::from_rgb(0xCC, 0x79, 0xA7),
+            Color32::from_rgb(0x19, 0x20, 0x29),
+            Color32::from_rgba_unmultiplied(0, 0, 0, 0x55),
+            Color32::from_rgb(0x23, 0x2C, 0x37),
+            false,
+        )
+    }
+
+    /// Strengthens borders, text contrast and shadow for high-contrast use.
+    pub fn high_contrast(mut self) -> Self {
+        self.high_contrast = true;
+        self.on_surface_variant = mix(self.on_surface_variant, self.on_surface, 0.65);
+        self.outline = mix(self.outline, self.on_surface, 0.55);
+        self.outline_variant = mix(self.outline_variant, self.on_surface, 0.45);
+        self.shadow = Color32::from_rgba_unmultiplied(0, 0, 0, 0x80);
+        self
     }
 
     pub fn card_shadow(&self) -> Shadow {
@@ -135,7 +503,7 @@ impl Palette {
     }
 }
 
-fn build_style(p: Palette, dark: bool) -> egui::Style {
+fn build_style(p: Palette, dark: bool, font_scale: f32) -> egui::Style {
     let mut visuals = if dark {
         egui::Visuals::dark()
     } else {
@@ -147,7 +515,7 @@ fn build_style(p: Palette, dark: bool) -> egui::Style {
     visuals.window_fill = p.surface;
     visuals.extreme_bg_color = p.input_bg;
     visuals.faint_bg_color = p.row_alt;
-    visuals.window_stroke = Stroke::new(1.0, p.outline_variant);
+    visuals.window_stroke = Stroke::new(if p.high_contrast { 1.6 } else { 1.0 }, p.outline_variant);
     visuals.window_corner_radius = CornerRadius::same(18);
     visuals.menu_corner_radius = CornerRadius::same(14);
     visuals.window_shadow = p.card_shadow();
@@ -161,11 +529,13 @@ fn build_style(p: Palette, dark: bool) -> egui::Style {
     visuals.warn_fg_color = p.chart_amber;
 
     let radius = CornerRadius::same(12);
+    let border = if p.high_contrast { 1.5 } else { 1.0 };
+    let hover_border = if p.high_contrast { 2.0 } else { 1.5 };
     let widgets = &mut visuals.widgets;
     widgets.noninteractive = egui::style::WidgetVisuals {
         bg_fill: p.surface_container,
         weak_bg_fill: p.surface_container,
-        bg_stroke: Stroke::new(1.0, p.outline_variant),
+        bg_stroke: Stroke::new(border, p.outline_variant),
         corner_radius: radius,
         fg_stroke: Stroke::new(1.0, p.on_surface),
         expansion: 0.0,
@@ -173,7 +543,7 @@ fn build_style(p: Palette, dark: bool) -> egui::Style {
     widgets.inactive = egui::style::WidgetVisuals {
         bg_fill: p.surface,
         weak_bg_fill: p.surface_container,
-        bg_stroke: Stroke::new(1.0, p.outline_variant),
+        bg_stroke: Stroke::new(border, p.outline_variant),
         corner_radius: radius,
         fg_stroke: Stroke::new(1.0, p.on_surface),
         expansion: 0.0,
@@ -181,7 +551,7 @@ fn build_style(p: Palette, dark: bool) -> egui::Style {
     widgets.hovered = egui::style::WidgetVisuals {
         bg_fill: p.surface_high,
         weak_bg_fill: p.surface_high,
-        bg_stroke: Stroke::new(1.5, p.primary),
+        bg_stroke: Stroke::new(hover_border, p.primary),
         corner_radius: radius,
         fg_stroke: Stroke::new(1.0, p.on_surface),
         expansion: 0.0,
@@ -189,7 +559,7 @@ fn build_style(p: Palette, dark: bool) -> egui::Style {
     widgets.active = egui::style::WidgetVisuals {
         bg_fill: p.primary_container,
         weak_bg_fill: p.primary_container,
-        bg_stroke: Stroke::new(1.5, p.primary),
+        bg_stroke: Stroke::new(hover_border, p.primary),
         corner_radius: radius,
         fg_stroke: Stroke::new(1.0, p.on_primary_container),
         expansion: 0.0,
@@ -197,12 +567,13 @@ fn build_style(p: Palette, dark: bool) -> egui::Style {
     widgets.open = egui::style::WidgetVisuals {
         bg_fill: p.surface_high,
         weak_bg_fill: p.surface_high,
-        bg_stroke: Stroke::new(1.0, p.outline),
+        bg_stroke: Stroke::new(border, p.outline),
         corner_radius: radius,
         fg_stroke: Stroke::new(1.0, p.on_surface),
         expansion: 0.0,
     };
 
+    let scale = font_scale.clamp(0.8, 1.5);
     let mut style = egui::Style {
         visuals,
         ..Default::default()
@@ -214,33 +585,48 @@ fn build_style(p: Palette, dark: bool) -> egui::Style {
     style.text_styles = [
         (
             TextStyle::Heading,
-            FontId::new(26.0, FontFamily::Proportional),
+            FontId::new(26.0 * scale, FontFamily::Proportional),
         ),
-        (TextStyle::Body, FontId::new(14.0, FontFamily::Proportional)),
+        (
+            TextStyle::Body,
+            FontId::new(14.0 * scale, FontFamily::Proportional),
+        ),
         (
             TextStyle::Button,
-            FontId::new(14.0, FontFamily::Proportional),
+            FontId::new(14.0 * scale, FontFamily::Proportional),
         ),
         (
             TextStyle::Small,
-            FontId::new(12.0, FontFamily::Proportional),
+            FontId::new(12.0 * scale, FontFamily::Proportional),
         ),
         (
             TextStyle::Monospace,
-            FontId::new(13.0, FontFamily::Monospace),
+            FontId::new(13.0 * scale, FontFamily::Monospace),
         ),
     ]
     .into();
     style
 }
 
-/// Installs both Material 3 styles and activates the requested mode.
-pub fn apply(ctx: &egui::Context, mode: ThemeMode) {
-    ctx.set_style_of(Theme::Light, build_style(Palette::light(), false));
-    ctx.set_style_of(Theme::Dark, build_style(Palette::dark(), true));
-    ctx.set_theme(if mode.is_dark() {
-        ThemePreference::Dark
+/// Installs the theme styles (light and dark slots) and activates the
+/// requested theme set, contrast mode and font scale.
+pub fn apply(ctx: &egui::Context, theme: ThemeSet, high_contrast: bool, font_scale: f32) {
+    let dark = theme.is_dark();
+    let palette = theme.palette(high_contrast);
+    let style = build_style(palette, dark, font_scale);
+    if dark {
+        ctx.set_style_of(Theme::Dark, style);
+        ctx.set_style_of(
+            Theme::Light,
+            build_style(ThemeSet::Classic.palette(false), false, font_scale),
+        );
+        ctx.set_theme(ThemePreference::Dark);
     } else {
-        ThemePreference::Light
-    });
+        ctx.set_style_of(Theme::Light, style);
+        ctx.set_style_of(
+            Theme::Dark,
+            build_style(ThemeSet::Nightfall.palette(false), true, font_scale),
+        );
+        ctx.set_theme(ThemePreference::Light);
+    }
 }
