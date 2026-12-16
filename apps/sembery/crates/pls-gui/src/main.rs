@@ -39,6 +39,7 @@ use pls_io::Project;
 use pls_io::formats::{MissingStrategy, read_data};
 use prefs::Preferences;
 use serde_json::Value;
+use sounds::SoundEvent;
 use theme::{Palette, ThemeSet};
 use update::UpdateState;
 use widgets::{
@@ -194,6 +195,9 @@ pub(crate) struct SemberyApp {
     theme_flip: Option<motion::ThemeFlip>,
     theme_flip_preview: Option<(ThemeSet, f32)>,
     theme_menu_force_open: bool,
+    sound_menu_force_open: bool,
+    zoom_slider_state: widgets::ZoomSliderState,
+    zoom_save_pending: bool,
     update_state: Arc<Mutex<UpdateState>>,
     last_update_seen: UpdateState,
     auto_update_checked: bool,
@@ -443,6 +447,9 @@ impl SemberyApp {
             theme_flip: None,
             theme_flip_preview,
             theme_menu_force_open: args.iter().any(|argument| argument == "--theme-menu-open"),
+            sound_menu_force_open: args.iter().any(|argument| argument == "--sound-menu-open"),
+            zoom_slider_state: widgets::ZoomSliderState::default(),
+            zoom_save_pending: false,
             update_state: Arc::new(Mutex::new(UpdateState::Idle)),
             last_update_seen: UpdateState::Idle,
             auto_update_checked: false,
@@ -578,6 +585,12 @@ impl SemberyApp {
     fn apply_preferences_to(&mut self, ctx: &egui::Context) {
         i18n::set_language(self.prefs.language);
         sounds::set_enabled(self.prefs.sounds);
+        sounds::configure(
+            self.prefs.sound_tap.as_deref(),
+            self.prefs.sound_success.as_deref(),
+            self.prefs.sound_notify.as_deref(),
+            self.prefs.sound_error.as_deref(),
+        );
         motion::configure(
             self.prefs.animation_level,
             self.prefs.animation_intensity,
@@ -1415,12 +1428,12 @@ impl SemberyApp {
             self.status_since = Some(ctx.input(|input| input.time));
             if current.is_some() && self.prefs.sounds {
                 if let Some((tone, _)) = &self.status {
-                    let sound = match tone {
-                        Tone::Success => sounds::Sound::Success,
-                        Tone::Info => sounds::Sound::Notify,
-                        Tone::Error => sounds::Sound::Error,
+                    let event = match tone {
+                        Tone::Success => SoundEvent::Success,
+                        Tone::Info => SoundEvent::Notify,
+                        Tone::Error => SoundEvent::Error,
                     };
-                    sounds::play(sound, true);
+                    sounds::play_event(event, true);
                 }
             }
         }
@@ -2454,51 +2467,18 @@ impl SemberyApp {
                                                     .color(p.on_surface_variant),
                                                 );
                                                 ui.add_space(4.0);
-                                                // Zoom is relative to the monitor DPI, so changing
-                                                // it rescales the UI. Keep a drag draft in egui
-                                                // memory and commit on release to avoid pointer feedback.
-                                                let zoom_key = Id::unique("zoom_slider_draft");
-                                                let mut zoom_pct = ui
-                                                    .data_mut(|data| {
-                                                        data.get_temp::<f32>(zoom_key)
-                                                    })
-                                                    .unwrap_or(self.prefs.ui_scale * 100.0);
-                                                let zoom_changed = widgets::slider(
+                                                let mut zoom_pct = self.prefs.ui_scale * 100.0;
+                                                if widgets::zoom_slider(
                                                     ui,
                                                     p,
-                                                    tr("Interface zoom"),
                                                     &mut zoom_pct,
+                                                    &mut self.zoom_slider_state,
                                                     75.0,
                                                     175.0,
                                                     5.0,
-                                                    "%",
-                                                    true,
-                                                );
-                                                if zoom_changed {
-                                                    ui.data_mut(|data| {
-                                                        data.insert_temp(zoom_key, zoom_pct)
-                                                    });
-                                                }
-                                                let pointer_down =
-                                                    ui.input(|input| input.pointer.any_down());
-                                                if !pointer_down {
-                                                    if let Some(draft) = ui.data_mut(|data| {
-                                                        data.remove_temp::<f32>(zoom_key)
-                                                    }) {
-                                                        let next =
-                                                            (draft / 100.0).clamp(0.75, 1.75);
-                                                        if (next - self.prefs.ui_scale).abs() > 1e-4 {
-                                                            self.prefs.ui_scale = next;
-                                                            changed = true;
-                                                        }
-                                                    } else if zoom_changed {
-                                                        let next = (zoom_pct / 100.0)
-                                                            .clamp(0.75, 1.75);
-                                                        if (next - self.prefs.ui_scale).abs() > 1e-4 {
-                                                            self.prefs.ui_scale = next;
-                                                            changed = true;
-                                                        }
-                                                    }
+                                                ) {
+                                                    self.prefs.ui_scale = zoom_pct / 100.0;
+                                                    changed = true;
                                                 }
                                                 let mut font_pct = self.prefs.font_scale * 100.0;
                                                 if widgets::slider(
@@ -2517,9 +2497,7 @@ impl SemberyApp {
                                                 }
                                                 ui.horizontal_wrapped(|ui| {
                                                     if outlined_button(ui, p, tr("Reset zoom")).clicked() {
-                                                        ui.data_mut(|data| {
-                                                            data.remove_temp::<f32>(zoom_key)
-                                                        });
+                                                        self.zoom_slider_state.reset();
                                                         self.prefs.ui_scale = 1.0;
                                                         changed = true;
                                                     }
@@ -2698,37 +2676,112 @@ impl SemberyApp {
                                                 settings_section(
                                                     ui,
                                                     p,
-                                                    tr("Preview sounds"),
-                                                    tr("Plays even while notifications are off so you can audition each clip."),
+                                                    tr("Sounds per event"),
+                                                    tr("Choose a clip for each event, or None to silence it. Play previews work even while notifications are off."),
                                                 );
-                                                for (label, detail, kind) in [
-                                                    ("Tap", "Button, chip and navigation clicks", sounds::Sound::Tap),
-                                                    ("Success", "Saved, copied or completed action", sounds::Sound::Success),
-                                                    ("Notify", "Neutral information and hints", sounds::Sound::Notify),
-                                                    ("Error", "Validation or action failed", sounds::Sound::Error),
-                                                ] {
+                                                for (index, event) in SoundEvent::ALL.iter().copied().enumerate() {
+                                                    let current = match event {
+                                                        SoundEvent::Tap => self.prefs.sound_tap.clone(),
+                                                        SoundEvent::Success => self.prefs.sound_success.clone(),
+                                                        SoundEvent::Notify => self.prefs.sound_notify.clone(),
+                                                        SoundEvent::Error => self.prefs.sound_error.clone(),
+                                                    };
+                                                    let options = event.options();
+                                                    let mut labels: Vec<&str> =
+                                                        Vec::with_capacity(options.len() + 1);
+                                                    labels.push(tr("None"));
+                                                    for option in options {
+                                                        labels.push(tr(option.label));
+                                                    }
+                                                    let selected_index = current
+                                                        .as_deref()
+                                                        .and_then(|id| {
+                                                            options
+                                                                .iter()
+                                                                .position(|option| option.id == id)
+                                                        })
+                                                        .map(|position| position + 1)
+                                                        .unwrap_or(0);
+                                                    let force_open =
+                                                        self.sound_menu_force_open && index == 0;
                                                     ui.horizontal(|ui| {
                                                         ui.vertical(|ui| {
                                                             ui.label(
-                                                                RichText::new(tr(label))
+                                                                RichText::new(tr(event.label()))
                                                                     .size(13.0)
                                                                     .color(p.on_surface),
                                                             );
                                                             ui.label(
-                                                                RichText::new(tr(detail))
+                                                                RichText::new(tr(event.description()))
                                                                     .size(11.5)
                                                                     .color(p.on_surface_variant),
                                                             );
                                                         });
-                                                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                                            if outlined_button(ui, p, tr("Play")).clicked() {
-                                                                sounds::play(kind, true);
-                                                            }
-                                                        });
+                                                        ui.with_layout(
+                                                            Layout::right_to_left(Align::Center),
+                                                            |ui| {
+                                                                let play_clicked = if current.is_some() {
+                                                                    outlined_button(ui, p, tr("Play"))
+                                                                        .clicked()
+                                                                } else {
+                                                                    let _ = widgets::disabled_button(
+                                                                        ui,
+                                                                        p,
+                                                                        tr("Play"),
+                                                                    );
+                                                                    false
+                                                                };
+                                                                if let Some(picked) = widgets::dropdown(
+                                                                    ui,
+                                                                    p,
+                                                                    &labels,
+                                                                    selected_index,
+                                                                    162.0,
+                                                                    force_open,
+                                                                ) {
+                                                                    let new_value = if picked == 0 {
+                                                                        None
+                                                                    } else {
+                                                                        Some(
+                                                                            options[picked - 1]
+                                                                                .id
+                                                                                .to_string(),
+                                                                        )
+                                                                    };
+                                                                    match event {
+                                                                        SoundEvent::Tap => {
+                                                                            self.prefs.sound_tap =
+                                                                                new_value.clone()
+                                                                        }
+                                                                        SoundEvent::Success => {
+                                                                            self.prefs.sound_success =
+                                                                                new_value.clone()
+                                                                        }
+                                                                        SoundEvent::Notify => {
+                                                                            self.prefs.sound_notify =
+                                                                                new_value.clone()
+                                                                        }
+                                                                        SoundEvent::Error => {
+                                                                            self.prefs.sound_error =
+                                                                                new_value.clone()
+                                                                        }
+                                                                    }
+                                                                    if let Some(id) = &new_value {
+                                                                        sounds::preview(id);
+                                                                    }
+                                                                    changed = true;
+                                                                }
+                                                                if play_clicked {
+                                                                    if let Some(id) = &current {
+                                                                        sounds::preview(id);
+                                                                    }
+                                                                }
+                                                            },
+                                                        );
                                                     });
-                                                    ui.add_space(4.0);
+                                                    ui.add_space(6.0);
                                                 }
-                                                ui.add_space(6.0);
+                                                ui.add_space(4.0);
                                                 ui.label(
                                                     RichText::new(tr("Clips: Kenney Interface Sounds (CC0 1.0), bundled in the app. No attribution required."))
                                                         .size(11.5)
@@ -3209,8 +3262,24 @@ impl SemberyApp {
                 tr("Diagnostics copied to the clipboard.").into(),
             ));
         }
+        if (self.settings_category != SettingsCategory::Appearance || !self.prefs_open)
+            && self.zoom_slider_state.is_active()
+        {
+            self.zoom_slider_state.reset();
+        }
         if changed {
-            self.store_preferences();
+            self.prefs = self.prefs.clone().sanitized();
+            if self.zoom_slider_state.is_active() {
+                self.zoom_save_pending = true;
+            } else {
+                self.prefs.save();
+                self.zoom_save_pending = false;
+            }
+        }
+        if self.zoom_save_pending && !self.zoom_slider_state.is_active() {
+            self.prefs = self.prefs.clone().sanitized();
+            self.prefs.save();
+            self.zoom_save_pending = false;
         }
         if self.prefs.theme != old_theme && self.prefs.animation_level.show_theme_flip() {
             let now = ctx.input(|input| input.time);
@@ -5425,7 +5494,7 @@ impl eframe::App for SemberyApp {
 
 fn print_help() {
     println!(
-        "Sembery {} · PLS-SEM desktop workspace\n\nUsage: sembery-gui [project.json] [options]\n\nOptions:\n  --project <path>           Open a Sembery project file\n  --view <name>              overview | data | model | results | analysis | report\n  --theme <slug>             classic, ash-grey, matte-carbon, nightfall, meteorite, aurora, sage, colorblind-dark\n  --lang <en|id>             Interface language\n  --ui-scale <0.75-1.75>     Interface zoom multiplier (on top of the Windows display scale)\n  --animation-level <level>  off | minimal | balanced | dynamic | exaggerated\n  --settings <category>      Open Settings on appearance, motion, sound, language, editor, workspace, keyboard or about\n  --preferences              Open Settings\n  --shortcuts                Open the keyboard shortcut reference\n  --graph-export             Open the graph export dialog (verification)\n  --theme-menu-open          Open the Settings theme dropdown (verification)\n  --flip-preview <theme>:<p> Preview the Exaggerated flip-tile transition at progress p (verification)\n  --version, -V              Print version and exit\n  --help, -h                 Print this help and exit",
+        "Sembery {} · PLS-SEM desktop workspace\n\nUsage: sembery-gui [project.json] [options]\n\nOptions:\n  --project <path>           Open a Sembery project file\n  --view <name>              overview | data | model | results | analysis | report\n  --theme <slug>             classic, ash-grey, matte-carbon, nightfall, meteorite, aurora, sage, colorblind-dark\n  --lang <en|id>             Interface language\n  --ui-scale <0.75-1.75>     Interface zoom multiplier (on top of the Windows display scale)\n  --animation-level <level>  off | minimal | balanced | dynamic | exaggerated\n  --settings <category>      Open Settings on appearance, motion, sound, language, editor, workspace, keyboard or about\n  --preferences              Open Settings\n  --shortcuts                Open the keyboard shortcut reference\n  --graph-export             Open the graph export dialog (verification)\n  --theme-menu-open          Open the Settings theme dropdown (verification)\n  --sound-menu-open          Open the first sound dropdown in Settings (verification)\n  --flip-preview <theme>:<p> Preview the Exaggerated flip-tile transition at progress p (verification)\n  --version, -V              Print version and exit\n  --help, -h                 Print this help and exit",
         env!("CARGO_PKG_VERSION")
     );
 }

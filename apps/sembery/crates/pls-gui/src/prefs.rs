@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::Lang;
 use crate::motion::AnimationLevel;
+use crate::sounds::SoundEvent;
 use crate::theme::ThemeSet;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -24,6 +25,10 @@ pub struct Preferences {
     pub animation_speed: f32,
     // Sound
     pub sounds: bool,
+    pub sound_tap: Option<String>,
+    pub sound_success: Option<String>,
+    pub sound_notify: Option<String>,
+    pub sound_error: Option<String>,
     // Editor & data
     pub snap_to_grid: bool,
     pub show_grid: bool,
@@ -52,6 +57,10 @@ impl Default for Preferences {
             animation_intensity: 1.0,
             animation_speed: 1.0,
             sounds: false,
+            sound_tap: Some("click_001".into()),
+            sound_success: Some("confirmation_001".into()),
+            sound_notify: Some("pluck_001".into()),
+            sound_error: Some("error_001".into()),
             snap_to_grid: false,
             show_grid: true,
             rows_per_page: 50,
@@ -71,12 +80,24 @@ fn round_step(value: f32, step: f32) -> f32 {
     (value / step).round() * step
 }
 
+fn sanitize_sound(event: SoundEvent, value: Option<String>) -> Option<String> {
+    match value {
+        None => None,
+        Some(id) if event.is_valid(&id) => Some(id),
+        Some(_) => Some(event.default_id().to_string()),
+    }
+}
+
 impl Preferences {
     pub fn sanitized(mut self) -> Self {
         self.ui_scale = round_step(self.ui_scale.clamp(0.75, 1.75), 0.05);
         self.font_scale = round_step(self.font_scale.clamp(0.8, 1.4), 0.05);
         self.animation_intensity = round_step(self.animation_intensity.clamp(0.5, 1.5), 0.05);
         self.animation_speed = round_step(self.animation_speed.clamp(0.5, 1.5), 0.05);
+        self.sound_tap = sanitize_sound(SoundEvent::Tap, self.sound_tap);
+        self.sound_success = sanitize_sound(SoundEvent::Success, self.sound_success);
+        self.sound_notify = sanitize_sound(SoundEvent::Notify, self.sound_notify);
+        self.sound_error = sanitize_sound(SoundEvent::Error, self.sound_error);
         self.rows_per_page = match self.rows_per_page {
             0..=37 => 25,
             38..=74 => 50,
@@ -270,6 +291,22 @@ mod tests {
         let prefs: Preferences = serde_json::from_value(value).unwrap();
         assert_eq!(prefs.animation_level, AnimationLevel::Off);
         assert_eq!(prefs.theme, ThemeSet::Nightfall);
+    }
+
+    #[test]
+    fn sound_selections_validate_per_event() {
+        let prefs = Preferences {
+            sound_tap: None,
+            sound_success: Some("not_a_sound".into()),
+            sound_notify: Some("toggle_004".into()),
+            sound_error: Some("error_007".into()),
+            ..Preferences::default()
+        }
+        .sanitized();
+        assert_eq!(prefs.sound_tap, None);
+        assert_eq!(prefs.sound_success.as_deref(), Some("confirmation_001"));
+        assert_eq!(prefs.sound_notify.as_deref(), Some("toggle_004"));
+        assert_eq!(prefs.sound_error.as_deref(), Some("error_007"));
     }
 
     #[test]

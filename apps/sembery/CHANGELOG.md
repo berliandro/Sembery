@@ -2,6 +2,26 @@
 
 All notable changes to Sembery are recorded here. Versions match the workspace version in `Cargo.toml` and the GitHub Release tag.
 
+## 1.3.0 — 2026-12-16
+
+### Per-event selectable UI sounds
+- Sound events (Tap, Success, Notify, Error) now each offer **None** plus eight bundled clips (32 unique OGG files, 216 KB total, all from Kenney Interface Sounds, CC0 1.0; full source mapping in `crates/pls-gui/assets/sounds/CREDITS.md`).
+- Settings > Sound shows one dropdown and a Play preview button per event; picking a clip previews it immediately and Play works even while notifications are off. Defaults: click_001, confirmation_001, pluck_001, error_001; sound notifications stay off by default, and choosing None silences an individual event.
+- Preferences store per-event choices (`sound_tap`, `sound_success`, `sound_notify`, `sound_error`) with validation and migration; new widget `widgets::dropdown`.
+
+### Non-blocking triangle-flip theme transition
+- Exaggerated-level theme changes now play a paint-only, non-blocking transition: the new theme applies immediately and the UI stays fully interactive.
+- Small triangles flip in place around their own centroid across a narrow wavefront from the top-right corner: front face shows a patch of the outgoing theme, back face flips to a patch of the incoming theme and fades into the UI. Active-only single-mesh drawing (target ~32 physical px grid, max 72×48 cells, duration 0.85 s / speed, linear `request_repaint` while active); no textures or assets.
+
+### Detached-island interface zoom slider
+- Kept the GUI scale slider in Settings > Appearance (75–175%, 5% steps) and added a code-only drag micro-animation: while dragging, the slider detaches into a floating rounded island pinned to its physical screen position/size (lift + soft layered shadow, clean rounded cut-out matching the window surface) while the rest of the interface scales live. On release it scales smoothly into its new place with ease-out cubic, lowers, and its shadow/outline fade as it re-glues.
+- Respects the motion system: lift and shadow scale with AnimationLevel amplitude and Intensity; settle duration (0 s Off, 0.08 s Minimal, 0.16 s Balanced, 0.20 s Dynamic, 0.26 s Exaggerated) divides by Speed. Prefs are saved once when the interaction settles; keyboard arrows, Reset zoom and Ctrl+= / Ctrl+- / Ctrl+0 remain; font size stays a regular slider.
+
+### Other
+- Localization dictionary expanded to 526 entries (sound event descriptions, per-event option labels and new sound-section labels).
+- New verification flag `--sound-menu-open`; refreshed screenshots and added `settings_sound_menu.png`.
+- Two widget tests cover the detached slider drag/pin/release state machine and label-press rejection (pls-gui tests: 22).
+
 ## 1.2.0 — 2026-12-16
 
 ### Display scaling

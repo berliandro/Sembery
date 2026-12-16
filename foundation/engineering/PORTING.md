@@ -31,7 +31,13 @@ approximations remain.
   GitHub Releases update check via system `curl` (`update.rs`), procedural app
   icon (`icon.rs`), expanded localization (492 keys), AccessKit labels/keyboard
   operation, unsaved-changes close prompt and `--version`/`--help` + new
-  verification flags.
+  verification flags. v1.3.0 additions: per-event selectable UI sounds (4 events
+  x None + 8 clips from 32 bundled Kenney CC0 clips; `widgets::dropdown`,
+  Settings > Sound per-event rows with preview), non-blocking triangle-flip
+  theme transition (`motion.rs`), interface zoom slider with a detached-island
+  drag micro-animation (`widgets::zoom_slider`/`ZoomSliderState`,
+  `AnimationLevel::zoom_release_seconds`), localization expanded to 526 keys
+  and the `--sound-menu-open` verification flag.
 
 ## Algorithm mapping
 
@@ -91,16 +97,32 @@ approximations remain.
   code by `widgets.rs::paint_matte_texture` (deterministic light/dark micro-dots
   seeded from grid coordinates; root background/panels transparent under the texture,
   canvas can also paint grain). No image assets.
-- Bundled UI sounds: `sounds.rs` embeds four short OGG Vorbis clips from
+- Bundled UI sounds: `sounds.rs` embeds 32 short OGG Vorbis clips from
   **Kenney Interface Sounds** (CC0 1.0, https://kenney.nl/assets/interface-sounds)
-  in `crates/pls-gui/assets/sounds/` (`tap.ogg` = click_001, `success.ogg` =
-  confirmation_001, `notify.ogg` = pluck_001, `error.ogg` = error_001; ~27 KB
-  total; see `assets/sounds/CREDITS.md`). Pure-Rust `lewton` decodes each clip
-  once into a 16-bit mono WAV buffer at first use; Windows winmm `PlaySoundW`
-  plays it asynchronously (tap on widget clicks, status sounds on success/notify/
-  error). Off by default (Settings > Sound toggle); non-Windows no-op; no runtime fetch.
+  under `crates/pls-gui/assets/sounds/<original-file-name>.ogg` (~216 KB total;
+  the old `tap/success/notify/error.ogg` names were replaced by the original
+  pack names; rewritten `CREDITS.md` has the full 32-row event/bundled/original/
+  size table; no attribution required). `SoundEvent::{Tap, Success, Notify, Error}`
+  each offers **None** plus 8 clips (9 choices per event): Tap click_001-005 and
+  tick_001/002/004; Success confirmation_001-004, glass_001/002/005 and bong_001;
+  Notify pluck_001/002, select_001/003/004, drop_002 and toggle_001/004; Error
+  error_001/002/004/005/006/007 and question_002/003. Defaults: click_001 (Tap),
+  confirmation_001 (Success), pluck_001 (Notify), error_001 (Error). Preferences
+  store `sound_tap`, `sound_success`, `sound_notify`, `sound_error` as
+  `Option<String>` (None silences that event; unknown ids fall back to the
+  event default); `sounds::configure` is called from `apply_preferences_to`;
+  `play_event(event, enabled)` handles status events (Tone::Success/Info/Error
+  map to Success/Notify/Error), `play_tap` maps widget feedback to Tap, and
+  `preview(id)` plays a clip regardless of toggle/selection for Settings Play
+  buttons and auto-preview on selection. Pure-Rust `lewton`/ogg decodes each
+  clip once into cached 16-bit mono WAV buffers (`Box::leak` slices in a
+  `Mutex<HashMap>`); Windows winmm `PlaySoundW` plays asynchronously. Off by
+  default (Settings > Sound toggle); non-Windows no-op; no runtime fetch; no new
+  dependencies (still only `lewton 0.10` + `ogg 0.8`).
 - Localization: `i18n.rs` global `tr` lookup, `Lang::{En, Id}` (default English),
-  492 dictionary entries with English fallback. Coverage includes shell/chrome,
+  526 dictionary entries with English fallback (492 in v1.2.0; v1.3.0 adds
+  the Sounds per event section title/description and the 32 sound option
+  labels). Coverage includes shell/chrome,
   settings/dialogs/shortcuts/overview/data/report chrome, Model view/toolbar/
   inspector, Results, Analysis launcher/form labels/descriptions and validation
   errors (`views.rs`, `analysis.rs`, `main.rs`); English fallback remains for
@@ -111,7 +133,9 @@ approximations remain.
   to `preferences.corrupt.json` and logged; UTF-8 BOM is stripped; values are
   sanitized and legacy files migrate (old absolute `ui_scale` resets to 1.0;
   boolean `animations = false` maps to `AnimationLevel::Off`). Stores theme,
-  language, animation level + intensity/speed, sounds, relative `ui_scale`
+  language, animation level + intensity/speed, sounds toggle and per-event
+  sound selections (validated per event; None preserved; unknown id resets to the
+  event default; Reset all restores the default selections), relative `ui_scale`
   (0.75–1.75), `font_scale` (0.8–1.4), high contrast, snap/grid, rows per page,
   autosave, reopen-last, restore-window, initial update-check state, window size
   (OS logical px at 100% zoom), position and maximized state. Edited in the modal
@@ -121,9 +145,53 @@ approximations remain.
   instead of `set_pixels_per_point`; egui computes
   `pixels_per_point = zoom_factor * native_pixels_per_point`, so interface zoom
   is an explicit multiplier on the Windows per-monitor scale (winit 0.30.13
-  Per-Monitor V2). Zoom is 75%–175% in 5% steps with Ctrl+= / Ctrl+- / Ctrl+0
-  (10% steps) and a status-bar "UI N%" readout; screenshot dimensions are
-  physical pixels (2160x1380 at 150% = 1440x920 logical points).
+  Per-Monitor V2). Zoom is 75%–175% in 5% steps via the Settings > Appearance
+  "Interface zoom" slider (`widgets::zoom_slider`, custom-painted rail/fill/
+  knob and percentage badge; state `ZoomSliderState`) with a detached-island
+  drag micro-animation: while the pointer is held on the rail/knob hit area
+  (±14 px; label/badge presses do not start a drag), the row pins as a floating
+  rounded island on `Order::Tooltip` (lift + soft layered shadow + thin
+  outline, helpers `paint_zoom_hole`/`paint_zoom_island`/`paint_zoom_contents`/
+  `paint_zoom_shadow`) at fixed physical screen position/size (`start_ppp /
+  current pixels_per_point` scale factor on the stored start row rect) while
+  the rest of the GUI scales live from `prefs.ui_scale` every drag frame; a
+  rounded cut-out matching the modal surface marks the inline slot; pointer
+  mapping uses the pinned track bounds so the value stays stable; on release
+  the island enters a settle phase interpolating row rect and content scale to
+  the new in-place layout rect with ease-out cubic, quadratic lift decay and
+  fading opacity/shadow/outline (cut-out border fades too) before the normal
+  inline slider resumes; re-grabbing during settle starts a new drag; Off or
+  zero duration re-glues immediately. Motion: lift = `motion::travel(8.0)`
+  (≈4 pt Balanced, 0 Off, ≈1.4 pt Minimal, ≈5.8 pt Dynamic, ≈8 pt Exaggerated,
+  scaled by intensity), shadow strength = `level.amplitude() * intensity`,
+  lift-in uses style timing, and release settle base durations are Off 0 s /
+  Minimal 0.08 s / Balanced 0.16 s / Dynamic 0.20 s / Exaggerated 0.26 s
+  divided by Speed (`AnimationLevel::zoom_release_seconds`). Keyboard Arrow
+  keys work when focused (inline, immediate, 5% step); AccessKit `Role::Slider`
+  label "Interface zoom: N%" retained; preferences save once the interaction
+  settles; Reset zoom and Ctrl+= / Ctrl+- / Ctrl+0 (10% steps) and the
+  status-bar "UI N%" readout with tooltip remain. Font "Text size" stays the
+  shared `widgets::slider` (80–140%). Screenshot dimensions are physical
+  pixels (2160x1380 at 150% = 1440x920 logical points). No screenshot captures
+  the transient drag (`preferences.png` shows the slider at rest).
+- Motion and Exaggerated theme transition: `motion.rs` holds the five animation
+  levels, intensity/speed and dialog/view tweens. `ThemeFlip` (redesigned in
+  v1.3.0) starts only when the theme changes in Settings at animation level
+  Exaggerated (lower levels switch instantly): the app applies the new theme
+  immediately (next frame) and stays interactive while a paint-only overlay on
+  `Order::Tooltip` (no Sense/widget, never captures pointer or keyboard input)
+  draws a single untextured `egui::Mesh`. The grid is sized from physical pixels
+  (`cols = clamp(round(physical_w / 32), 14, 72)`, `rows = clamp(round(physical_h
+  / 32), 10, 48)`); each cell splits into two triangles with alternating diagonal
+  `(col+row)%2`, and each triangle flips in place around its own centroid
+  (vertical scale `|1 - 2*local|`) from a patch of the outgoing theme palette
+  (front face) to a patch of the incoming theme palette (back face, fading out
+  over the last 38% of the flip). The wave spreads from the top-right corner by
+  diagonal distance; stagger 82% / flip 18% means only a narrow active wavefront
+  band is emitted at any moment. Duration 0.85 s / speed (clamped 0.5–1.5);
+  single mesh capped at 72*48*6 vertices; no textures/assets;
+  `ctx.request_repaint()` while active. `--flip-preview <theme>:<progress>` still
+  renders a fixed preview (screenshots use `classic:0.40` with `--theme aurora`).
 - Window geometry: saved after frame 5 for non-screenshot sessions (debounced
   0.8 s, and on exit) as OS logical size/position at 100% zoom. Restore validates
   the saved position on Windows through inline `extern "system"` FFI to
@@ -161,7 +229,8 @@ approximations remain.
 ## Dependencies
 
 - Added in v1.0.0/v1.1.0: `calamine 0.40` (Excel/ODS import), `ambers 0.6` + `arrow-array 57` (SPSS .sav/.zsav import), `rust_xlsxwriter 0.106` (Excel report export), `zip 9` (Word .docx export), `rfd 0.15.4` (native file dialogs), `image 0.25` png feature (GUI screenshot verification and graph PNG save), `lewton 0.10` + `ogg 0.8` (pure-Rust Vorbis decode for the bundled CC0 sound clips; `ogg` arrives transitively via `lewton`); sound playback uses the Windows system winmm API directly. The procedural matte texture adds no assets or crates.
-- v1.2.0: no new crates. Window-position validation calls Win32 `EnumDisplayMonitors`, `GetMonitorInfoW` and `GetDpiForSystem` through inline `extern "system"` FFI; the update check invokes system `curl`; the app icon is generated procedurally. `lewton`/`ogg` remain from v1.1 for the unchanged bundled sounds.
+- v1.2.0: no new crates. Window-position validation calls Win32 `EnumDisplayMonitors`, `GetMonitorInfoW` and `GetDpiForSystem` through inline `extern "system"` FFI; the update check invokes system `curl`; the app icon is generated procedurally. `lewton`/`ogg` remain from v1.1 for the bundled sounds.
+- v1.3.0: no new crates. `lewton`/`ogg` remain the only sound dependencies (32 bundled CC0 clips decoded with the same pure-Rust path and Windows winmm playback); the sound dropdown and detached-island zoom slider are procedural egui widgets in `widgets.rs`; no other new assets or crates.
 
 ## Reproducing checks
 
@@ -176,6 +245,8 @@ cargo run -p pls-cli -- report --project examples/corporate_reputation/project.j
 cargo run -p pls-gui -- --project examples/corporate_reputation/project.json
 # GUI flags: --theme classic|ash-grey|matte-carbon|nightfall|meteorite|aurora|sage|colorblind-dark, --lang en|id,
 #   --ui-scale <0.75-1.75>, --animation-level off|minimal|balanced|dynamic|exaggerated, --settings <category>,
-#   --version, --help; verification/dev: --graph-export, --theme-menu-open, --flip-preview <theme>:<progress>, --shortcuts
-# pls-gui unit tests: 18 (canvas 2: SVG export, zoom clamp; validation 2; sounds 1; motion 4; prefs 3; diagnostics 2; update 2; icon 1; main geometry 1); pls-core 62, pls-io 15, pls-cli reference 1
+#   --version, --help; verification/dev: --graph-export, --theme-menu-open, --sound-menu-open,
+#   --flip-preview <theme>:<progress>, --shortcuts
+# pls-gui unit tests: 22 (canvas 2: SVG export, zoom clamp; validation 2; sounds 2: option counts + 32 clip decode; motion 4; prefs 4; diagnostics 2; update 2; icon 1; main geometry 1; widgets zoom 2: detach/pin/reglue + label-press rejection); pls-core 62, pls-io 15, pls-cli reference 1
+# Screenshots: apps/sembery/screenshots/ (v1.3.0 final set, 33 files: 32 refreshed names incl. theme_flip.png non-blocking wave band, settings_sound.png per-event rows, preferences.png zoom slider at rest, plus new settings_sound_menu.png showing None + 8 options; no screenshot of the transient island drag)
 ```

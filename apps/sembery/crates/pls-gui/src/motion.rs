@@ -116,6 +116,17 @@ impl AnimationLevel {
         }
     }
 
+    /// Base settle duration for the detached GUI-scale slider island.
+    pub fn zoom_release_seconds(self) -> f32 {
+        match self {
+            AnimationLevel::Off => 0.0,
+            AnimationLevel::Minimal => 0.08,
+            AnimationLevel::Balanced => 0.16,
+            AnimationLevel::Dynamic => 0.20,
+            AnimationLevel::Exaggerated => 0.26,
+        }
+    }
+
     pub fn easing(self) -> fn(f32) -> f32 {
         match self {
             AnimationLevel::Off | AnimationLevel::Minimal => egui::emath::easing::linear,
@@ -260,6 +271,17 @@ fn mix_color(a: Color32, b: Color32, t: f32) -> Color32 {
     )
 }
 
+/// Blends RGB toward `target` while keeping `base`'s alpha.
+fn tint_color(base: Color32, target: Color32, t: f32) -> Color32 {
+    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t.clamp(0.0, 1.0)).round() as u8;
+    Color32::from_rgba_unmultiplied(
+        f(base.r(), target.r()),
+        f(base.g(), target.g()),
+        f(base.b(), target.b()),
+        base.a(),
+    )
+}
+
 fn tile_hash(col: usize, row: usize) -> u32 {
     let mut value = (col as u32).wrapping_mul(0x9E37_79B9) ^ (row as u32).wrapping_mul(0x85EB_CA6B);
     value ^= value >> 15;
@@ -300,87 +322,98 @@ pub fn theme_flip_mesh(
 ) -> Mesh {
     let mut mesh = Mesh::default();
     let progress = progress.clamp(0.0, 1.0);
-    if progress >= 1.0 || rect.width() <= 1.0 || rect.height() <= 1.0 {
+    if progress <= 0.0 || progress >= 1.0 || rect.width() <= 1.0 || rect.height() <= 1.0 {
         return mesh;
     }
     let ppp = pixels_per_point.max(0.5);
     let physical_w = rect.width() * ppp;
     let physical_h = rect.height() * ppp;
-    let cols = ((physical_w / 52.0).round() as usize).clamp(10, 46);
-    let rows = ((physical_h / 52.0).round() as usize).clamp(8, 34);
+    let cols = ((physical_w / 32.0).round() as usize).clamp(14, 72);
+    let rows = ((physical_h / 32.0).round() as usize).clamp(10, 48);
     let cell_w = rect.width() / cols as f32;
     let cell_h = rect.height() / rows as f32;
     let old_palette = from.palette(high_contrast);
     let new_palette = to.palette(high_contrast);
-    // Wavefront: 62% of the timeline staggers tiles by distance from the
-    // top-right corner, each tile then flips for the remaining 38%.
-    let stagger_span = 0.62;
+    // Non-blocking wavefront: each small triangle flips in place for only 18%
+    // of the timeline; stagger 82% across the diagonal from the top-right
+    // corner. Tiles before or after their flip are not drawn, so only a narrow
+    // band (roughly a fifth of the screen at any moment) is covered and the
+    // interface underneath stays visible and interactive throughout.
+    let stagger_span = 0.82;
     let flip_span = 1.0 - stagger_span;
     mesh.reserve_vertices(cols * rows * 6);
     mesh.reserve_triangles(cols * rows * 2);
     for row in 0..rows {
         for col in 0..cols {
-            let nx = (col as f32 + 0.5) / cols as f32;
-            let ny = (row as f32 + 0.5) / rows as f32;
-            // Start in the top-right corner and sweep diagonally across.
-            let distance = ((1.0 - nx) * 0.62 + ny * 0.38).clamp(0.0, 1.0);
-            let local = (progress - distance * stagger_span) / flip_span;
-            if local >= 1.0 {
-                continue;
-            }
             let left = rect.left() + col as f32 * cell_w;
             let right = left + cell_w;
             let top = rect.top() + row as f32 * cell_h;
             let bottom = top + cell_h;
-            let scale_y = if local <= 0.0 {
-                1.0
+            let a = Pos2::new(left, top);
+            let b = Pos2::new(right, top);
+            let c = Pos2::new(right, bottom);
+            let d = Pos2::new(left, bottom);
+            let triangles = if (col + row) % 2 == 0 {
+                [[a, b, c], [a, c, d]]
             } else {
-                (1.0 - 2.0 * local).abs().max(0.04)
+                [[a, b, d], [b, c, d]]
             };
-            let tint_pair = |hash: u32| -> (Color32, Color32) {
-                if local < 0.5 {
-                    let base = old_tile_color(&old_palette, hash);
-                    (base, mix_color(base, Color32::BLACK, 0.07))
-                } else {
-                    let phase = (local - 0.5) * 2.0;
-                    let alpha = (175.0 * (1.0 - phase).powf(1.45)).round().clamp(0.0, 255.0) as u8;
-                    let base = new_tile_color(&new_palette, hash, alpha);
-                    (mix_color(base, Color32::WHITE, 0.10), base)
+            for (triangle_index, triangle) in triangles.iter().enumerate() {
+                let cx = (triangle[0].x + triangle[1].x + triangle[2].x) / 3.0;
+                let cy = (triangle[0].y + triangle[1].y + triangle[2].y) / 3.0;
+                let nx = ((cx - rect.left()) / rect.width()).clamp(0.0, 1.0);
+                let ny = ((cy - rect.top()) / rect.height()).clamp(0.0, 1.0);
+                // Spread from the top-right corner across the window.
+                let distance = ((1.0 - nx) * 0.62 + ny * 0.38).clamp(0.0, 1.0);
+                let hash = tile_hash(col * 2 + triangle_index, row);
+                let jitter = ((hash % 100) as f32 / 100.0 - 0.5) * 0.025;
+                let start = (distance * stagger_span + jitter).max(0.0);
+                let local = (progress - start) / flip_span;
+                if local <= 0.0 || local >= 1.0 {
+                    continue;
                 }
-            };
-            let (top_left, bottom_left) = tint_pair(tile_hash(col, row));
-            let (top_right, bottom_right) =
-                tint_pair(tile_hash(col.wrapping_add(23), row.wrapping_add(11)));
-            let center_y = (top + bottom) * 0.5;
-            let half = cell_h * 0.5 * scale_y;
-            let y0 = center_y - half;
-            let y1 = center_y + half;
-            let a = Pos2::new(left, y0);
-            let b = Pos2::new(right, y0);
-            let c = Pos2::new(right, y1);
-            let d = Pos2::new(left, y1);
-            if (col + row) % 2 == 0 {
-                mesh.colored_vertex(a, top_left);
-                mesh.colored_vertex(b, top_left);
-                mesh.colored_vertex(c, bottom_left);
-                let base = mesh.vertices.len() as u32 - 3;
-                mesh.add_triangle(base, base + 1, base + 2);
-                mesh.colored_vertex(a, top_right);
-                mesh.colored_vertex(c, bottom_right);
-                mesh.colored_vertex(d, bottom_right);
-                let base = mesh.vertices.len() as u32 - 3;
-                mesh.add_triangle(base, base + 1, base + 2);
-            } else {
-                mesh.colored_vertex(a, top_right);
-                mesh.colored_vertex(b, top_right);
-                mesh.colored_vertex(d, bottom_right);
-                let base = mesh.vertices.len() as u32 - 3;
-                mesh.add_triangle(base, base + 1, base + 2);
-                mesh.colored_vertex(b, top_left);
-                mesh.colored_vertex(c, bottom_left);
-                mesh.colored_vertex(d, bottom_left);
-                let base = mesh.vertices.len() as u32 - 3;
-                mesh.add_triangle(base, base + 1, base + 2);
+                let scale_y = (1.0 - 2.0 * local).abs().max(0.045);
+                let (base, light, dark) = if local < 0.5 {
+                    // Front face: a small patch of the current (outgoing) theme.
+                    let base = old_tile_color(&old_palette, hash);
+                    (
+                        base,
+                        tint_color(base, Color32::WHITE, 0.08),
+                        tint_color(base, Color32::BLACK, 0.07),
+                    )
+                } else {
+                    // Back face: a small patch of the newly selected theme,
+                    // fading out at the end of the flip to settle into the UI.
+                    let phase = (local - 0.5) * 2.0;
+                    let alpha = if phase <= 0.62 {
+                        235
+                    } else {
+                        (((1.0 - phase) / 0.38) * 235.0).round().clamp(0.0, 235.0) as u8
+                    };
+                    if alpha == 0 {
+                        continue;
+                    }
+                    let base = new_tile_color(&new_palette, hash, alpha);
+                    (
+                        base,
+                        tint_color(base, Color32::WHITE, 0.16),
+                        tint_color(base, Color32::BLACK, 0.08),
+                    )
+                };
+                let center = Pos2::new(cx, cy);
+                for vertex in triangle {
+                    let flipped = Pos2::new(vertex.x, center.y + (vertex.y - center.y) * scale_y);
+                    let color = if vertex.y < cy - 0.5 {
+                        light
+                    } else if vertex.y > cy + 0.5 {
+                        dark
+                    } else {
+                        base
+                    };
+                    mesh.colored_vertex(flipped, color);
+                }
+                let base_index = mesh.vertices.len() as u32 - 3;
+                mesh.add_triangle(base_index, base_index + 1, base_index + 2);
             }
         }
     }
@@ -468,11 +501,19 @@ mod tests {
             false,
             1.5,
         );
+        let early = theme_flip_mesh(
+            rect,
+            ThemeSet::Classic,
+            ThemeSet::Nightfall,
+            0.16,
+            false,
+            1.5,
+        );
         let mid = theme_flip_mesh(
             rect,
             ThemeSet::Classic,
             ThemeSet::Nightfall,
-            0.35,
+            0.38,
             false,
             1.5,
         );
@@ -484,16 +525,19 @@ mod tests {
             false,
             1.5,
         );
-        assert!(!start.is_empty());
+        assert!(start.is_empty(), "nothing is drawn before the wave starts");
+        assert!(!early.is_empty());
         assert!(!mid.is_empty());
-        assert!(mid.vertices.len() <= start.vertices.len());
-        assert!(end.is_empty());
-        // The mesh must be light enough for a single frame.
-        assert!(start.vertices.len() <= 46 * 34 * 6);
-        // Higher GUI scale changes tile grid density but still fills the screen.
-        let scaled = theme_flip_mesh(rect, ThemeSet::Aurora, ThemeSet::Sage, 0.0, true, 2.5);
+        assert!(end.is_empty(), "nothing is drawn after the wave clears");
+        // The mesh must stay light enough for a single draw call per frame.
+        assert!(mid.vertices.len() <= 72 * 48 * 6);
+        // Only a narrow wavefront band of tiles is emitted, not the full screen.
+        assert!(mid.vertices.len() < 72 * 48 * 6 / 2);
+        // Higher GUI scale changes tile grid density but still fills the wave.
+        let scaled = theme_flip_mesh(rect, ThemeSet::Aurora, ThemeSet::Sage, 0.30, true, 2.5);
         assert!(!scaled.is_empty());
     }
+
     #[test]
     fn theme_flip_starts_only_at_exaggerated_level() {
         let flip = ThemeFlip::start(ThemeSet::Classic, 10.0, AnimationLevel::Exaggerated, 1.0)

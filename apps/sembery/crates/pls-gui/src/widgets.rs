@@ -835,6 +835,608 @@ pub fn chip(ui: &mut Ui, p: &Palette, label: &str, selected: bool) -> Response {
     response
 }
 
+/// Compact custom dropdown (used for per-event sound choices). Returns the
+/// newly picked option index when the selection changes.
+pub fn dropdown(
+    ui: &mut Ui,
+    p: &Palette,
+    labels: &[&str],
+    selected_index: usize,
+    width: f32,
+    force_open: bool,
+) -> Option<usize> {
+    let selected_text = labels.get(selected_index).copied().unwrap_or("");
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 34.0), Sense::click());
+    let hover_t = animate_bool(ui, response.id.with("dropdown_hover"), response.hovered());
+    let popup_id = egui::Popup::default_response_id(&response);
+    let mut is_open = egui::Popup::is_id_open(ui.ctx(), popup_id);
+    if force_open && !is_open {
+        egui::Popup::open_id(ui.ctx(), popup_id);
+        is_open = true;
+    }
+    if response.hovered() || is_open {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    let painter = ui.painter().clone();
+    let fill = mix(
+        mix(p.surface_container, p.surface_high, hover_t),
+        p.primary_container,
+        if is_open { 0.30 } else { 0.0 },
+    );
+    painter.rect_filled(rect, CornerRadius::same(10), fill);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(10),
+        Stroke::new(
+            if is_open || response.has_focus() {
+                1.6
+            } else {
+                1.0
+            },
+            if is_open || response.has_focus() {
+                p.primary
+            } else {
+                mix(p.outline_variant, p.primary, hover_t)
+            },
+        ),
+        StrokeKind::Inside,
+    );
+    painter.text(
+        Pos2::new(rect.left() + 11.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        selected_text,
+        FontId::proportional(13.0),
+        p.on_surface,
+    );
+    let cx = rect.right() - 14.0;
+    let cy = rect.center().y;
+    let direction = if is_open { -1.0 } else { 1.0 };
+    painter.line_segment(
+        [
+            Pos2::new(cx - 4.5, cy - 2.0 * direction),
+            Pos2::new(cx, cy + 2.5 * direction),
+        ],
+        Stroke::new(1.5, p.on_surface_variant),
+    );
+    painter.line_segment(
+        [
+            Pos2::new(cx, cy + 2.5 * direction),
+            Pos2::new(cx + 4.5, cy - 2.0 * direction),
+        ],
+        Stroke::new(1.5, p.on_surface_variant),
+    );
+    response.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, selected_text));
+    if response.clicked() {
+        crate::sounds::play_tap();
+    }
+    let mut chosen = None;
+    let frame = egui::Frame::NONE
+        .fill(p.surface)
+        .stroke(Stroke::new(1.0, p.outline_variant))
+        .corner_radius(CornerRadius::same(12))
+        .inner_margin(Margin::same(6))
+        .shadow(p.card_shadow());
+    let _ = egui::Popup::menu(&response)
+        .width(width.max(170.0))
+        .gap(4.0)
+        .frame(frame)
+        .show(|ui| {
+            ui.set_min_width(width.max(170.0) - 12.0);
+            for (index, label) in labels.iter().enumerate() {
+                let (row_rect, row_response) =
+                    ui.allocate_exact_size(Vec2::new(ui.available_width(), 32.0), Sense::click());
+                let row_hover = animate_bool(
+                    ui,
+                    row_response.id.with("dropdown_option_hover"),
+                    row_response.hovered(),
+                );
+                if row_response.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                }
+                let selected = index == selected_index;
+                let row_painter = ui.painter().clone();
+                if selected || row_hover > 0.01 {
+                    let fill = if selected {
+                        p.primary_container
+                    } else {
+                        mix(p.surface, p.surface_container, row_hover)
+                    };
+                    row_painter.rect_filled(row_rect, CornerRadius::same(8), fill);
+                }
+                row_painter.text(
+                    Pos2::new(row_rect.left() + 10.0, row_rect.center().y),
+                    Align2::LEFT_CENTER,
+                    *label,
+                    FontId::proportional(13.0),
+                    if selected {
+                        p.on_primary_container
+                    } else {
+                        p.on_surface
+                    },
+                );
+                if selected {
+                    paint_icon(
+                        &row_painter,
+                        Rect::from_center_size(
+                            Pos2::new(row_rect.right() - 16.0, row_rect.center().y),
+                            Vec2::splat(13.0),
+                        ),
+                        Icon::Check,
+                        p.primary,
+                        2.0,
+                    );
+                }
+                row_response.widget_info(|| WidgetInfo::labeled(Role::Button, true, *label));
+                if row_response.clicked() {
+                    crate::sounds::play_tap();
+                    chosen = Some(index);
+                    ui.close();
+                }
+            }
+        });
+    chosen
+}
+
+/// State for the GUI-scale "detached island" slider interaction. While the
+/// pointer is held the slider pins to its physical screen position/size as a
+/// floating rounded island, while the rest of the window scales live. On
+/// release it scales into its new place and lowers/glues back into the surface.
+#[derive(Clone, Debug, Default)]
+pub struct ZoomSliderState {
+    dragging: bool,
+    drag_started_at: f64,
+    start_ppp: f32,
+    start_row: Option<Rect>,
+    release_at: Option<f64>,
+    release_row: Option<Rect>,
+    release_scale: f32,
+    release_lift: f32,
+    release_duration: f32,
+}
+
+impl ZoomSliderState {
+    pub fn is_active(&self) -> bool {
+        self.dragging || self.release_at.is_some()
+    }
+
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+fn with_alpha(color: Color32, factor: f32) -> Color32 {
+    Color32::from_rgba_unmultiplied(
+        color.r(),
+        color.g(),
+        color.b(),
+        (f32::from(color.a()) * factor.clamp(0.0, 1.0)).round() as u8,
+    )
+}
+
+fn scale_rect(rect: Rect, scale: f32) -> Rect {
+    Rect::from_min_max(
+        Pos2::new(rect.min.x * scale, rect.min.y * scale),
+        Pos2::new(rect.max.x * scale, rect.max.y * scale),
+    )
+}
+
+fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
+    let lerp = |x: f32, y: f32| x + (y - x) * t;
+    Rect::from_min_max(
+        Pos2::new(lerp(a.min.x, b.min.x), lerp(a.min.y, b.min.y)),
+        Pos2::new(lerp(a.max.x, b.max.x), lerp(a.max.y, b.max.y)),
+    )
+}
+
+fn zoom_track_bounds(row: Rect, scale: f32) -> (f32, f32) {
+    let s = scale.max(0.2);
+    let badge_width = 64.0 * s;
+    let track_left = row.left() + 144.0 * s;
+    let track_right = (row.right() - badge_width - 18.0 * s).max(track_left + 24.0 * s);
+    (track_left, track_right)
+}
+
+fn zoom_radius(value: f32) -> CornerRadius {
+    CornerRadius::same(value.round().clamp(1.0, 255.0) as u8)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_zoom_contents(
+    painter: &egui::Painter,
+    row: Rect,
+    scale: f32,
+    value: f32,
+    p: &Palette,
+    hover_t: f32,
+    focus: bool,
+    min: f32,
+    max: f32,
+) {
+    let s = scale.max(0.2);
+    let center_y = row.center().y;
+    painter.text(
+        Pos2::new(row.left(), center_y),
+        Align2::LEFT_CENTER,
+        crate::i18n::tr("Interface zoom"),
+        FontId::proportional(13.0 * s),
+        p.on_surface,
+    );
+    let (track_left, track_right) = zoom_track_bounds(row, s);
+    let t = ((value - min) / (max - min)).clamp(0.0, 1.0);
+    let track_height = 6.0 * s;
+    let track_rect = Rect::from_min_max(
+        Pos2::new(track_left, center_y - track_height * 0.5),
+        Pos2::new(track_right, center_y + track_height * 0.5),
+    );
+    let rail_color = mix(p.surface_container, p.outline_variant, 0.55);
+    painter.rect_filled(track_rect, zoom_radius(3.0 * s), rail_color);
+    let knob_x = track_left + (track_right - track_left) * t;
+    let fill_right = (knob_x - 2.0 * s).max(track_left);
+    if fill_right > track_left + 0.5 * s {
+        let fill_rect = Rect::from_min_max(track_rect.min, Pos2::new(fill_right, track_rect.max.y));
+        painter.rect_filled(fill_rect, zoom_radius(3.0 * s), p.primary);
+    }
+    let radius = (7.5 + 1.5 * hover_t) * s;
+    let knob_center = Pos2::new(knob_x, center_y);
+    painter.circle_filled(
+        knob_center,
+        radius,
+        mix(p.primary, Color32::WHITE, 0.06 * hover_t),
+    );
+    if hover_t > 0.01 {
+        painter.circle_stroke(
+            knob_center,
+            radius + 1.0 * s,
+            Stroke::new(
+                2.0 * s,
+                Color32::from_rgba_unmultiplied(
+                    p.primary.r(),
+                    p.primary.g(),
+                    p.primary.b(),
+                    (70.0 * hover_t) as u8,
+                ),
+            ),
+        );
+    }
+    if focus {
+        painter.circle_stroke(knob_center, radius + 3.0 * s, Stroke::new(1.5, p.primary));
+    }
+    let badge_width = 64.0 * s;
+    let badge_height = 26.0 * s;
+    let badge_rect = Rect::from_min_size(
+        Pos2::new(row.right() - badge_width, center_y - badge_height * 0.5),
+        Vec2::new(badge_width, badge_height),
+    );
+    painter.rect_filled(badge_rect, zoom_radius(8.0 * s), p.surface_container);
+    painter.text(
+        badge_rect.center(),
+        Align2::CENTER_CENTER,
+        format!("{:.0}%", value),
+        FontId::monospace(12.5 * s),
+        p.on_surface,
+    );
+}
+
+fn paint_zoom_hole(painter: &egui::Painter, row: Rect, scale: f32, p: &Palette, opacity: f32) {
+    let s = scale.max(0.2);
+    let panel = row.expand2(Vec2::new(10.0 * s, 7.0 * s));
+    let radius = zoom_radius(14.0 * s);
+    // Fill with the window surface so the cut-out matches the modal cleanly.
+    painter.rect_filled(panel, radius, p.surface);
+    painter.rect_stroke(
+        panel,
+        radius,
+        Stroke::new(1.0, with_alpha(p.outline_variant, 0.85 * opacity)),
+        StrokeKind::Inside,
+    );
+    painter.rect_stroke(
+        panel.shrink(1.5 * s),
+        zoom_radius(12.5 * s),
+        Stroke::new(1.5 * s, with_alpha(p.shadow, 0.35 * opacity)),
+        StrokeKind::Inside,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_zoom_shadow(painter: &egui::Painter, panel: Rect, scale: f32, p: &Palette, strength: f32) {
+    if strength <= 0.01 {
+        return;
+    }
+    let s = scale.max(0.2);
+    let shadow = p.shadow;
+    for (expand_phys, alpha) in [(3.0, 24.0), (5.5, 17.0), (8.0, 11.0), (11.0, 5.0)] {
+        let expand = expand_phys * s;
+        let offset_y = 2.0 * s * (0.7 + 0.3 * strength);
+        let rect = panel.expand(expand).translate(Vec2::new(0.0, offset_y));
+        let color = Color32::from_rgba_unmultiplied(
+            shadow.r(),
+            shadow.g(),
+            shadow.b(),
+            (alpha * strength).clamp(0.0, 255.0) as u8,
+        );
+        painter.rect_filled(rect, zoom_radius((14.0 + expand_phys) * s), color);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_zoom_island(
+    painter: &egui::Painter,
+    row: Rect,
+    scale: f32,
+    value: f32,
+    p: &Palette,
+    hover_t: f32,
+    focus: bool,
+    min: f32,
+    max: f32,
+    lift: f32,
+    opacity: f32,
+    shadow_strength: f32,
+) {
+    let s = scale.max(0.2);
+    let panel = row
+        .expand2(Vec2::new(10.0 * s, 7.0 * s))
+        .translate(Vec2::new(0.0, -lift));
+    paint_zoom_shadow(painter, panel, s, p, shadow_strength * opacity);
+    let radius = zoom_radius(14.0 * s);
+    painter.rect_filled(panel, radius, p.surface);
+    painter.rect_stroke(
+        panel,
+        radius,
+        Stroke::new(1.0, with_alpha(p.outline_variant, opacity)),
+        StrokeKind::Inside,
+    );
+    paint_zoom_contents(
+        painter,
+        row.translate(Vec2::new(0.0, -lift)),
+        s,
+        value,
+        p,
+        hover_t,
+        focus,
+        min,
+        max,
+    );
+}
+
+/// Interface-zoom slider with a detached "island" micro-animation. While
+/// dragging, the slider pins to its physical screen position/size (rounded
+/// island with lift + shadow) while the rest of the app scales live. On
+/// release it scales smoothly into its new place and lowers/glues back,
+/// respecting the active motion level, intensity and speed.
+#[allow(clippy::too_many_arguments)]
+pub fn zoom_slider(
+    ui: &mut Ui,
+    p: &Palette,
+    value: &mut f32,
+    state: &mut ZoomSliderState,
+    min: f32,
+    max: f32,
+    step: f32,
+) -> bool {
+    let mut changed = false;
+    let ppp = ui.ctx().pixels_per_point().max(0.25);
+    let now = ui.input(|input| input.time);
+    let (row_rect, response) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), 34.0),
+        Sense::click_and_drag(),
+    );
+    let pointer_down = ui.input(|input| input.pointer.primary_down());
+    let pointer_pos = ui.input(|input| input.pointer.interact_pos());
+
+    let snap = |pointer_x: f32, left: f32, right: f32| -> f32 {
+        let t = ((pointer_x - left) / (right - left).max(1.0)).clamp(0.0, 1.0);
+        let raw = min + t * (max - min);
+        (((raw - min) / step).round() * step + min).clamp(min, max)
+    };
+    let style_seconds = crate::motion::style_seconds();
+    let lift_height = crate::motion::travel(8.0);
+    let shadow_strength = if crate::motion::active() {
+        crate::motion::level().amplitude() * crate::motion::intensity()
+    } else {
+        0.0
+    };
+    let lift_t = |state: &ZoomSliderState, now: f64| -> f32 {
+        if style_seconds <= 0.0 {
+            return 1.0;
+        }
+        let progress = (((now - state.drag_started_at) as f32) / style_seconds).clamp(0.0, 1.0);
+        1.0 - (1.0 - progress).powi(3)
+    };
+
+    if state.dragging {
+        if let Some(start_row) = state.start_row {
+            if pointer_down {
+                let k = (state.start_ppp / ppp).max(0.2);
+                let island_row = scale_rect(start_row, k);
+                if let Some(position) = pointer_pos {
+                    let (left, right) = zoom_track_bounds(island_row, k);
+                    let snapped = snap(position.x, left, right);
+                    if (snapped - *value).abs() > 1e-4 {
+                        *value = snapped;
+                        changed = true;
+                    }
+                }
+                ui.ctx().request_repaint();
+            } else {
+                let k = (state.start_ppp / ppp).max(0.2);
+                let island_row = scale_rect(start_row, k);
+                state.release_row = Some(island_row);
+                state.release_scale = k;
+                state.release_lift = lift_height * lift_t(state, now);
+                state.release_duration =
+                    crate::motion::seconds(crate::motion::level().zoom_release_seconds());
+                state.dragging = false;
+                state.start_row = None;
+                if state.release_duration <= 0.0 {
+                    state.release_at = None;
+                    state.release_row = None;
+                } else {
+                    state.release_at = Some(now);
+                    ui.ctx().request_repaint();
+                }
+            }
+        } else {
+            state.dragging = false;
+        }
+    } else if state.release_at.is_none() && response.is_pointer_button_down_on() && pointer_down {
+        let press_pos = ui
+            .input(|input| input.pointer.press_origin())
+            .or(pointer_pos);
+        if let Some(position) = press_pos {
+            let (left, right) = zoom_track_bounds(row_rect, 1.0);
+            let hit = Rect::from_min_max(
+                Pos2::new(left - 14.0, row_rect.top()),
+                Pos2::new(right + 14.0, row_rect.bottom()),
+            );
+            if hit.contains(position) {
+                state.dragging = true;
+                state.drag_started_at = now;
+                state.start_ppp = ppp;
+                state.start_row = Some(row_rect);
+                state.release_at = None;
+                state.release_row = None;
+                let snapped = snap(position.x, left, right);
+                if (snapped - *value).abs() > 1e-4 {
+                    *value = snapped;
+                    changed = true;
+                }
+                ui.ctx().request_repaint();
+            }
+        }
+    } else if state.release_at.is_some() && response.is_pointer_button_down_on() && pointer_down {
+        // Re-grab during the settle animation.
+        state.release_at = None;
+        state.release_row = None;
+        state.dragging = true;
+        state.drag_started_at = now;
+        state.start_ppp = ppp;
+        state.start_row = Some(row_rect);
+        if let Some(position) = pointer_pos {
+            let (left, right) = zoom_track_bounds(row_rect, 1.0);
+            let snapped = snap(position.x, left, right);
+            if (snapped - *value).abs() > 1e-4 {
+                *value = snapped;
+                changed = true;
+            }
+        }
+        ui.ctx().request_repaint();
+    }
+
+    if !state.is_active() && response.has_focus() {
+        let mut delta = 0.0;
+        ui.input(|input| {
+            if input.key_pressed(egui::Key::ArrowLeft) || input.key_pressed(egui::Key::ArrowDown) {
+                delta -= step;
+            }
+            if input.key_pressed(egui::Key::ArrowRight) || input.key_pressed(egui::Key::ArrowUp) {
+                delta += step;
+            }
+        });
+        if delta != 0.0 {
+            let next = (*value + delta).clamp(min, max);
+            if (next - *value).abs() > 1e-4 {
+                *value = next;
+                changed = true;
+            }
+        }
+    }
+
+    let hover_t = animate_bool(
+        ui,
+        response.id.with("zoom_hover"),
+        response.hovered() || state.is_active() || response.has_focus(),
+    );
+    if response.hovered() || state.dragging {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    response.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Slider,
+            true,
+            format!("Interface zoom: {:.0}%", *value),
+        )
+    });
+    let focus = response.has_focus();
+    let layout_painter = ui.painter().clone();
+
+    if state.dragging {
+        paint_zoom_hole(&layout_painter, row_rect, 1.0, p, 1.0);
+        if let Some(start_row) = state.start_row {
+            let k = (state.start_ppp / ppp).max(0.2);
+            let island_row = scale_rect(start_row, k);
+            let lift = lift_height * lift_t(state, now);
+            let painter = ui.ctx().layer_painter(egui::LayerId::new(
+                egui::Order::Tooltip,
+                Id::unique("zoom_island_layer"),
+            ));
+            paint_zoom_island(
+                &painter,
+                island_row,
+                k,
+                *value,
+                p,
+                hover_t,
+                false,
+                min,
+                max,
+                lift,
+                1.0,
+                shadow_strength,
+            );
+        }
+    } else if let Some(release_at) = state.release_at {
+        let duration = state.release_duration.max(0.0001);
+        let progress = (((now - release_at) as f32) / duration).clamp(0.0, 1.0);
+        if progress >= 1.0 {
+            state.release_at = None;
+            state.release_row = None;
+        } else {
+            let eased = 1.0 - (1.0 - progress).powi(3);
+            let release_row = state.release_row.unwrap_or(row_rect);
+            let row = lerp_rect(release_row, row_rect, eased);
+            let scale = state.release_scale + (1.0 - state.release_scale) * eased;
+            let opacity = (1.0 - eased).powf(0.8);
+            paint_zoom_hole(&layout_painter, row_rect, 1.0, p, (1.0 - eased).powf(0.7));
+            let lift = state.release_lift * (1.0 - eased).powi(2);
+            let painter = ui.ctx().layer_painter(egui::LayerId::new(
+                egui::Order::Tooltip,
+                Id::unique("zoom_island_layer"),
+            ));
+            paint_zoom_island(
+                &painter,
+                row,
+                scale,
+                *value,
+                p,
+                hover_t,
+                false,
+                min,
+                max,
+                lift,
+                opacity,
+                shadow_strength,
+            );
+            ui.ctx().request_repaint();
+        }
+    }
+
+    if !state.is_active() {
+        paint_zoom_contents(
+            &layout_painter,
+            row_rect,
+            1.0,
+            *value,
+            p,
+            hover_t,
+            focus,
+            min,
+            max,
+        );
+    }
+    changed
+}
+
 /// Material-style slider with a visible rail, filled progress, focus ring,
 /// keyboard arrows and a value badge. Returns `true` when the value changed.
 #[allow(clippy::too_many_arguments)]
@@ -1469,4 +2071,144 @@ pub fn labeled_combo<T: PartialEq + Clone>(
                 ui.selectable_value(value, option.clone(), text);
             }
         });
+}
+
+#[cfg(test)]
+mod zoom_tests {
+    use super::*;
+    use crate::theme::ThemeSet;
+
+    fn run_frame(
+        ctx: &egui::Context,
+        time: f64,
+        events: Vec<egui::Event>,
+        state: &mut ZoomSliderState,
+        value: &mut f32,
+    ) -> bool {
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(900.0, 600.0))),
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let mut changed = false;
+        let palette = ThemeSet::Classic.palette(false);
+        let mut output = ctx.run_ui(raw, |ui| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ui, |ui| {
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(500.0, 400.0),
+                        egui::Layout::top_down(egui::Align::LEFT),
+                        |ui| {
+                            ui.set_width(500.0);
+                            changed = zoom_slider(ui, &palette, value, state, 75.0, 175.0, 5.0);
+                        },
+                    );
+                });
+        });
+        output.textures_delta.clear();
+        eprintln!(
+            "DBG3 input latest={:?} hover={:?} down={} ppp={}",
+            ctx.input(|i| i.pointer.latest_pos()),
+            ctx.input(|i| i.pointer.hover_pos()),
+            ctx.input(|i| i.pointer.any_down()),
+            ctx.pixels_per_point()
+        );
+        changed
+    }
+
+    fn pointer(pos: Pos2, pressed: bool) -> egui::Event {
+        egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        }
+    }
+
+    #[test]
+    fn zoom_slider_detaches_pins_and_reglues() {
+        let ctx = egui::Context::default();
+        let mut state = ZoomSliderState::default();
+        let mut value = 100.0f32;
+        // Track spans x = 244..518 inside the 500-wide row at (100, 100).
+        let press_pos = Pos2::new(281.0, 17.0);
+        // Warm-up frame registers the widget rect for hit testing.
+        let _ = run_frame(
+            &ctx,
+            -0.1,
+            vec![egui::Event::PointerMoved(press_pos)],
+            &mut state,
+            &mut value,
+        );
+        let changed = run_frame(
+            &ctx,
+            0.0,
+            vec![
+                egui::Event::PointerMoved(press_pos),
+                pointer(press_pos, true),
+            ],
+            &mut state,
+            &mut value,
+        );
+        assert!(changed);
+        assert!((value - 125.0).abs() < 0.01, "value jumped to {value}");
+        assert!(state.dragging);
+        assert!(state.is_active());
+
+        // GUI scales live (zoom 1.25). The pointer stays at the same physical
+        // spot, which is 381 / 1.25 logical points in the new frame. The island
+        // stays pinned, so the value must stay 125%.
+        ctx.set_zoom_factor(1.25);
+        let scaled_pointer = Pos2::new(281.0 / 1.25, 17.0 / 1.25);
+        let _ = run_frame(
+            &ctx,
+            0.05,
+            vec![egui::Event::PointerMoved(scaled_pointer)],
+            &mut state,
+            &mut value,
+        );
+        assert!(state.dragging);
+        assert!(
+            (value - 125.0).abs() < 0.5,
+            "pinned value drifted to {value}"
+        );
+        assert!(state.start_row.is_some());
+
+        // Release: island enters release/settle phase, then clears.
+        let _ = run_frame(
+            &ctx,
+            0.10,
+            vec![pointer(scaled_pointer, false)],
+            &mut state,
+            &mut value,
+        );
+        assert!(!state.dragging);
+        assert!(state.release_at.is_some());
+        let _ = run_frame(&ctx, 0.40, Vec::new(), &mut state, &mut value);
+        assert!(!state.is_active(), "settle animation should finish");
+        assert!((value - 125.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn zoom_slider_ignores_presses_on_label() {
+        let ctx = egui::Context::default();
+        let mut state = ZoomSliderState::default();
+        let mut value = 100.0f32;
+        let label_pos = Pos2::new(30.0, 17.0);
+        let changed = run_frame(
+            &ctx,
+            0.0,
+            vec![
+                egui::Event::PointerMoved(label_pos),
+                pointer(label_pos, true),
+            ],
+            &mut state,
+            &mut value,
+        );
+        assert!(!changed);
+        assert!(!state.is_active());
+        assert!((value - 100.0).abs() < 0.01);
+    }
 }

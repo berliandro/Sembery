@@ -791,6 +791,42 @@ pub fn tr(en: &'static str) -> &'static str {
             "Belum ada yang tersimpan. Jalankan PLS atau buka peluncur analisis."
         }
         "Interface zoom (Ctrl+= / Ctrl+- / Ctrl+0)" => "Zoom antarmuka (Ctrl+= / Ctrl+- / Ctrl+0)",
+        "Sounds per event" => "Suara per peristiwa",
+        "Choose a clip for each event, or None to silence it. Play previews work even while notifications are off." => {
+            "Pilih klip untuk setiap peristiwa, atau Tidak ada untuk membisukannya. Pratinjau Putar tetap berbunyi meski notifikasi mati."
+        }
+        "Click 1" => "Klik 1",
+        "Click 2" => "Klik 2",
+        "Click 3" => "Klik 3",
+        "Click 4" => "Klik 4",
+        "Click 5" => "Klik 5",
+        "Tick 1" => "Tik 1",
+        "Tick 2" => "Tik 2",
+        "Tick 3" => "Tik 3",
+        "Confirm 1" => "Konfirmasi 1",
+        "Confirm 2" => "Konfirmasi 2",
+        "Confirm 3" => "Konfirmasi 3",
+        "Confirm 4" => "Konfirmasi 4",
+        "Glass 1" => "Kaca 1",
+        "Glass 2" => "Kaca 2",
+        "Glass 3" => "Kaca 3",
+        "Bong" => "Bong",
+        "Pluck 1" => "Petik 1",
+        "Pluck 2" => "Petik 2",
+        "Select 1" => "Pilih 1",
+        "Select 3" => "Pilih 3",
+        "Select 4" => "Pilih 4",
+        "Drop" => "Jatuh",
+        "Toggle 1" => "Alih 1",
+        "Toggle 4" => "Alih 4",
+        "Error 1" => "Galat 1",
+        "Error 2" => "Galat 2",
+        "Error 4" => "Galat 4",
+        "Error 5" => "Galat 5",
+        "Error 6" => "Galat 6",
+        "Error 7" => "Galat 7",
+        "Question 1" => "Tanya 1",
+        "Question 2" => "Tanya 2",
         _ => en,
     }
 }
