@@ -66,6 +66,18 @@ approximations remain.
   `check`/`unlock`, decrypts the pack into `{app}`, saves the invite key,
   supports `/KEYFILE=`/`/KEY=`); details in
   [`docs/INVITE_DISTRIBUTION.md`](../../docs/INVITE_DISTRIBUTION.md).
+  v1.6.0 additions: interface zoom drag is tracked in physical pixels
+  (`start_ppp`, physical track bounds, raw pointer events converted with the
+  previous pass points-per-point in `last_ppp`) so live zoom changes no longer
+  feed stale logical pointer coordinates back into the value; scale sliders use
+  continuous 1% steps and shared minus/value/plus 5% step controls (Interface
+  zoom, Text size, and Intensity/Speed via `widgets::slider`); theme changes
+  now capture the real outgoing/incoming UI via `ctx.request_screenshot` +
+  `load_texture` and draw two-sided textured UI triangles (old base/front
+  faces + new back/completed slices in two textured meshes; crossfade at
+  Minimal/Balanced, coarse 64 px flip at Dynamic, full fine 32 px flip at
+  Exaggerated, instant Off; paint-only Tooltip overlay, input press finishes
+  it; `--flip-preview` runs the same capture pipeline frozen at a progress).
 - **pls-dist** (library): invite-gated distribution primitives for Phase 1.
   Master secret (32 random bytes, outside the repo and in GitHub Actions
   secret `SEMBERY_PACK_MASTER`) derives via HKDF-SHA256 (salt `sembery-v1`)
@@ -186,15 +198,17 @@ approximations remain.
   default (Settings > Sound toggle); non-Windows no-op; no runtime fetch; no new
   dependencies (still only `lewton 0.10` + `ogg 0.8`).
 - Localization: `i18n.rs` global `tr` lookup, `Lang::{En, Id}` (default English),
-  548 dictionary entries with English fallback (492 in v1.2.0; 526 in v1.3.0
+  552 dictionary entries with English fallback (492 in v1.2.0; 526 in v1.3.0
   with the Sounds per event section title/description and 32 sound option
   labels; v1.4.0 adds 22 entries for Auto-update, interval labels, updater
-  states/buttons and the save guard; unchanged in v1.5.0). Coverage includes shell/chrome,
-  settings/dialogs/shortcuts/overview/data/report chrome, Model view/toolbar/
-  inspector, Results, Analysis launcher/form labels/descriptions and validation
-  errors (`views.rs`, `analysis.rs`, `main.rs`); English fallback remains for
-  dynamic `format!`/error strings, result file display names and `pls_io` report
-  section titles/notes; technical statistical notation stays standard.
+  states/buttons and the save guard; v1.6.0 adds 4 step-button labels and
+  updates the 4 motion-level description keys and active-transition label).
+  Coverage includes shell/chrome, settings/dialogs/shortcuts/overview/data/
+  report chrome, Model view/toolbar/inspector, Results, Analysis launcher/form
+  labels/descriptions and validation errors (`views.rs`, `analysis.rs`,
+  `main.rs`); English fallback remains for dynamic `format!`/error strings,
+  result file display names and `pls_io` report section titles/notes; technical
+  statistical notation stays standard.
 - Preferences persistence: `%APPDATA%/Sembery/preferences.json` (temp fallback)
   written atomically (temp + rename, copy fallback); corrupt files are backed up
   to `preferences.corrupt.json` and logged; UTF-8 BOM is stripped; values are
@@ -213,57 +227,72 @@ approximations remain.
   Settings window (top-bar Settings button or Ctrl+,) with instant apply and
   auto-save. The DPAPI-protected invite key is stored separately by `pls-dist`
   at `%APPDATA%\Sembery\invite.dat` (not in `preferences.json`).
-- Display scaling and zoom: v1.2 calls `ctx.set_zoom_factor(prefs.ui_scale)`
+- Display scaling and zoom (v1.6.0): v1.2 calls `ctx.set_zoom_factor(prefs.ui_scale)`
   instead of `set_pixels_per_point`; egui computes
   `pixels_per_point = zoom_factor * native_pixels_per_point`, so interface zoom
   is an explicit multiplier on the Windows per-monitor scale (winit 0.30.13
-  Per-Monitor V2). Zoom is 75%–175% in 5% steps via the Settings > Appearance
-  "Interface zoom" slider (`widgets::zoom_slider`, custom-painted rail/fill/
-  knob and percentage badge; state `ZoomSliderState`) with a detached-island
-  drag micro-animation: while the pointer is held on the rail/knob hit area
-  (±14 px; label/badge presses do not start a drag), the row pins as a floating
-  rounded island on `Order::Tooltip` (lift + soft layered shadow + thin
-  outline, helpers `paint_zoom_hole`/`paint_zoom_island`/`paint_zoom_contents`/
-  `paint_zoom_shadow`) at fixed physical screen position/size (`start_ppp /
-  current pixels_per_point` scale factor on the stored start row rect) while
-  the rest of the GUI scales live from `prefs.ui_scale` every drag frame; a
-  rounded cut-out matching the modal surface marks the inline slot; pointer
-  mapping uses the pinned track bounds so the value stays stable; on release
-  the island enters a settle phase interpolating row rect and content scale to
-  the new in-place layout rect with ease-out cubic, quadratic lift decay and
-  fading opacity/shadow/outline (cut-out border fades too) before the normal
-  inline slider resumes; re-grabbing during settle starts a new drag; Off or
-  zero duration re-glues immediately. Motion: lift = `motion::travel(8.0)`
-  (≈4 pt Balanced, 0 Off, ≈1.4 pt Minimal, ≈5.8 pt Dynamic, ≈8 pt Exaggerated,
+  Per-Monitor V2). Zoom is 75%-175% in continuous 1% slider steps (prefs
+  sanitize to 0.01) via the Settings > Appearance "Interface zoom" slider
+  (`widgets::zoom_slider`, custom-painted rail/fill/knob, minus / value / plus
+  step controls; state `ZoomSliderState`); Text size uses the same shared scale
+  row (`widgets::slider`, 80-140%, 1% steps, same controls). Dragging the
+  rail/knob hit area (about 14 px; label, badge and step-button presses do not
+  start a drag) pins the row as a floating rounded island on `Order::Tooltip`
+  (lift + soft layered shadow + thin outline, helpers `paint_zoom_hole`/
+  `paint_zoom_island`/`paint_zoom_contents`/`paint_zoom_shadow`) at fixed
+  physical screen position/size (`start_ppp / current pixels_per_point` scale
+  factor on the stored start row rect) while the rest of the GUI scales live
+  from `prefs.ui_scale` every drag frame; a rounded cut-out matching the modal
+  surface marks the inline slot. Drag positions are tracked in physical pixels:
+  physical track bounds from the press frame, pointer physical x derived from
+  raw `PointerMoved`/`PointerButton` events using the previous pass points-per-
+  point (`last_ppp`), and values quantized in 1% steps against that fixed track;
+  stale logical pointer coordinates from a live zoom change can no longer feed
+  back into the value (the old 75%/175% runaway and flicker are gone). On
+  release the island enters a settle phase interpolating row rect and content
+  scale to the new in-place layout rect with ease-out cubic, quadratic lift
+  decay and fading opacity/shadow/outline (cut-out border fades too) before the
+  normal inline slider resumes; re-grabbing during settle starts a new drag;
+  Off or zero duration re-glues immediately. Motion: lift = `motion::travel(8.0)`
+  (about 4 pt Balanced, 0 Off, 1.4 pt Minimal, 5.8 pt Dynamic, 8 pt Exaggerated,
   scaled by intensity), shadow strength = `level.amplitude() * intensity`,
   lift-in uses style timing, and release settle base durations are Off 0 s /
   Minimal 0.08 s / Balanced 0.16 s / Dynamic 0.20 s / Exaggerated 0.26 s
   divided by Speed (`AnimationLevel::zoom_release_seconds`). Keyboard Arrow
-  keys work when focused (inline, immediate, 5% step); AccessKit `Role::Slider`
-  label "Interface zoom: N%" retained; preferences save once the interaction
-  settles; Reset zoom and Ctrl+= / Ctrl+- / Ctrl+0 (10% steps) and the
-  status-bar "UI N%" readout with tooltip remain. Font "Text size" stays the
-  shared `widgets::slider` (80–140%). Screenshot dimensions are physical
-  pixels (2160x1380 at 150% = 1440x920 logical points). No screenshot captures
-  the transient drag (`preferences.png` shows the slider at rest).
-- Motion and Exaggerated theme transition: `motion.rs` holds the five animation
-  levels, intensity/speed and dialog/view tweens. `ThemeFlip` (redesigned in
-  v1.3.0) starts only when the theme changes in Settings at animation level
-  Exaggerated (lower levels switch instantly): the app applies the new theme
-  immediately (next frame) and stays interactive while a paint-only overlay on
-  `Order::Tooltip` (no Sense/widget, never captures pointer or keyboard input)
-  draws a single untextured `egui::Mesh`. The grid is sized from physical pixels
-  (`cols = clamp(round(physical_w / 32), 14, 72)`, `rows = clamp(round(physical_h
-  / 32), 10, 48)`); each cell splits into two triangles with alternating diagonal
-  `(col+row)%2`, and each triangle flips in place around its own centroid
-  (vertical scale `|1 - 2*local|`) from a patch of the outgoing theme palette
-  (front face) to a patch of the incoming theme palette (back face, fading out
-  over the last 38% of the flip). The wave spreads from the top-right corner by
-  diagonal distance; stagger 82% / flip 18% means only a narrow active wavefront
-  band is emitted at any moment. Duration 0.85 s / speed (clamped 0.5–1.5);
-  single mesh capped at 72*48*6 vertices; no textures/assets;
-  `ctx.request_repaint()` while active. `--flip-preview <theme>:<progress>` still
-  renders a fixed preview (screenshots use `classic:0.40` with `--theme aurora`).
+  keys work when focused (inline, immediate, 1% scale steps); AccessKit
+  `Role::Slider` label "Interface zoom: N%" and button labels are present;
+  preferences save once the interaction settles (step buttons save immediately);
+  Reset zoom and Ctrl+= / Ctrl+- / Ctrl+0 (5% steps) and the status-bar "UI N%"
+  readout with tooltip remain. Screenshot dimensions are physical pixels
+  (2160x1380 at 150% = 1440x920 logical points). No screenshot captures the
+  transient drag (`preferences.png` shows the slider at rest with controls).
+- Motion and theme transition (v1.6.0): `motion.rs` holds the five animation
+  levels, intensity/speed, dialog/view tweens and `ThemeTransitionPlan`/
+  `ThemeTransitionKind` (`AnimationLevel::theme_transition_plan`: Off None,
+  Minimal/Balanced Crossfade 0.12/0.20 s, Dynamic TriangleFlip 64 px 0.60 s,
+  Exaggerated TriangleFlip 32 px 0.85 s; Speed divides durations). In `main.rs`,
+  `ThemeTransition` stages NeedOldCapture -> WaitingOld -> WaitingNew -> Playing:
+  the old theme stays active while `ctx.request_screenshot` captures the real
+  outgoing UI, the image is uploaded with `ctx.load_texture(..., NEAREST)`, the
+  target theme is installed and saved once, and a second frame captures the
+  real incoming UI; a 1.5 s deadline per capture falls back to an instant swap.
+  The overlay on `Order::Tooltip` is paint-only (no Sense/widget; never captures
+  input) and shows the old UI base plus two-sided triangles from
+  `ThemeTransitionMeshes::build`: each triangle flips in place around its
+  centroid (vertical scale `|1 - 2*local|`) with the front face showing the old
+  UI texture slice (vertex UVs mapped from the original screen position) and
+  the back face the new UI texture slice; completed triangles draw full new-UI
+  slices so pieces glue seamlessly into the new theme. Wave spreads from the
+  top-right corner (stagger 82% / flip 18%); grid from physical pixels
+  `cols = clamp(round(physical_w / cell_px), 8, 72)`,
+  `rows = clamp(round(physical_h / cell_px), 6, 48)`, alternating diagonal
+  `(col+row)%2`; two textured meshes/draw calls (old base + front band, new
+  back/completed slices, capacity reserved), `ctx.request_repaint()` while
+  active. Any pointer/key press during Playing finishes the overlay immediately
+  so live interaction is visible. Crossfade draws old full-screen quad + new
+  full-screen quad with alpha progress. `--flip-preview <theme>:<progress>` runs
+  the same capture pipeline at startup and freezes the real transition at that
+  progress (theme_flip.png uses `classic:0.40` with `--theme aurora`).
 - Window geometry: saved after frame 5 for non-screenshot sessions (debounced
   0.8 s, and on exit) as OS logical size/position at 100% zoom. Restore validates
   the saved position on Windows through inline `extern "system"` FFI to
@@ -418,6 +447,7 @@ approximations remain.
 - v1.3.0: no new crates. `lewton`/`ogg` remain the only sound dependencies (32 bundled CC0 clips decoded with the same pure-Rust path and Windows winmm playback); the sound dropdown and detached-island zoom slider are procedural egui widgets in `widgets.rs`; no other new assets or crates.
 - v1.4.0: no new external crates. `pls-gui` now also depends on the workspace `zip = "9"` for safe update extraction — already present in the workspace and lockfile for Word `.docx` export (Cargo.lock updated for the dependency edge only). SHA-256 is pure Rust; downloads use system `curl.exe`; the updater helper uses Windows kernel32 FFI for PID wait and `MessageBoxW`; the installer is an Inno Setup script (`installer/sembery.iss`) compiled in CI, not a Rust dependency.
 - v1.5.0: new workspace dependencies for `pls-dist` (and `sembery-gate`/`pls-gui` via `pls-dist`): `x25519-dalek 2.0` (`static_secrets`), `ed25519-dalek 2.1`, `chacha20poly1305 0.10`, `hkdf 0.12`, `sha2 0.10`, `base64 0.22`, plus the existing workspace `zip 9` used for safe zip extraction in `pls-dist`; `pls-gui` adds a path dependency on `pls-dist`. DPAPI storage uses Windows `CryptProtectData` FFI in `pls-dist` (plain fallback non-Windows). Downloads still use system `curl`; the gated installer is Inno Setup + Pascal wizard script, not a Rust dependency.
+- v1.6.0: no new crates. Theme transition capture uses existing egui `request_screenshot`/`load_texture`/`Mesh` UV APIs; no extra assets.
 
 ## Reproducing checks
 
@@ -436,7 +466,7 @@ cargo run -p pls-gui -- --project examples/corporate_reputation/project.json
 #   --flip-preview <theme>:<progress>, --shortcuts
 # internal helper entry (not a public flag): --apply-update --staged <dir> --target <dir> --pid <pid> --version <v> [--project <path>]
 # gate tool: cargo run -p sembery-gate -- --help  (check, unlock, issue, revoke, keyring, pack)
-# pls-gui unit tests: 26 (canvas 2: SVG export, zoom clamp; diagnostics 2; icon 1; motion 4; prefs 5: incl. legacy check_updates migration; sounds 2: option counts + 32 clip decode; main geometry 1; update 5: version comparison, release JSON with gated assets + old zip ignored, SHA-256 vectors, gated staging with valid invite/revoked beta rejected/corrupted pack checksum rejected, staged-file swap; validation 2; widgets zoom 2: detach/pin/reglue + label-press rejection); pls-core 62, pls-io 15, pls-cli reference 1, pls-dist 6 (invite key roundtrip/normalization; keyring active-recipient wrapping with tamper/revoke/stranger rejection; pack roundtrip + wrong key/version/corruption; safe zip extraction; SHA-256 vectors; DPAPI/secret protection roundtrip)
-# Screenshots: apps/sembery/screenshots/ (33 files unchanged from v1.4.0: same names as v1.3.0 incl. settings_about.png with Auto-update checkbox/interval dropdown/Check now, theme_flip.png non-blocking wave band, settings_sound.png per-event rows, settings_sound_menu.png None + 8 options, preferences.png zoom slider at rest; no screenshot of the transient island drag; no UI visual changes in v1.5.0)
-# Localization: 548 entries (unchanged in v1.5.0); installer: apps/sembery/installer/sembery.iss (Inno Setup 7.1.1, gated); signing guidance: docs/CODE_SIGNING.md; invite-gated distribution: docs/INVITE_DISTRIBUTION.md
+# pls-gui unit tests: 31 (canvas 2: SVG export, zoom clamp; diagnostics 2; icon 1; motion 6: level order/parsing, dialog instant profile, level-scaled transition plans, crossfade meshes, textured triangle flip meshes/glue-back, coarse vs fine density; prefs 5: incl. legacy check_updates migration and 0.01 scale rounding; sounds 2: option counts + 32 clip decode; main geometry 1; update 5: version comparison, release JSON with gated assets + old zip ignored, SHA-256 vectors, gated staging with valid invite/revoked beta rejected/corrupted pack checksum rejected, staged-file swap; validation 2; widgets zoom 5: continuous 1% drag, physical-pixel pinned drag across live zoom changes, minus/value/plus zoom buttons, label-press rejection, text slider buttons + fine drag); pls-core 62, pls-io 15, pls-cli reference 1, pls-dist 6 (invite key roundtrip/normalization; keyring active-recipient wrapping with tamper/revoke/stranger rejection; pack roundtrip + wrong key/version/corruption; safe zip extraction; SHA-256 vectors; DPAPI/secret protection roundtrip)
+# Screenshots: apps/sembery/screenshots/ (33 files; 11 refreshed in v1.6.0: preferences.png with minus/value/plus scale controls and version 1.6.0, theme_picker.png, settings_motion.png with updated level descriptions/buttons, settings_sound.png, settings_sound_menu.png, settings_language.png, settings_editor.png, settings_workspace.png, settings_keyboard.png, settings_about.png showing 1.6.0, theme_flip.png showing the real textured two-sided UI triangle flip; remaining 22 carried from v1.4.0; no screenshot of transient island drag)
+# Localization: 552 entries (4 new step-button labels in v1.6.0; transition description keys updated); installer: apps/sembery/installer/sembery.iss (Inno Setup 7.1.1, gated); signing guidance: docs/CODE_SIGNING.md; invite-gated distribution: docs/INVITE_DISTRIBUTION.md
 ```

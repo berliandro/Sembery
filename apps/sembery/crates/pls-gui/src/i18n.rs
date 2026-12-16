@@ -576,17 +576,17 @@ pub fn tr(en: &'static str) -> &'static str {
         "No motion at all. Also honours reduce-motion preferences." => {
             "Tanpa gerakan sama sekali. Menghormati preferensi kurangi gerakan."
         }
-        "Quick 50-100 ms fades only; no sliding, scaling or theme sweep." => {
-            "Hanya pudar cepat 50–100 md; tanpa geser, skala, atau sapuan tema."
+        "Quick crossfades only; no sliding, scaling or tile flips." => {
+            "Hanya crossfade cepat; tanpa geser, skala, atau balik ubin."
         }
-        "The default: short fades and slides for buttons, views and dialogs, opening and closing." => {
-            "Bawaan: pudar dan geser singkat untuk tombol, tampilan, dan dialog, saat terbuka maupun tertutup."
+        "The default: short fades and slides for buttons, views and dialogs, opening and closing, plus a quick theme crossfade." => {
+            "Bawaan: pudar dan geser singkat untuk tombol, tampilan, dan dialog, saat terbuka maupun tertutup, ditambah crossfade tema singkat."
         }
-        "Springier feedback, slightly longer transitions and more pronounced dialog motion." => {
-            "Umpan balik lebih pegas, transisi sedikit lebih lama, dan gerakan dialog lebih tegas."
+        "Springier feedback, slightly longer transitions and a coarse triangle tile-flip theme change." => {
+            "Umpan balik lebih pegas, transisi sedikit lebih lama, dan perubahan tema ubin segitiga kasar."
         }
-        "Everything in Dynamic plus stronger feedback and the flipping-tile theme transition." => {
-            "Semua di Dinamis ditambah umpan balik lebih kuat dan transisi tema ubin terbalik."
+        "Everything in Dynamic plus the full individual-triangle UI flip theme transition." => {
+            "Semua di Dinamis ditambah transisi tema balik segitiga UI penuh satu per satu."
         }
         "Intensity & speed" => "Intensitas & kecepatan",
         "Fine-tune how far things move and how fast transitions play." => {
@@ -595,7 +595,11 @@ pub fn tr(en: &'static str) -> &'static str {
         "Intensity" => "Intensitas",
         "Speed" => "Kecepatan",
         "Reset motion" => "Atur ulang gerakan",
-        "Flip-tile theme transition is active." => "Transisi tema ubin terbalik aktif.",
+        "UI flip theme transition is active." => "Transisi tema balik UI aktif.",
+        "Decrease interface zoom" => "Perkecil zoom antarmuka",
+        "Increase interface zoom" => "Perbesar zoom antarmuka",
+        "Decrease value" => "Kurangi nilai",
+        "Increase value" => "Tambah nilai",
         "Animation level details" => "Rincian tingkat animasi",
         "Off by default. Plays short bundled UI clips for taps, success, notifications and errors." => {
             "Mati secara bawaan. Memutar klip UI singkat bawaan untuk ketukan, sukses, notifikasi, dan galat."

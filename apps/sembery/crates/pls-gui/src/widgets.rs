@@ -981,12 +981,22 @@ pub fn dropdown(
 /// pointer is held the slider pins to its physical screen position/size as a
 /// floating rounded island, while the rest of the window scales live. On
 /// release it scales into its new place and lowers/glues back into the surface.
+///
+/// Pointer coordinates and the pinned track are stored in physical pixels so a
+/// live zoom change (which changes logical points-per-point) never feeds back
+/// into the drag value.
 #[derive(Clone, Debug, Default)]
 pub struct ZoomSliderState {
     dragging: bool,
     drag_started_at: f64,
     start_ppp: f32,
     start_row: Option<Rect>,
+    physical_track: (f32, f32),
+    pointer_phys_x: Option<f32>,
+    /// Pixels-per-point used to build the pointer events delivered to the
+    /// current pass (the backend converts cursor positions with the zoom
+    /// factor in effect before this pass's zoom update).
+    last_ppp: Option<f32>,
     release_at: Option<f64>,
     release_row: Option<Rect>,
     release_scale: f32,
@@ -1028,16 +1038,265 @@ fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
     )
 }
 
-fn zoom_track_bounds(row: Rect, scale: f32) -> (f32, f32) {
+#[derive(Clone, Copy)]
+struct ScaleControlsLayout {
+    minus: Rect,
+    value: Rect,
+    plus: Rect,
+}
+
+/// Shared row geometry for both scale sliders: label on the left, rail in the
+/// middle, then minus / value / plus step controls on the right.
+fn scale_row_layout(row: Rect, scale: f32) -> (f32, f32, ScaleControlsLayout) {
     let s = scale.max(0.2);
-    let badge_width = 64.0 * s;
+    let center_y = row.center().y;
+    let button_w = 28.0 * s;
+    let button_h = 26.0 * s;
+    let badge_w = 62.0 * s;
+    let gap = 4.0 * s;
+    let total = button_w * 2.0 + badge_w + gap * 2.0;
+    let group_left = row.right() - total;
+    let top = center_y - button_h * 0.5;
+    let minus = Rect::from_min_size(Pos2::new(group_left, top), Vec2::new(button_w, button_h));
+    let value_rect = Rect::from_min_size(
+        Pos2::new(minus.right() + gap, top),
+        Vec2::new(badge_w, button_h),
+    );
+    let plus = Rect::from_min_size(
+        Pos2::new(value_rect.right() + gap, top),
+        Vec2::new(button_w, button_h),
+    );
     let track_left = row.left() + 144.0 * s;
-    let track_right = (row.right() - badge_width - 18.0 * s).max(track_left + 24.0 * s);
-    (track_left, track_right)
+    let track_right = (group_left - 16.0 * s).max(track_left + 24.0 * s);
+    (
+        track_left,
+        track_right,
+        ScaleControlsLayout {
+            minus,
+            value: value_rect,
+            plus,
+        },
+    )
 }
 
 fn zoom_radius(value: f32) -> CornerRadius {
     CornerRadius::same(value.round().clamp(1.0, 255.0) as u8)
+}
+
+fn quantize_scale(raw: f32, min: f32, max: f32, step: f32) -> f32 {
+    let step = step.max(0.0001);
+    ((((raw - min) / step).round() * step + min).clamp(min, max) * 1000.0).round() / 1000.0
+}
+
+fn snap_pointer_x(pointer_x: f32, left: f32, right: f32, min: f32, max: f32, step: f32) -> f32 {
+    let t = ((pointer_x - left) / (right - left).max(1.0)).clamp(0.0, 1.0);
+    quantize_scale(min + t * (max - min), min, max, step)
+}
+
+fn step_value(value: f32, delta: f32, min: f32, max: f32, step: f32) -> f32 {
+    quantize_scale((value + delta).clamp(min, max), min, max, step)
+}
+
+/// Latest pointer position carried by this pass's raw events, plus whether a
+/// primary button press event is present. Using the raw events lets the zoom
+/// slider convert positions with the zoom factor that produced them.
+fn latest_pointer_event(ui: &Ui) -> (Option<Pos2>, bool, bool) {
+    let mut latest = None;
+    let mut primary_pressed = false;
+    let mut primary_released = false;
+    ui.input(|input| {
+        for event in &input.raw.events {
+            match event {
+                egui::Event::PointerMoved(pos) => latest = Some(*pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    ..
+                } => {
+                    latest = Some(*pos);
+                    if *pressed {
+                        primary_pressed = true;
+                    } else {
+                        primary_released = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    });
+    (latest, primary_pressed, primary_released)
+}
+
+#[derive(Clone, Copy)]
+struct ScalePaintState {
+    slider_hover: f32,
+    slider_focus: bool,
+    minus_hover: f32,
+    minus_focus: bool,
+    plus_hover: f32,
+    plus_focus: bool,
+    enabled: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_scale_button(
+    painter: &egui::Painter,
+    rect: Rect,
+    plus: bool,
+    enabled: bool,
+    hover_t: f32,
+    focus: bool,
+    p: &Palette,
+    scale: f32,
+) {
+    let s = scale.max(0.2);
+    let fill = if enabled {
+        mix(p.surface_container, p.surface_high, hover_t)
+    } else {
+        mix(p.surface, p.surface_container, 0.45)
+    };
+    painter.rect_filled(rect, zoom_radius(8.0 * s), fill);
+    let border = if focus && enabled {
+        p.primary
+    } else if enabled {
+        mix(p.outline_variant, p.primary, 0.35 * hover_t)
+    } else {
+        mix(p.outline_variant, p.surface, 0.55)
+    };
+    painter.rect_stroke(
+        rect,
+        zoom_radius(8.0 * s),
+        Stroke::new(if focus && enabled { 1.5 } else { 1.0 }, border),
+        StrokeKind::Inside,
+    );
+    let glyph = if enabled {
+        mix(p.on_surface_variant, p.primary, hover_t)
+    } else {
+        mix(p.on_surface_variant, p.surface, 0.55)
+    };
+    let stroke = Stroke::new(1.6 * s, glyph);
+    let center = rect.center();
+    let arm = 4.5 * s;
+    painter.line_segment(
+        [center - Vec2::new(arm, 0.0), center + Vec2::new(arm, 0.0)],
+        stroke,
+    );
+    if plus {
+        painter.line_segment(
+            [center - Vec2::new(0.0, arm), center + Vec2::new(0.0, arm)],
+            stroke,
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_scale_row(
+    painter: &egui::Painter,
+    row: Rect,
+    scale: f32,
+    value: f32,
+    min: f32,
+    max: f32,
+    suffix: &str,
+    label: &str,
+    p: &Palette,
+    paint: ScalePaintState,
+) {
+    let s = scale.max(0.2);
+    let center_y = row.center().y;
+    let label_color = if paint.enabled {
+        p.on_surface
+    } else {
+        mix(p.on_surface_variant, p.surface, 0.45)
+    };
+    painter.text(
+        Pos2::new(row.left(), center_y),
+        Align2::LEFT_CENTER,
+        label,
+        FontId::proportional(13.0 * s),
+        label_color,
+    );
+    let (track_left, track_right, controls) = scale_row_layout(row, scale);
+    let t = ((value - min) / (max - min).max(0.0001)).clamp(0.0, 1.0);
+    let track_height = 6.0 * s;
+    let track_rect = Rect::from_min_max(
+        Pos2::new(track_left, center_y - track_height * 0.5),
+        Pos2::new(track_right, center_y + track_height * 0.5),
+    );
+    let rail_color = if paint.enabled {
+        mix(p.surface_container, p.outline_variant, 0.55)
+    } else {
+        mix(p.surface, p.surface_container, 0.6)
+    };
+    painter.rect_filled(track_rect, zoom_radius(3.0 * s), rail_color);
+    let knob_x = track_left + (track_right - track_left) * t;
+    let fill_right = (knob_x - 2.0 * s).max(track_left);
+    if fill_right > track_left + 0.5 * s {
+        let fill_rect = Rect::from_min_max(track_rect.min, Pos2::new(fill_right, track_rect.max.y));
+        painter.rect_filled(
+            fill_rect,
+            zoom_radius(3.0 * s),
+            if paint.enabled { p.primary } else { p.outline },
+        );
+    }
+    let hover = paint.slider_hover;
+    let radius = (7.5 + 1.5 * hover) * s;
+    let knob_center = Pos2::new(knob_x, center_y);
+    let knob_color = if paint.enabled {
+        mix(p.primary, Color32::WHITE, 0.06 * hover)
+    } else {
+        p.outline
+    };
+    painter.circle_filled(knob_center, radius, knob_color);
+    if paint.enabled && hover > 0.01 {
+        painter.circle_stroke(
+            knob_center,
+            radius + 1.0 * s,
+            Stroke::new(
+                2.0 * s,
+                Color32::from_rgba_unmultiplied(
+                    p.primary.r(),
+                    p.primary.g(),
+                    p.primary.b(),
+                    (70.0 * hover) as u8,
+                ),
+            ),
+        );
+    }
+    if paint.slider_focus {
+        painter.circle_stroke(knob_center, radius + 3.0 * s, Stroke::new(1.5, p.primary));
+    }
+    painter.rect_filled(controls.value, zoom_radius(8.0 * s), p.surface_container);
+    painter.text(
+        controls.value.center(),
+        Align2::CENTER_CENTER,
+        format!("{:.0}{suffix}", value),
+        FontId::monospace(12.5 * s),
+        label_color,
+    );
+    let can_decrease = paint.enabled && value > min + 1e-4;
+    let can_increase = paint.enabled && value < max - 1e-4;
+    paint_scale_button(
+        painter,
+        controls.minus,
+        false,
+        can_decrease,
+        paint.minus_hover,
+        paint.minus_focus,
+        p,
+        s,
+    );
+    paint_scale_button(
+        painter,
+        controls.plus,
+        true,
+        can_increase,
+        paint.plus_hover,
+        paint.plus_focus,
+        p,
+        s,
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1052,68 +1311,25 @@ fn paint_zoom_contents(
     min: f32,
     max: f32,
 ) {
-    let s = scale.max(0.2);
-    let center_y = row.center().y;
-    painter.text(
-        Pos2::new(row.left(), center_y),
-        Align2::LEFT_CENTER,
+    paint_scale_row(
+        painter,
+        row,
+        scale,
+        value,
+        min,
+        max,
+        "%",
         crate::i18n::tr("Interface zoom"),
-        FontId::proportional(13.0 * s),
-        p.on_surface,
-    );
-    let (track_left, track_right) = zoom_track_bounds(row, s);
-    let t = ((value - min) / (max - min)).clamp(0.0, 1.0);
-    let track_height = 6.0 * s;
-    let track_rect = Rect::from_min_max(
-        Pos2::new(track_left, center_y - track_height * 0.5),
-        Pos2::new(track_right, center_y + track_height * 0.5),
-    );
-    let rail_color = mix(p.surface_container, p.outline_variant, 0.55);
-    painter.rect_filled(track_rect, zoom_radius(3.0 * s), rail_color);
-    let knob_x = track_left + (track_right - track_left) * t;
-    let fill_right = (knob_x - 2.0 * s).max(track_left);
-    if fill_right > track_left + 0.5 * s {
-        let fill_rect = Rect::from_min_max(track_rect.min, Pos2::new(fill_right, track_rect.max.y));
-        painter.rect_filled(fill_rect, zoom_radius(3.0 * s), p.primary);
-    }
-    let radius = (7.5 + 1.5 * hover_t) * s;
-    let knob_center = Pos2::new(knob_x, center_y);
-    painter.circle_filled(
-        knob_center,
-        radius,
-        mix(p.primary, Color32::WHITE, 0.06 * hover_t),
-    );
-    if hover_t > 0.01 {
-        painter.circle_stroke(
-            knob_center,
-            radius + 1.0 * s,
-            Stroke::new(
-                2.0 * s,
-                Color32::from_rgba_unmultiplied(
-                    p.primary.r(),
-                    p.primary.g(),
-                    p.primary.b(),
-                    (70.0 * hover_t) as u8,
-                ),
-            ),
-        );
-    }
-    if focus {
-        painter.circle_stroke(knob_center, radius + 3.0 * s, Stroke::new(1.5, p.primary));
-    }
-    let badge_width = 64.0 * s;
-    let badge_height = 26.0 * s;
-    let badge_rect = Rect::from_min_size(
-        Pos2::new(row.right() - badge_width, center_y - badge_height * 0.5),
-        Vec2::new(badge_width, badge_height),
-    );
-    painter.rect_filled(badge_rect, zoom_radius(8.0 * s), p.surface_container);
-    painter.text(
-        badge_rect.center(),
-        Align2::CENTER_CENTER,
-        format!("{:.0}%", value),
-        FontId::monospace(12.5 * s),
-        p.on_surface,
+        p,
+        ScalePaintState {
+            slider_hover: hover_t,
+            slider_focus: focus,
+            minus_hover: 0.0,
+            minus_focus: false,
+            plus_hover: 0.0,
+            plus_focus: false,
+            enabled: true,
+        },
     );
 }
 
@@ -1199,11 +1415,13 @@ fn paint_zoom_island(
     );
 }
 
-/// Interface-zoom slider with a detached "island" micro-animation. While
-/// dragging, the slider pins to its physical screen position/size (rounded
-/// island with lift + shadow) while the rest of the app scales live. On
-/// release it scales smoothly into its new place and lowers/glues back,
-/// respecting the active motion level, intensity and speed.
+/// Interface-zoom slider with a detached "island" micro-animation and
+/// minus/value/plus step controls. While dragging, the slider pins to its
+/// physical screen position and size while the rest of the app scales live;
+/// the drag value is computed entirely in physical pixels so the live zoom
+/// change never causes coordinate feedback or flicker. On release it scales
+/// smoothly back into its new place and lowers/glues back, respecting the
+/// active motion level, intensity and speed.
 #[allow(clippy::too_many_arguments)]
 pub fn zoom_slider(
     ui: &mut Ui,
@@ -1213,22 +1431,35 @@ pub fn zoom_slider(
     min: f32,
     max: f32,
     step: f32,
+    button_step: f32,
 ) -> bool {
     let mut changed = false;
     let ppp = ui.ctx().pixels_per_point().max(0.25);
+    let event_ppp = state.last_ppp.unwrap_or(ppp).max(0.25);
     let now = ui.input(|input| input.time);
-    let (row_rect, response) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), 34.0),
+    let (row_rect, row_slot) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 34.0), Sense::hover());
+    let (track_left, track_right, controls) = scale_row_layout(row_rect, 1.0);
+    let rail_hit = Rect::from_min_max(
+        Pos2::new(track_left - 14.0, row_rect.top()),
+        Pos2::new(track_right + 14.0, row_rect.bottom()),
+    );
+    let rail_response = ui.interact(
+        rail_hit,
+        row_slot.id.with("zoom_rail"),
         Sense::click_and_drag(),
     );
+    let minus_response = ui.interact(
+        controls.minus,
+        row_slot.id.with("zoom_minus"),
+        Sense::click(),
+    );
+    let plus_response = ui.interact(controls.plus, row_slot.id.with("zoom_plus"), Sense::click());
     let pointer_down = ui.input(|input| input.pointer.primary_down());
-    let pointer_pos = ui.input(|input| input.pointer.interact_pos());
+    let (pointer_event_pos, primary_pressed, primary_released) = latest_pointer_event(ui);
+    let pointer_phys_event =
+        pointer_event_pos.map(|pos| Pos2::new(pos.x * event_ppp, pos.y * event_ppp));
 
-    let snap = |pointer_x: f32, left: f32, right: f32| -> f32 {
-        let t = ((pointer_x - left) / (right - left).max(1.0)).clamp(0.0, 1.0);
-        let raw = min + t * (max - min);
-        (((raw - min) / step).round() * step + min).clamp(min, max)
-    };
     let style_seconds = crate::motion::style_seconds();
     let lift_height = crate::motion::travel(8.0);
     let shadow_strength = if crate::motion::active() {
@@ -1245,58 +1476,62 @@ pub fn zoom_slider(
     };
 
     if state.dragging {
-        if let Some(start_row) = state.start_row {
-            if pointer_down {
-                let k = (state.start_ppp / ppp).max(0.2);
-                let island_row = scale_rect(start_row, k);
-                if let Some(position) = pointer_pos {
-                    let (left, right) = zoom_track_bounds(island_row, k);
-                    let snapped = snap(position.x, left, right);
-                    if (snapped - *value).abs() > 1e-4 {
-                        *value = snapped;
-                        changed = true;
-                    }
-                }
-                ui.ctx().request_repaint();
-            } else {
-                let k = (state.start_ppp / ppp).max(0.2);
-                let island_row = scale_rect(start_row, k);
-                state.release_row = Some(island_row);
-                state.release_scale = k;
-                state.release_lift = lift_height * lift_t(state, now);
-                state.release_duration =
-                    crate::motion::seconds(crate::motion::level().zoom_release_seconds());
-                state.dragging = false;
-                state.start_row = None;
-                if state.release_duration <= 0.0 {
-                    state.release_at = None;
-                    state.release_row = None;
-                } else {
-                    state.release_at = Some(now);
-                    ui.ctx().request_repaint();
+        if let Some(phys) = pointer_phys_event {
+            state.pointer_phys_x = Some(phys.x);
+        }
+        if pointer_down && !primary_released {
+            if let Some(pointer_x) = state.pointer_phys_x {
+                let (left, right) = state.physical_track;
+                let snapped = snap_pointer_x(pointer_x, left, right, min, max, step);
+                if (snapped - *value).abs() > 1e-4 {
+                    *value = snapped;
+                    changed = true;
                 }
             }
+            ui.ctx().request_repaint();
         } else {
+            let k = (state.start_ppp / ppp).max(0.2);
+            let island_row = state.start_row.map(|row| scale_rect(row, k));
+            state.release_row = island_row;
+            state.release_scale = k;
+            state.release_lift = lift_height * lift_t(state, now);
+            state.release_duration =
+                crate::motion::seconds(crate::motion::level().zoom_release_seconds());
             state.dragging = false;
+            state.start_row = None;
+            state.pointer_phys_x = None;
+            if state.release_duration <= 0.0 {
+                state.release_at = None;
+                state.release_row = None;
+            } else {
+                state.release_at = Some(now);
+                ui.ctx().request_repaint();
+            }
         }
-    } else if state.release_at.is_none() && response.is_pointer_button_down_on() && pointer_down {
-        let press_pos = ui
-            .input(|input| input.pointer.press_origin())
-            .or(pointer_pos);
-        if let Some(position) = press_pos {
-            let (left, right) = zoom_track_bounds(row_rect, 1.0);
-            let hit = Rect::from_min_max(
-                Pos2::new(left - 14.0, row_rect.top()),
-                Pos2::new(right + 14.0, row_rect.bottom()),
-            );
-            if hit.contains(position) {
+    } else if pointer_down && (primary_pressed || state.release_at.is_some()) {
+        let press_phys = pointer_phys_event.or_else(|| {
+            ui.input(|input| input.pointer.press_origin())
+                .map(|origin| Pos2::new(origin.x * ppp, origin.y * ppp))
+        });
+        if let Some(phys) = press_phys {
+            let press_logical = Pos2::new(phys.x / ppp, phys.y / ppp);
+            if rail_hit.contains(press_logical) {
                 state.dragging = true;
                 state.drag_started_at = now;
                 state.start_ppp = ppp;
                 state.start_row = Some(row_rect);
+                state.physical_track = (track_left * ppp, track_right * ppp);
+                state.pointer_phys_x = Some(phys.x);
                 state.release_at = None;
                 state.release_row = None;
-                let snapped = snap(position.x, left, right);
+                let snapped = snap_pointer_x(
+                    phys.x,
+                    state.physical_track.0,
+                    state.physical_track.1,
+                    min,
+                    max,
+                    step,
+                );
                 if (snapped - *value).abs() > 1e-4 {
                     *value = snapped;
                     changed = true;
@@ -1304,26 +1539,9 @@ pub fn zoom_slider(
                 ui.ctx().request_repaint();
             }
         }
-    } else if state.release_at.is_some() && response.is_pointer_button_down_on() && pointer_down {
-        // Re-grab during the settle animation.
-        state.release_at = None;
-        state.release_row = None;
-        state.dragging = true;
-        state.drag_started_at = now;
-        state.start_ppp = ppp;
-        state.start_row = Some(row_rect);
-        if let Some(position) = pointer_pos {
-            let (left, right) = zoom_track_bounds(row_rect, 1.0);
-            let snapped = snap(position.x, left, right);
-            if (snapped - *value).abs() > 1e-4 {
-                *value = snapped;
-                changed = true;
-            }
-        }
-        ui.ctx().request_repaint();
     }
 
-    if !state.is_active() && response.has_focus() {
+    if !state.is_active() && rail_response.has_focus() {
         let mut delta = 0.0;
         ui.input(|input| {
             if input.key_pressed(egui::Key::ArrowLeft) || input.key_pressed(egui::Key::ArrowDown) {
@@ -1334,7 +1552,7 @@ pub fn zoom_slider(
             }
         });
         if delta != 0.0 {
-            let next = (*value + delta).clamp(min, max);
+            let next = step_value(*value, delta, min, max, step);
             if (next - *value).abs() > 1e-4 {
                 *value = next;
                 changed = true;
@@ -1342,22 +1560,68 @@ pub fn zoom_slider(
         }
     }
 
-    let hover_t = animate_bool(
+    let can_decrease = *value > min + 1e-4;
+    let can_increase = *value < max - 1e-4;
+    if !state.dragging && can_decrease && minus_response.clicked() {
+        let next = step_value(*value, -button_step, min, max, step);
+        if (next - *value).abs() > 1e-4 {
+            *value = next;
+            changed = true;
+        }
+        crate::sounds::play_tap();
+    }
+    if !state.dragging && can_increase && plus_response.clicked() {
+        let next = step_value(*value, button_step, min, max, step);
+        if (next - *value).abs() > 1e-4 {
+            *value = next;
+            changed = true;
+        }
+        crate::sounds::play_tap();
+    }
+
+    let slider_hover = animate_bool(
         ui,
-        response.id.with("zoom_hover"),
-        response.hovered() || state.is_active() || response.has_focus(),
+        rail_response.id.with("zoom_hover"),
+        rail_response.hovered() || state.is_active() || rail_response.has_focus(),
     );
-    if response.hovered() || state.dragging {
+    let minus_hover = animate_bool(
+        ui,
+        minus_response.id.with("zoom_minus_hover"),
+        can_decrease && minus_response.hovered(),
+    );
+    let plus_hover = animate_bool(
+        ui,
+        plus_response.id.with("zoom_plus_hover"),
+        can_increase && plus_response.hovered(),
+    );
+    if rail_response.hovered()
+        || (can_decrease && minus_response.hovered())
+        || (can_increase && plus_response.hovered())
+        || state.dragging
+    {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
-    response.widget_info(|| {
+    rail_response.widget_info(|| {
         WidgetInfo::labeled(
             Role::Slider,
             true,
             format!("Interface zoom: {:.0}%", *value),
         )
     });
-    let focus = response.has_focus();
+    minus_response.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Button,
+            can_decrease,
+            crate::i18n::tr("Decrease interface zoom"),
+        )
+    });
+    plus_response.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Button,
+            can_increase,
+            crate::i18n::tr("Increase interface zoom"),
+        )
+    });
     let layout_painter = ui.painter().clone();
 
     if state.dragging {
@@ -1376,7 +1640,7 @@ pub fn zoom_slider(
                 k,
                 *value,
                 p,
-                hover_t,
+                slider_hover,
                 false,
                 min,
                 max,
@@ -1409,7 +1673,7 @@ pub fn zoom_slider(
                 scale,
                 *value,
                 p,
-                hover_t,
+                slider_hover,
                 false,
                 min,
                 max,
@@ -1422,23 +1686,34 @@ pub fn zoom_slider(
     }
 
     if !state.is_active() {
-        paint_zoom_contents(
+        paint_scale_row(
             &layout_painter,
             row_rect,
             1.0,
             *value,
-            p,
-            hover_t,
-            focus,
             min,
             max,
+            "%",
+            crate::i18n::tr("Interface zoom"),
+            p,
+            ScalePaintState {
+                slider_hover,
+                slider_focus: rail_response.has_focus(),
+                minus_hover,
+                minus_focus: minus_response.has_focus(),
+                plus_hover,
+                plus_focus: plus_response.has_focus(),
+                enabled: true,
+            },
         );
     }
+    state.last_ppp = Some(ppp);
     changed
 }
 
 /// Material-style slider with a visible rail, filled progress, focus ring,
-/// keyboard arrows and a value badge. Returns `true` when the value changed.
+/// keyboard arrows and minus / value / plus step controls. Returns `true` when
+/// the value changed.
 #[allow(clippy::too_many_arguments)]
 pub fn slider(
     ui: &mut Ui,
@@ -1448,152 +1723,160 @@ pub fn slider(
     min: f32,
     max: f32,
     step: f32,
+    button_step: f32,
     suffix: &str,
     enabled: bool,
 ) -> bool {
     let mut changed = false;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        let label_color = if enabled {
-            p.on_surface
+    let (row_rect, row_slot) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 34.0), Sense::hover());
+    let (track_left, track_right, controls) = scale_row_layout(row_rect, 1.0);
+    let rail_hit = Rect::from_min_max(
+        Pos2::new(track_left - 12.0, row_rect.top()),
+        Pos2::new(track_right + 12.0, row_rect.bottom()),
+    );
+    let rail_sense = if enabled {
+        Sense::click_and_drag()
+    } else {
+        Sense::hover()
+    };
+    let rail_response = ui.interact(rail_hit, row_slot.id.with("slider_rail"), rail_sense);
+    let can_decrease = enabled && *value > min + 1e-4;
+    let can_increase = enabled && *value < max - 1e-4;
+    let minus_response = ui.interact(
+        controls.minus,
+        row_slot.id.with("slider_minus"),
+        if can_decrease {
+            Sense::click()
         } else {
-            mix(p.on_surface_variant, p.surface, 0.45)
-        };
-        ui.allocate_ui_with_layout(
-            Vec2::new(126.0, 30.0),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.label(RichText::new(label).size(13.0).color(label_color));
-            },
-        );
-        let badge_width = 64.0;
-        let rail_width = (ui.available_width() - badge_width - 10.0).max(120.0);
-        let (rect, response) = ui.allocate_exact_size(
-            Vec2::new(rail_width, 30.0),
-            if enabled {
-                Sense::click_and_drag()
-            } else {
-                Sense::hover()
-            },
-        );
-        let id = response.id;
-        let hover_t = if enabled {
-            animate_bool(
-                ui,
-                id.with("slider_hover"),
-                response.hovered() || response.dragged() || response.has_focus(),
-            )
+            Sense::hover()
+        },
+    );
+    let plus_response = ui.interact(
+        controls.plus,
+        row_slot.id.with("slider_plus"),
+        if can_increase {
+            Sense::click()
         } else {
-            0.0
-        };
-        if enabled && response.hovered() {
-            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-        }
-        let track_left = rect.left() + 8.0;
-        let track_right = rect.right() - 8.0;
-        if enabled && (response.dragged() || response.clicked()) {
-            if let Some(pointer) = response.interact_pointer_pos() {
-                let t = ((pointer.x - track_left) / (track_right - track_left)).clamp(0.0, 1.0);
-                let raw = min + t * (max - min);
-                let snapped = (((raw - min) / step).round() * step + min).clamp(min, max);
-                if (snapped - *value).abs() > f32::EPSILON {
-                    *value = snapped;
-                    changed = true;
-                    if response.clicked() {
-                        crate::sounds::play_tap();
-                    }
+            Sense::hover()
+        },
+    );
+
+    if enabled
+        && (rail_response.dragged()
+            || rail_response.clicked()
+            || rail_response.is_pointer_button_down_on())
+    {
+        if let Some(pointer) = rail_response.interact_pointer_pos() {
+            let next = snap_pointer_x(pointer.x, track_left, track_right, min, max, step);
+            if (next - *value).abs() > 1e-4 {
+                *value = next;
+                changed = true;
+                if rail_response.clicked() {
+                    crate::sounds::play_tap();
                 }
             }
         }
-        if enabled && response.has_focus() {
-            let mut delta = 0.0;
-            ui.input(|input| {
-                if input.key_pressed(egui::Key::ArrowLeft)
-                    || input.key_pressed(egui::Key::ArrowDown)
-                {
-                    delta -= step;
-                }
-                if input.key_pressed(egui::Key::ArrowRight) || input.key_pressed(egui::Key::ArrowUp)
-                {
-                    delta += step;
-                }
-            });
-            if delta != 0.0 {
-                let next = (*value + delta).clamp(min, max);
-                if (next - *value).abs() > f32::EPSILON {
-                    *value = next;
-                    changed = true;
-                }
+    }
+    if enabled && rail_response.has_focus() {
+        let mut delta = 0.0;
+        ui.input(|input| {
+            if input.key_pressed(egui::Key::ArrowLeft) || input.key_pressed(egui::Key::ArrowDown) {
+                delta -= step;
             }
-        }
-        let t = ((*value - min) / (max - min)).clamp(0.0, 1.0);
-        let center_y = rect.center().y;
-        let track_rect = Rect::from_min_max(
-            Pos2::new(track_left, center_y - 3.0),
-            Pos2::new(track_right, center_y + 3.0),
-        );
-        let painter = ui.painter();
-        let rail_color = if enabled {
-            mix(p.surface_container, p.outline_variant, 0.55)
-        } else {
-            mix(p.surface, p.surface_container, 0.6)
-        };
-        painter.rect_filled(track_rect, CornerRadius::same(3), rail_color);
-        let knob_x = track_left + (track_right - track_left) * t;
-        let fill_right = (knob_x - 2.0).max(track_left);
-        if fill_right > track_left + 0.5 {
-            let fill_rect =
-                Rect::from_min_max(track_rect.min, Pos2::new(fill_right, track_rect.max.y));
-            painter.rect_filled(
-                fill_rect,
-                CornerRadius::same(3),
-                if enabled { p.primary } else { p.outline },
-            );
-        }
-        let radius = 7.5 + 1.5 * hover_t;
-        let knob_color = if enabled {
-            mix(p.primary, Color32::WHITE, 0.06 * hover_t)
-        } else {
-            p.outline
-        };
-        painter.circle_filled(Pos2::new(knob_x, center_y), radius, knob_color);
-        if enabled && hover_t > 0.01 {
-            painter.circle_stroke(
-                Pos2::new(knob_x, center_y),
-                radius + 1.0,
-                Stroke::new(
-                    2.0,
-                    Color32::from_rgba_unmultiplied(
-                        p.primary.r(),
-                        p.primary.g(),
-                        p.primary.b(),
-                        (70.0 * hover_t) as u8,
-                    ),
-                ),
-            );
-        }
-        if response.has_focus() {
-            painter.circle_stroke(
-                Pos2::new(knob_x, center_y),
-                radius + 3.0,
-                Stroke::new(1.5, p.primary),
-            );
-        }
-        let value_text = format!("{:.0}{suffix}", *value);
-        response.widget_info(|| {
-            WidgetInfo::labeled(Role::Slider, enabled, format!("{label}: {value_text}"))
+            if input.key_pressed(egui::Key::ArrowRight) || input.key_pressed(egui::Key::ArrowUp) {
+                delta += step;
+            }
         });
-        let (badge_rect, _) = ui.allocate_exact_size(Vec2::new(badge_width, 26.0), Sense::hover());
-        ui.painter()
-            .rect_filled(badge_rect, CornerRadius::same(8), p.surface_container);
-        ui.painter().text(
-            badge_rect.center(),
-            Align2::CENTER_CENTER,
-            value_text,
-            FontId::monospace(12.5),
-            label_color,
-        );
+        if delta != 0.0 {
+            let next = step_value(*value, delta, min, max, step);
+            if (next - *value).abs() > 1e-4 {
+                *value = next;
+                changed = true;
+            }
+        }
+    }
+    if can_decrease && minus_response.clicked() {
+        let next = step_value(*value, -button_step, min, max, step);
+        if (next - *value).abs() > 1e-4 {
+            *value = next;
+            changed = true;
+        }
+        crate::sounds::play_tap();
+    }
+    if can_increase && plus_response.clicked() {
+        let next = step_value(*value, button_step, min, max, step);
+        if (next - *value).abs() > 1e-4 {
+            *value = next;
+            changed = true;
+        }
+        crate::sounds::play_tap();
+    }
+
+    let slider_hover = animate_bool(
+        ui,
+        rail_response.id.with("slider_hover"),
+        enabled
+            && (rail_response.hovered() || rail_response.dragged() || rail_response.has_focus()),
+    );
+    let minus_hover = animate_bool(
+        ui,
+        minus_response.id.with("slider_minus_hover"),
+        can_decrease && minus_response.hovered(),
+    );
+    let plus_hover = animate_bool(
+        ui,
+        plus_response.id.with("slider_plus_hover"),
+        can_increase && plus_response.hovered(),
+    );
+    if enabled
+        && (rail_response.hovered()
+            || (can_decrease && minus_response.hovered())
+            || (can_increase && plus_response.hovered()))
+    {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    rail_response.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Slider,
+            enabled,
+            format!("{label}: {:.0}{suffix}", *value),
+        )
     });
+    minus_response.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Button,
+            can_decrease,
+            crate::i18n::tr("Decrease value"),
+        )
+    });
+    plus_response.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Button,
+            can_increase,
+            crate::i18n::tr("Increase value"),
+        )
+    });
+    paint_scale_row(
+        ui.painter(),
+        row_rect,
+        1.0,
+        *value,
+        min,
+        max,
+        suffix,
+        label,
+        p,
+        ScalePaintState {
+            slider_hover,
+            slider_focus: rail_response.has_focus(),
+            minus_hover,
+            minus_focus: minus_response.has_focus(),
+            plus_hover,
+            plus_focus: plus_response.has_focus(),
+            enabled,
+        },
+    );
     changed
 }
 
@@ -2077,45 +2360,20 @@ pub fn labeled_combo<T: PartialEq + Clone>(
 mod zoom_tests {
     use super::*;
     use crate::theme::ThemeSet;
+    use eframe::egui;
 
-    fn run_frame(
-        ctx: &egui::Context,
-        time: f64,
-        events: Vec<egui::Event>,
-        state: &mut ZoomSliderState,
-        value: &mut f32,
-    ) -> bool {
-        let raw = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(900.0, 600.0))),
-            time: Some(time),
-            events,
-            ..Default::default()
-        };
-        let mut changed = false;
-        let palette = ThemeSet::Classic.palette(false);
-        let mut output = ctx.run_ui(raw, |ui| {
-            egui::CentralPanel::default()
-                .frame(egui::Frame::NONE)
-                .show(ui, |ui| {
-                    ui.allocate_ui_with_layout(
-                        Vec2::new(500.0, 400.0),
-                        egui::Layout::top_down(egui::Align::LEFT),
-                        |ui| {
-                            ui.set_width(500.0);
-                            changed = zoom_slider(ui, &palette, value, state, 75.0, 175.0, 5.0);
-                        },
-                    );
-                });
-        });
-        output.textures_delta.clear();
-        eprintln!(
-            "DBG3 input latest={:?} hover={:?} down={} ppp={}",
-            ctx.input(|i| i.pointer.latest_pos()),
-            ctx.input(|i| i.pointer.hover_pos()),
-            ctx.input(|i| i.pointer.any_down()),
-            ctx.pixels_per_point()
-        );
-        changed
+    fn row_rect() -> Rect {
+        Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 34.0))
+    }
+
+    fn zoom_track_x(value: f32) -> f32 {
+        let (left, right, _) = scale_row_layout(row_rect(), 1.0);
+        left + (right - left) * ((value - 75.0) / (175.0 - 75.0))
+    }
+
+    fn text_track_x(value: f32) -> f32 {
+        let (left, right, _) = scale_row_layout(row_rect(), 1.0);
+        left + (right - left) * ((value - 80.0) / (140.0 - 80.0))
     }
 
     fn pointer(pos: Pos2, pressed: bool) -> egui::Event {
@@ -2127,68 +2385,248 @@ mod zoom_tests {
         }
     }
 
+    fn raw_input(time: f64, events: Vec<egui::Event>) -> egui::RawInput {
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(900.0, 600.0))),
+            time: Some(time),
+            events,
+            ..Default::default()
+        }
+    }
+
+    fn run_zoom_frame(
+        ctx: &egui::Context,
+        time: f64,
+        events: Vec<egui::Event>,
+        state: &mut ZoomSliderState,
+        value: &mut f32,
+    ) -> bool {
+        let mut changed = false;
+        let palette = ThemeSet::Classic.palette(false);
+        let mut output = ctx.run_ui(raw_input(time, events), |ui| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ui, |ui| {
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(500.0, 400.0),
+                        egui::Layout::top_down(egui::Align::LEFT),
+                        |ui| {
+                            ui.set_width(500.0);
+                            changed =
+                                zoom_slider(ui, &palette, value, state, 75.0, 175.0, 1.0, 5.0);
+                        },
+                    );
+                });
+        });
+        output.textures_delta.clear();
+        changed
+    }
+
+    fn run_text_frame(
+        ctx: &egui::Context,
+        time: f64,
+        events: Vec<egui::Event>,
+        value: &mut f32,
+    ) -> bool {
+        let mut changed = false;
+        let palette = ThemeSet::Classic.palette(false);
+        let mut output = ctx.run_ui(raw_input(time, events), |ui| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ui, |ui| {
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(500.0, 400.0),
+                        egui::Layout::top_down(egui::Align::LEFT),
+                        |ui| {
+                            ui.set_width(500.0);
+                            changed = slider(
+                                ui,
+                                &palette,
+                                "Text size",
+                                value,
+                                80.0,
+                                140.0,
+                                1.0,
+                                5.0,
+                                "%",
+                                true,
+                            );
+                        },
+                    );
+                });
+        });
+        output.textures_delta.clear();
+        changed
+    }
+
+    fn click_at(
+        ctx: &egui::Context,
+        state: &mut ZoomSliderState,
+        value: &mut f32,
+        pos: Pos2,
+        start_time: f64,
+    ) -> bool {
+        let y = pos.y;
+        let _ = run_zoom_frame(ctx, start_time - 0.05, Vec::new(), state, value);
+        let pressed = run_zoom_frame(
+            ctx,
+            start_time,
+            vec![egui::Event::PointerMoved(pos), pointer(pos, true)],
+            state,
+            value,
+        );
+        let released = run_zoom_frame(
+            ctx,
+            start_time + 0.02,
+            vec![pointer(Pos2::new(pos.x, y), false)],
+            state,
+            value,
+        );
+        pressed || released
+    }
+
     #[test]
-    fn zoom_slider_detaches_pins_and_reglues() {
+    fn zoom_slider_drag_is_continuous_in_one_percent_steps() {
         let ctx = egui::Context::default();
         let mut state = ZoomSliderState::default();
         let mut value = 100.0f32;
-        // Track spans x = 244..518 inside the 500-wide row at (100, 100).
-        let press_pos = Pos2::new(281.0, 17.0);
-        // Warm-up frame registers the widget rect for hit testing.
-        let _ = run_frame(
-            &ctx,
-            -0.1,
-            vec![egui::Event::PointerMoved(press_pos)],
-            &mut state,
-            &mut value,
-        );
-        let changed = run_frame(
+        let _ = run_zoom_frame(&ctx, -0.1, Vec::new(), &mut state, &mut value);
+        let press = Pos2::new(zoom_track_x(125.0), 17.0);
+        let changed = run_zoom_frame(
             &ctx,
             0.0,
-            vec![
-                egui::Event::PointerMoved(press_pos),
-                pointer(press_pos, true),
-            ],
+            vec![egui::Event::PointerMoved(press), pointer(press, true)],
             &mut state,
             &mut value,
         );
         assert!(changed);
-        assert!((value - 125.0).abs() < 0.01, "value jumped to {value}");
+        assert!((value - 125.0).abs() < 0.01, "click snapped to {value}");
         assert!(state.dragging);
-        assert!(state.is_active());
 
-        // GUI scales live (zoom 1.25). The pointer stays at the same physical
-        // spot, which is 381 / 1.25 logical points in the new frame. The island
-        // stays pinned, so the value must stay 125%.
-        ctx.set_zoom_factor(1.25);
-        let scaled_pointer = Pos2::new(281.0 / 1.25, 17.0 / 1.25);
-        let _ = run_frame(
+        // Drag two percent to the right in consecutive frames.
+        for (time, target) in [(0.02, 126.0), (0.04, 127.0)] {
+            let pos = Pos2::new(zoom_track_x(target), 17.0);
+            let changed = run_zoom_frame(
+                &ctx,
+                time,
+                vec![egui::Event::PointerMoved(pos)],
+                &mut state,
+                &mut value,
+            );
+            assert!(changed);
+            assert!(
+                (value - target).abs() < 0.01,
+                "expected {target}, got {value}"
+            );
+        }
+        let _ = run_zoom_frame(
             &ctx,
-            0.05,
-            vec![egui::Event::PointerMoved(scaled_pointer)],
-            &mut state,
-            &mut value,
-        );
-        assert!(state.dragging);
-        assert!(
-            (value - 125.0).abs() < 0.5,
-            "pinned value drifted to {value}"
-        );
-        assert!(state.start_row.is_some());
-
-        // Release: island enters release/settle phase, then clears.
-        let _ = run_frame(
-            &ctx,
-            0.10,
-            vec![pointer(scaled_pointer, false)],
+            0.06,
+            vec![pointer(Pos2::new(zoom_track_x(127.0), 17.0), false)],
             &mut state,
             &mut value,
         );
         assert!(!state.dragging);
-        assert!(state.release_at.is_some());
-        let _ = run_frame(&ctx, 0.40, Vec::new(), &mut state, &mut value);
-        assert!(!state.is_active(), "settle animation should finish");
-        assert!((value - 125.0).abs() < 0.5);
+        let _ = run_zoom_frame(&ctx, 1.0, Vec::new(), &mut state, &mut value);
+        assert!(!state.is_active());
+        assert!((value - 127.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn zoom_slider_drag_stays_pinned_across_live_zoom_changes() {
+        for (start_value, zoom_factor) in [(125.0f32, 1.25f32), (90.0f32, 0.9f32)] {
+            let ctx = egui::Context::default();
+            let mut state = ZoomSliderState::default();
+            let mut value = 100.0f32;
+            let _ = run_zoom_frame(&ctx, -0.1, Vec::new(), &mut state, &mut value);
+            let press_phys = Pos2::new(zoom_track_x(start_value), 17.0);
+            let changed = run_zoom_frame(
+                &ctx,
+                0.0,
+                vec![
+                    egui::Event::PointerMoved(press_phys),
+                    pointer(press_phys, true),
+                ],
+                &mut state,
+                &mut value,
+            );
+            assert!(changed);
+            assert!((value - start_value).abs() < 0.01);
+            assert!(state.dragging);
+
+            // The GUI zooms live after the press. Stale cursor events are still
+            // in pre-zoom logical points (the same physical spot); the pinned
+            // drag value must not drift or run away to 75/175.
+            let _ = run_zoom_frame(
+                &ctx,
+                0.02,
+                vec![egui::Event::PointerMoved(press_phys)],
+                &mut state,
+                &mut value,
+            );
+            ctx.set_zoom_factor(zoom_factor);
+            for step in 0..6 {
+                let _ = run_zoom_frame(
+                    &ctx,
+                    0.04 + step as f64 * 0.02,
+                    Vec::new(),
+                    &mut state,
+                    &mut value,
+                );
+                assert!(
+                    (value - start_value).abs() < 0.01,
+                    "pinned value drifted from {start_value} to {value} at step {step}"
+                );
+                assert!(state.dragging);
+            }
+
+            // Moving the physical cursor after zoom is interpreted with the
+            // new points-per-point and still tracks the rail.
+            let target = 130.0f32;
+            let ppp = ctx.pixels_per_point();
+            let physical_x = zoom_track_x(target) * 1.0;
+            let logical = Pos2::new(physical_x / ppp, 17.0 / ppp);
+            let _ = run_zoom_frame(
+                &ctx,
+                0.2,
+                vec![egui::Event::PointerMoved(logical)],
+                &mut state,
+                &mut value,
+            );
+            assert!(
+                (value - target).abs() < 0.6,
+                "expected about {target}, got {value}"
+            );
+            let release = Pos2::new(physical_x / ppp, 17.0 / ppp);
+            let _ = run_zoom_frame(
+                &ctx,
+                0.22,
+                vec![pointer(release, false)],
+                &mut state,
+                &mut value,
+            );
+            assert!(!state.dragging);
+            let _ = run_zoom_frame(&ctx, 1.5, Vec::new(), &mut state, &mut value);
+            assert!(!state.is_active());
+        }
+    }
+
+    #[test]
+    fn zoom_slider_has_minus_value_plus_step_buttons() {
+        let (_, _, controls) = scale_row_layout(row_rect(), 1.0);
+        let ctx = egui::Context::default();
+        let mut state = ZoomSliderState::default();
+        let mut value = 100.0f32;
+        let changed = click_at(&ctx, &mut state, &mut value, controls.minus.center(), 0.0);
+        assert!(changed);
+        assert!((value - 95.0).abs() < 0.01, "minus gave {value}");
+        assert!(!state.is_active());
+        let changed = click_at(&ctx, &mut state, &mut value, controls.plus.center(), 1.0);
+        assert!(changed);
+        assert!((value - 100.0).abs() < 0.01, "plus gave {value}");
+        // The value badge sits between minus and plus.
+        assert!(controls.minus.max.x < controls.value.min.x);
+        assert!(controls.value.max.x < controls.plus.min.x);
     }
 
     #[test]
@@ -2196,8 +2634,9 @@ mod zoom_tests {
         let ctx = egui::Context::default();
         let mut state = ZoomSliderState::default();
         let mut value = 100.0f32;
+        let _ = run_zoom_frame(&ctx, -0.05, Vec::new(), &mut state, &mut value);
         let label_pos = Pos2::new(30.0, 17.0);
-        let changed = run_frame(
+        let changed = run_zoom_frame(
             &ctx,
             0.0,
             vec![
@@ -2210,5 +2649,65 @@ mod zoom_tests {
         assert!(!changed);
         assert!(!state.is_active());
         assert!((value - 100.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn text_slider_has_step_buttons_and_fine_drag() {
+        let (_, _, controls) = scale_row_layout(row_rect(), 1.0);
+        let ctx = egui::Context::default();
+        let mut value = 100.0f32;
+        let _ = run_text_frame(&ctx, -0.05, Vec::new(), &mut value);
+        let minus = controls.minus.center();
+        let _ = run_text_frame(
+            &ctx,
+            -0.02,
+            vec![egui::Event::PointerMoved(minus)],
+            &mut value,
+        );
+        let _ = run_text_frame(
+            &ctx,
+            0.0,
+            vec![egui::Event::PointerMoved(minus), pointer(minus, true)],
+            &mut value,
+        );
+        let changed = run_text_frame(&ctx, 0.02, vec![pointer(minus, false)], &mut value);
+        assert!(changed);
+        assert!((value - 95.0).abs() < 0.01, "minus gave {value}");
+
+        let plus = controls.plus.center();
+        let _ = run_text_frame(
+            &ctx,
+            0.04,
+            vec![egui::Event::PointerMoved(plus)],
+            &mut value,
+        );
+        let _ = run_text_frame(
+            &ctx,
+            0.06,
+            vec![egui::Event::PointerMoved(plus), pointer(plus, true)],
+            &mut value,
+        );
+        let changed = run_text_frame(&ctx, 0.08, vec![pointer(plus, false)], &mut value);
+        assert!(changed);
+        assert!((value - 100.0).abs() < 0.01, "plus gave {value}");
+
+        // Rail drag moves in 1% steps.
+        let press = Pos2::new(text_track_x(110.0), 17.0);
+        let _ = run_text_frame(
+            &ctx,
+            0.10,
+            vec![egui::Event::PointerMoved(press), pointer(press, true)],
+            &mut value,
+        );
+        assert!((value - 110.0).abs() < 0.01, "rail gave {value}");
+        let moved = Pos2::new(text_track_x(111.0), 17.0);
+        let changed = run_text_frame(
+            &ctx,
+            0.12,
+            vec![egui::Event::PointerMoved(moved)],
+            &mut value,
+        );
+        assert!(changed);
+        assert!((value - 111.0).abs() < 0.01, "drag gave {value}");
     }
 }

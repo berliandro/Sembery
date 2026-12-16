@@ -2,7 +2,21 @@
 
 All notable changes to Sembery are recorded here. Versions match the workspace version in `Cargo.toml` and the GitHub Release tag.
 
-## 1.5.0 — 2026-12-16
+## 1.6.0 – 2026-12-16
+
+### Interface and text scale controls
+- Fixed interface zoom jumping between the 75% and 175% limits while dragging or clicking the slider. Drag positions and pinned slider geometry are now tracked in physical pixels, so live zoom changes cannot feed stale logical pointer coordinates back into the value. Pressing the rail at 125% now holds 125% steadily instead of racing to an extreme.
+- Interface zoom follows the slider continuously in 1% steps (75–175%); preferences sanitize to 0.01 instead of 0.05. Text size also uses 1% slider steps (80–140%).
+- Added minus / value / plus step controls beside both **Interface zoom** and **Text size** (minus left, plus right; 5% button steps), and on the other Settings sliders through the shared widget. The detached-island drag/pin/settle interaction is retained.
+
+### Theme transition: real two-sided UI triangles
+- Replaced the post-theme flat-colour overlay with a real UI transition. On a theme change the app captures the outgoing interface and then the incoming interface as full-window textures, then slices them into individual triangles that flip in place from the top-right corner: the front face is the outgoing UI's slice of each region and the back face is the incoming UI's slice of the same region; flipped triangles glue back into the seamless new-theme UI.
+- Order corrected: the old UI stays visible until its triangles flip over to the new theme; the theme swap is the flip itself rather than happening before the effect. Input remains live throughout: the overlay is paint-only on the Tooltip layer and any pointer press or key press finishes it immediately so the live UI is visible.
+- Optimized drawing: one textured mesh for the old base/front faces and one for the new back/completed slices (two draw calls), grid sized from physical pixels with capacity reserved up front, no per-frame window resizing.
+- Animation-level scaling: Off switches instantly; Minimal (0.12 s) and Balanced (0.20 s) crossfade; Dynamic (0.60 s) flips coarse 64 px triangles; Exaggerated (0.85 s) flips the full fine-grained 32 px individual-triangle UI. Speed multiplier applies to all transition durations. `--flip-preview <theme>:<progress>` now previews the real textured transition.
+- Updated Settings > Motion descriptions and Indonesian dictionary entries; dictionary now 552 entries. New widget and motion tests cover the physical-pixel zoom drag, step buttons, both transition mesh types and level scaling (`pls-gui` 31 tests).
+
+## 1.5.0 – 2026-12-16
 
 ### Phase 1: invite-gated distribution
 - Public release assets no longer contain plain runnable apps or a plain zip. A release now publishes:

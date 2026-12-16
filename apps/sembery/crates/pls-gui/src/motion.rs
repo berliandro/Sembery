@@ -7,10 +7,10 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
-use eframe::egui::{self, Color32, Id, Mesh, Painter, Pos2, Rect, Shape, Ui};
+use eframe::egui::{
+    self, Color32, Id, Mesh, Painter, Pos2, Rect, Shape, TextureHandle, TextureId, Ui,
+};
 use serde::{Deserialize, Serialize};
-
-use crate::theme::{Palette, ThemeSet};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -57,17 +57,15 @@ impl AnimationLevel {
     pub fn description(self) -> &'static str {
         match self {
             AnimationLevel::Off => "No motion at all. Also honours reduce-motion preferences.",
-            AnimationLevel::Minimal => {
-                "Quick 50-100 ms fades only; no sliding, scaling or theme sweep."
-            }
+            AnimationLevel::Minimal => "Quick crossfades only; no sliding, scaling or tile flips.",
             AnimationLevel::Balanced => {
-                "The default: short fades and slides for buttons, views and dialogs, opening and closing."
+                "The default: short fades and slides for buttons, views and dialogs, opening and closing, plus a quick theme crossfade."
             }
             AnimationLevel::Dynamic => {
-                "Springier feedback, slightly longer transitions and more pronounced dialog motion."
+                "Springier feedback, slightly longer transitions and a coarse triangle tile-flip theme change."
             }
             AnimationLevel::Exaggerated => {
-                "Everything in Dynamic plus stronger feedback and the flipping-tile theme transition."
+                "Everything in Dynamic plus the full individual-triangle UI flip theme transition."
             }
         }
     }
@@ -133,10 +131,6 @@ impl AnimationLevel {
             AnimationLevel::Balanced | AnimationLevel::Dynamic => egui::emath::easing::cubic_out,
             AnimationLevel::Exaggerated => egui::emath::easing::exponential_out,
         }
-    }
-
-    pub fn show_theme_flip(self) -> bool {
-        self == AnimationLevel::Exaggerated
     }
 }
 
@@ -231,56 +225,61 @@ pub fn tween_bool(ui: &Ui, id: Id, value: bool) -> f32 {
         .animate_bool_with_time_and_easing(id, value, seconds, level().easing())
 }
 
-/// Active theme-change sweep (Exaggerated level only).
-#[derive(Clone, Copy, Debug)]
-pub struct ThemeFlip {
-    pub from: ThemeSet,
-    pub started: f64,
+/// Visual style of the theme change. Lower animation levels simplify the
+/// effect; Exaggerated uses the full fine-grained individual-triangle UI flip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThemeTransitionKind {
+    Crossfade,
+    TriangleFlip { cell_px: u32 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ThemeTransitionPlan {
+    pub kind: ThemeTransitionKind,
     pub duration: f32,
 }
 
-impl ThemeFlip {
-    pub fn start(from: ThemeSet, now: f64, level: AnimationLevel, speed: f32) -> Option<Self> {
-        if !level.show_theme_flip() || level == AnimationLevel::Off {
-            return None;
-        }
-        let duration = 0.85 / speed.clamp(0.5, 1.5);
-        Some(Self {
-            from,
-            started: now,
-            duration,
+impl ThemeTransitionPlan {
+    pub fn progress(&self, started: f64, now: f64) -> f32 {
+        (((now - started) as f32) / self.duration.max(0.01)).clamp(0.0, 1.0)
+    }
+
+    pub fn finished(&self, started: f64, now: f64) -> bool {
+        now - started >= f64::from(self.duration)
+    }
+}
+
+impl AnimationLevel {
+    /// Theme-change effect for this level. Off switches instantly; Minimal and
+    /// Balanced crossfade; Dynamic flips coarse triangles; Exaggerated flips
+    /// fine individual triangles showing the actual outgoing/incoming UI.
+    pub fn theme_transition_plan(self, speed: f32) -> Option<ThemeTransitionPlan> {
+        let (kind, base_seconds) = match self {
+            AnimationLevel::Off => return None,
+            AnimationLevel::Minimal => (ThemeTransitionKind::Crossfade, 0.12),
+            AnimationLevel::Balanced => (ThemeTransitionKind::Crossfade, 0.20),
+            AnimationLevel::Dynamic => (
+                ThemeTransitionKind::TriangleFlip {
+                    cell_px: COARSE_FLIP_CELL_PX,
+                },
+                0.60,
+            ),
+            AnimationLevel::Exaggerated => (
+                ThemeTransitionKind::TriangleFlip {
+                    cell_px: FINE_FLIP_CELL_PX,
+                },
+                0.85,
+            ),
+        };
+        Some(ThemeTransitionPlan {
+            kind,
+            duration: base_seconds / speed.clamp(0.5, 1.5),
         })
     }
-
-    pub fn progress(&self, now: f64) -> f32 {
-        (((now - self.started) as f32) / self.duration.max(0.1)).clamp(0.0, 1.0)
-    }
-
-    pub fn finished(&self, now: f64) -> bool {
-        now - self.started >= f64::from(self.duration)
-    }
 }
 
-fn mix_color(a: Color32, b: Color32, t: f32) -> Color32 {
-    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t.clamp(0.0, 1.0)).round() as u8;
-    Color32::from_rgba_unmultiplied(
-        f(a.r(), b.r()),
-        f(a.g(), b.g()),
-        f(a.b(), b.b()),
-        f(a.a(), b.a()),
-    )
-}
-
-/// Blends RGB toward `target` while keeping `base`'s alpha.
-fn tint_color(base: Color32, target: Color32, t: f32) -> Color32 {
-    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t.clamp(0.0, 1.0)).round() as u8;
-    Color32::from_rgba_unmultiplied(
-        f(base.r(), target.r()),
-        f(base.g(), target.g()),
-        f(base.b(), target.b()),
-        base.a(),
-    )
-}
+pub const FINE_FLIP_CELL_PX: u32 = 32;
+pub const COARSE_FLIP_CELL_PX: u32 = 64;
 
 fn tile_hash(col: usize, row: usize) -> u32 {
     let mut value = (col as u32).wrapping_mul(0x9E37_79B9) ^ (row as u32).wrapping_mul(0x85EB_CA6B);
@@ -289,156 +288,192 @@ fn tile_hash(col: usize, row: usize) -> u32 {
     value ^ (value >> 12)
 }
 
-fn old_tile_color(p: &Palette, hash: u32) -> Color32 {
-    let colors = [
-        p.bg,
-        p.surface,
-        p.surface_container,
-        p.surface_high,
-        p.primary_container,
-        p.secondary_container,
-    ];
-    let first = colors[(hash as usize) % colors.len()];
-    let second = colors[((hash >> 8) as usize + 1) % colors.len()];
-    mix_color(first, second, 0.35)
+fn full_uv() -> Rect {
+    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0))
 }
 
-fn new_tile_color(p: &Palette, hash: u32, alpha: u8) -> Color32 {
-    let colors = [p.primary, p.secondary, p.primary_container, p.surface_high];
-    let base = colors[(hash as usize) % colors.len()];
-    Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), alpha)
-}
-
-/// Builds the single-mesh overlay for the theme sweep at normalized `progress`.
-/// Tiles are triangles in a grid sized from physical screen pixels (logical
-/// size times GUI scale) so the effect stays proportionate on high-DPI screens.
-pub fn theme_flip_mesh(
-    rect: Rect,
-    from: ThemeSet,
-    to: ThemeSet,
-    progress: f32,
-    high_contrast: bool,
-    pixels_per_point: f32,
-) -> Mesh {
-    let mut mesh = Mesh::default();
-    let progress = progress.clamp(0.0, 1.0);
-    if progress <= 0.0 || progress >= 1.0 || rect.width() <= 1.0 || rect.height() <= 1.0 {
-        return mesh;
-    }
+fn flip_grid(rect: Rect, pixels_per_point: f32, cell_px: u32) -> (usize, usize) {
     let ppp = pixels_per_point.max(0.5);
     let physical_w = rect.width() * ppp;
     let physical_h = rect.height() * ppp;
-    let cols = ((physical_w / 32.0).round() as usize).clamp(14, 72);
-    let rows = ((physical_h / 32.0).round() as usize).clamp(10, 48);
-    let cell_w = rect.width() / cols as f32;
-    let cell_h = rect.height() / rows as f32;
-    let old_palette = from.palette(high_contrast);
-    let new_palette = to.palette(high_contrast);
-    // Non-blocking wavefront: each small triangle flips in place for only 18%
-    // of the timeline; stagger 82% across the diagonal from the top-right
-    // corner. Tiles before or after their flip are not drawn, so only a narrow
-    // band (roughly a fifth of the screen at any moment) is covered and the
-    // interface underneath stays visible and interactive throughout.
-    let stagger_span = 0.82;
-    let flip_span = 1.0 - stagger_span;
-    mesh.reserve_vertices(cols * rows * 6);
-    mesh.reserve_triangles(cols * rows * 2);
-    for row in 0..rows {
-        for col in 0..cols {
-            let left = rect.left() + col as f32 * cell_w;
-            let right = left + cell_w;
-            let top = rect.top() + row as f32 * cell_h;
-            let bottom = top + cell_h;
-            let a = Pos2::new(left, top);
-            let b = Pos2::new(right, top);
-            let c = Pos2::new(right, bottom);
-            let d = Pos2::new(left, bottom);
-            let triangles = if (col + row) % 2 == 0 {
-                [[a, b, c], [a, c, d]]
-            } else {
-                [[a, b, d], [b, c, d]]
-            };
-            for (triangle_index, triangle) in triangles.iter().enumerate() {
-                let cx = (triangle[0].x + triangle[1].x + triangle[2].x) / 3.0;
-                let cy = (triangle[0].y + triangle[1].y + triangle[2].y) / 3.0;
-                let nx = ((cx - rect.left()) / rect.width()).clamp(0.0, 1.0);
-                let ny = ((cy - rect.top()) / rect.height()).clamp(0.0, 1.0);
-                // Spread from the top-right corner across the window.
-                let distance = ((1.0 - nx) * 0.62 + ny * 0.38).clamp(0.0, 1.0);
-                let hash = tile_hash(col * 2 + triangle_index, row);
-                let jitter = ((hash % 100) as f32 / 100.0 - 0.5) * 0.025;
-                let start = (distance * stagger_span + jitter).max(0.0);
-                let local = (progress - start) / flip_span;
-                if local <= 0.0 || local >= 1.0 {
-                    continue;
+    let cell_px = cell_px.max(8) as f32;
+    let cols = ((physical_w / cell_px).round() as usize).clamp(8, 72);
+    let rows = ((physical_h / cell_px).round() as usize).clamp(6, 48);
+    (cols, rows)
+}
+
+fn push_textured_triangle(
+    mesh: &mut Mesh,
+    triangle: [Pos2; 3],
+    rect: Rect,
+    y_scale: f32,
+    shade: f32,
+) {
+    let center_y = (triangle[0].y + triangle[1].y + triangle[2].y) / 3.0;
+    let gray = (shade.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let color = Color32::from_gray(gray);
+    let base = mesh.vertices.len() as u32;
+    for vertex in triangle {
+        let flipped_y = center_y + (vertex.y - center_y) * y_scale;
+        let u = ((vertex.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
+        let v = ((vertex.y - rect.top()) / rect.height()).clamp(0.0, 1.0);
+        mesh.vertices.push(egui::epaint::Vertex {
+            pos: Pos2::new(vertex.x, flipped_y),
+            uv: Pos2::new(u, v),
+            color,
+        });
+    }
+    mesh.indices.extend_from_slice(&[base, base + 1, base + 2]);
+}
+
+/// Two textured meshes that paint the outgoing UI (`old`) and the incoming UI
+/// (`new`) during a theme change. Both are single-draw textured meshes.
+#[derive(Default)]
+pub struct ThemeTransitionMeshes {
+    pub old: Mesh,
+    pub new: Mesh,
+}
+
+impl ThemeTransitionMeshes {
+    /// Builds the overlay for `progress` 0..1. For the triangle flip, the old
+    /// mesh holds a full old-UI base quad plus the compressed front faces of
+    /// triangles currently turning over; the new mesh holds compressed back
+    /// faces plus every already-flipped triangle's slice of the new UI so the
+    /// pieces glue seamlessly back into the incoming theme.
+    pub fn build(
+        &mut self,
+        rect: Rect,
+        plan: ThemeTransitionPlan,
+        progress: f32,
+        pixels_per_point: f32,
+        old_texture: TextureId,
+        new_texture: TextureId,
+    ) {
+        self.old = Mesh::default();
+        self.new = Mesh::default();
+        self.old.texture_id = old_texture;
+        self.new.texture_id = new_texture;
+        if rect.width() <= 1.0 || rect.height() <= 1.0 {
+            return;
+        }
+        let progress = progress.clamp(0.0, 1.0);
+        match plan.kind {
+            ThemeTransitionKind::Crossfade => {
+                self.old.add_rect_with_uv(rect, full_uv(), Color32::WHITE);
+                let alpha = (progress * 255.0).round() as u8;
+                if alpha > 0 {
+                    self.new.add_rect_with_uv(
+                        rect,
+                        full_uv(),
+                        Color32::from_rgba_unmultiplied(255, 255, 255, alpha),
+                    );
                 }
-                let scale_y = (1.0 - 2.0 * local).abs().max(0.045);
-                let (base, light, dark) = if local < 0.5 {
-                    // Front face: a small patch of the current (outgoing) theme.
-                    let base = old_tile_color(&old_palette, hash);
-                    (
-                        base,
-                        tint_color(base, Color32::WHITE, 0.08),
-                        tint_color(base, Color32::BLACK, 0.07),
-                    )
-                } else {
-                    // Back face: a small patch of the newly selected theme,
-                    // fading out at the end of the flip to settle into the UI.
-                    let phase = (local - 0.5) * 2.0;
-                    let alpha = if phase <= 0.62 {
-                        235
-                    } else {
-                        (((1.0 - phase) / 0.38) * 235.0).round().clamp(0.0, 235.0) as u8
-                    };
-                    if alpha == 0 {
-                        continue;
+            }
+            ThemeTransitionKind::TriangleFlip { cell_px } => {
+                let (cols, rows) = flip_grid(rect, pixels_per_point, cell_px);
+                let cell_w = rect.width() / cols as f32;
+                let cell_h = rect.height() / rows as f32;
+                self.old.add_rect_with_uv(rect, full_uv(), Color32::WHITE);
+                self.old.reserve_vertices(cols * rows * 3);
+                self.new.reserve_vertices(cols * rows * 6);
+                self.new.reserve_triangles(cols * rows * 2);
+                // Each triangle flips in place for 18% of the timeline; the
+                // stagger spreads the flip diagonally from the top-right
+                // corner across the other 82%.
+                let stagger_span = 0.82_f32;
+                let flip_span = 1.0 - stagger_span;
+                for row in 0..rows {
+                    for col in 0..cols {
+                        let left = rect.left() + col as f32 * cell_w;
+                        let right = left + cell_w;
+                        let top = rect.top() + row as f32 * cell_h;
+                        let bottom = top + cell_h;
+                        let a = Pos2::new(left, top);
+                        let b = Pos2::new(right, top);
+                        let c = Pos2::new(right, bottom);
+                        let d = Pos2::new(left, bottom);
+                        let triangles = if (col + row) % 2 == 0 {
+                            [[a, b, c], [a, c, d]]
+                        } else {
+                            [[a, b, d], [b, c, d]]
+                        };
+                        for (triangle_index, triangle) in triangles.iter().enumerate() {
+                            let cx = (triangle[0].x + triangle[1].x + triangle[2].x) / 3.0;
+                            let cy = (triangle[0].y + triangle[1].y + triangle[2].y) / 3.0;
+                            let nx = ((cx - rect.left()) / rect.width()).clamp(0.0, 1.0);
+                            let ny = ((cy - rect.top()) / rect.height()).clamp(0.0, 1.0);
+                            let distance = ((1.0 - nx) * 0.62 + ny * 0.38).clamp(0.0, 1.0);
+                            let hash = tile_hash(col * 2 + triangle_index, row);
+                            let jitter = ((hash % 100) as f32 / 100.0 - 0.5) * 0.025;
+                            let start = (distance * stagger_span + jitter).max(0.0);
+                            let local = (progress - start) / flip_span;
+                            if local <= 0.0 {
+                                // Not started: the old-UI base quad shows through.
+                                continue;
+                            }
+                            if local >= 1.0 {
+                                // Finished: glue the new UI slice in place.
+                                push_textured_triangle(&mut self.new, *triangle, rect, 1.0, 1.0);
+                                continue;
+                            }
+                            let edge = (1.0 - 2.0 * local).abs();
+                            let scale_y = edge.max(0.045);
+                            let shade = 0.80 + 0.20 * edge;
+                            // Front face = outgoing UI slice while turning away;
+                            // back face = incoming UI slice while turning in.
+                            if local < 0.5 {
+                                push_textured_triangle(
+                                    &mut self.old,
+                                    *triangle,
+                                    rect,
+                                    scale_y,
+                                    shade,
+                                );
+                            } else {
+                                push_textured_triangle(
+                                    &mut self.new,
+                                    *triangle,
+                                    rect,
+                                    scale_y,
+                                    shade,
+                                );
+                            }
+                        }
                     }
-                    let base = new_tile_color(&new_palette, hash, alpha);
-                    (
-                        base,
-                        tint_color(base, Color32::WHITE, 0.16),
-                        tint_color(base, Color32::BLACK, 0.08),
-                    )
-                };
-                let center = Pos2::new(cx, cy);
-                for vertex in triangle {
-                    let flipped = Pos2::new(vertex.x, center.y + (vertex.y - center.y) * scale_y);
-                    let color = if vertex.y < cy - 0.5 {
-                        light
-                    } else if vertex.y > cy + 0.5 {
-                        dark
-                    } else {
-                        base
-                    };
-                    mesh.colored_vertex(flipped, color);
                 }
-                let base_index = mesh.vertices.len() as u32 - 3;
-                mesh.add_triangle(base_index, base_index + 1, base_index + 2);
             }
         }
     }
-    mesh
 }
 
-/// Paints the flip-tile sweep overlay; returns `true` if more frames are needed.
-pub fn paint_theme_flip(
+/// Paints the theme-transition overlay for `progress`. Crossfade draws the old
+/// UI and blends the new UI on top; the triangle flip draws the textured old
+/// base + front faces and the textured new slices as two draw calls.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_theme_transition(
     painter: &Painter,
     rect: Rect,
-    from: ThemeSet,
-    to: ThemeSet,
+    plan: ThemeTransitionPlan,
     progress: f32,
-    high_contrast: bool,
     pixels_per_point: f32,
-) -> bool {
-    if progress >= 1.0 {
-        return false;
+    old_texture: &TextureHandle,
+    new_texture: &TextureHandle,
+) {
+    let mut meshes = ThemeTransitionMeshes::default();
+    meshes.build(
+        rect,
+        plan,
+        progress,
+        pixels_per_point,
+        old_texture.id(),
+        new_texture.id(),
+    );
+    if !meshes.old.is_empty() {
+        painter.add(Shape::mesh(meshes.old));
     }
-    let mesh = theme_flip_mesh(rect, from, to, progress, high_contrast, pixels_per_point);
-    if mesh.is_empty() {
-        return false;
+    if !meshes.new.is_empty() {
+        painter.add(Shape::mesh(meshes.new));
     }
-    painter.add(Shape::mesh(mesh));
-    true
 }
 
 #[cfg(test)]
@@ -469,8 +504,6 @@ mod tests {
             .map(|level| level.dialog_seconds())
             .collect();
         assert!(times.windows(2).all(|pair| pair[0] < pair[1]));
-        assert!(AnimationLevel::Exaggerated.show_theme_flip());
-        assert!(!AnimationLevel::Dynamic.show_theme_flip());
     }
 
     #[test]
@@ -491,62 +524,175 @@ mod tests {
     }
 
     #[test]
-    fn theme_flip_mesh_spans_then_clears() {
-        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(1440.0, 920.0));
-        let start = theme_flip_mesh(
-            rect,
-            ThemeSet::Classic,
-            ThemeSet::Nightfall,
-            0.0,
-            false,
-            1.5,
+    fn animation_levels_scale_theme_transitions() {
+        assert!(AnimationLevel::Off.theme_transition_plan(1.0).is_none());
+        assert_eq!(
+            AnimationLevel::Minimal
+                .theme_transition_plan(1.0)
+                .unwrap()
+                .kind,
+            ThemeTransitionKind::Crossfade
         );
-        let early = theme_flip_mesh(
-            rect,
-            ThemeSet::Classic,
-            ThemeSet::Nightfall,
-            0.16,
-            false,
-            1.5,
+        assert_eq!(
+            AnimationLevel::Balanced
+                .theme_transition_plan(1.0)
+                .unwrap()
+                .kind,
+            ThemeTransitionKind::Crossfade
         );
-        let mid = theme_flip_mesh(
-            rect,
-            ThemeSet::Classic,
-            ThemeSet::Nightfall,
-            0.38,
-            false,
-            1.5,
+        assert_eq!(
+            AnimationLevel::Dynamic
+                .theme_transition_plan(1.0)
+                .unwrap()
+                .kind,
+            ThemeTransitionKind::TriangleFlip {
+                cell_px: COARSE_FLIP_CELL_PX
+            }
         );
-        let end = theme_flip_mesh(
-            rect,
-            ThemeSet::Classic,
-            ThemeSet::Nightfall,
-            1.0,
-            false,
-            1.5,
+        assert_eq!(
+            AnimationLevel::Exaggerated
+                .theme_transition_plan(1.0)
+                .unwrap()
+                .kind,
+            ThemeTransitionKind::TriangleFlip {
+                cell_px: FINE_FLIP_CELL_PX
+            }
         );
-        assert!(start.is_empty(), "nothing is drawn before the wave starts");
-        assert!(!early.is_empty());
-        assert!(!mid.is_empty());
-        assert!(end.is_empty(), "nothing is drawn after the wave clears");
-        // The mesh must stay light enough for a single draw call per frame.
-        assert!(mid.vertices.len() <= 72 * 48 * 6);
-        // Only a narrow wavefront band of tiles is emitted, not the full screen.
-        assert!(mid.vertices.len() < 72 * 48 * 6 / 2);
-        // Higher GUI scale changes tile grid density but still fills the wave.
-        let scaled = theme_flip_mesh(rect, ThemeSet::Aurora, ThemeSet::Sage, 0.30, true, 2.5);
-        assert!(!scaled.is_empty());
+        let base = AnimationLevel::Exaggerated
+            .theme_transition_plan(1.0)
+            .unwrap();
+        let fast = AnimationLevel::Exaggerated
+            .theme_transition_plan(1.5)
+            .unwrap();
+        let slow = AnimationLevel::Exaggerated
+            .theme_transition_plan(0.5)
+            .unwrap();
+        assert!(fast.duration < base.duration);
+        assert!(slow.duration > base.duration);
+        assert!(!base.finished(10.0, 10.5));
+        assert!(base.finished(10.0, 11.0));
+        assert!((base.progress(10.0, 10.425) - 0.5).abs() < 0.01);
     }
 
     #[test]
-    fn theme_flip_starts_only_at_exaggerated_level() {
-        let flip = ThemeFlip::start(ThemeSet::Classic, 10.0, AnimationLevel::Exaggerated, 1.0)
-            .expect("exaggerated should start a flip");
-        assert!((flip.progress(10.0) - 0.0).abs() < 0.001);
-        assert!(!flip.finished(10.0));
-        assert!(!flip.finished(10.5));
-        assert!(flip.finished(11.0));
-        assert!(ThemeFlip::start(ThemeSet::Classic, 0.0, AnimationLevel::Dynamic, 1.0).is_none());
-        assert!(ThemeFlip::start(ThemeSet::Classic, 0.0, AnimationLevel::Off, 1.0).is_none());
+    fn crossfade_meshes_blend_old_and_new_ui_textures() {
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let plan = AnimationLevel::Balanced.theme_transition_plan(1.0).unwrap();
+        let old_tex = TextureId::Managed(1);
+        let new_tex = TextureId::Managed(2);
+        let mut meshes = ThemeTransitionMeshes::default();
+        meshes.build(rect, plan, 0.0, 1.0, old_tex, new_tex);
+        assert_eq!(meshes.old.texture_id, old_tex);
+        assert_eq!(meshes.old.vertices.len(), 4);
+        assert!(meshes.new.is_empty(), "new UI starts fully transparent");
+        meshes.build(rect, plan, 0.5, 1.0, old_tex, new_tex);
+        assert_eq!(meshes.new.texture_id, new_tex);
+        assert_eq!(meshes.new.vertices.len(), 4);
+        let alpha = meshes.new.vertices[0].color.a();
+        assert!((alpha as i32 - 128).abs() <= 2, "alpha was {alpha}");
+        meshes.build(rect, plan, 1.0, 1.0, old_tex, new_tex);
+        assert_eq!(meshes.new.vertices[0].color.a(), 255);
+    }
+
+    #[test]
+    fn triangle_flip_meshes_use_textured_ui_slices_and_glue_back() {
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(1440.0, 920.0));
+        let plan = AnimationLevel::Exaggerated
+            .theme_transition_plan(1.0)
+            .unwrap();
+        let old_tex = TextureId::Managed(1);
+        let new_tex = TextureId::Managed(2);
+        let ppp = 1.5;
+        let (cols, rows) = flip_grid(rect, ppp, FINE_FLIP_CELL_PX);
+        let mut meshes = ThemeTransitionMeshes::default();
+
+        meshes.build(rect, plan, 0.0, ppp, old_tex, new_tex);
+        assert_eq!(meshes.old.texture_id, old_tex);
+        assert_eq!(meshes.old.vertices.len(), 4, "progress 0 is the old UI");
+        assert!(meshes.new.is_empty());
+
+        let early_progress = 0.16;
+        meshes.build(rect, plan, early_progress, ppp, old_tex, new_tex);
+        assert_eq!(meshes.new.texture_id, new_tex);
+        assert!(
+            meshes.old.vertices.len() > 4,
+            "front faces are compressed old-UI slices"
+        );
+        assert!(
+            !meshes.new.is_empty(),
+            "back faces reveal the new UI as triangles turn over"
+        );
+
+        let mid_progress = 0.38;
+        meshes.build(rect, plan, mid_progress, ppp, old_tex, new_tex);
+        assert!(!meshes.new.is_empty());
+        assert!(
+            meshes.new.vertices.len() < cols * rows * 6,
+            "not every triangle has finished mid-wave"
+        );
+        // Only the narrow active band contributes compressed old front faces.
+        assert!(meshes.old.vertices.len() < 4 + cols * rows * 3);
+        for vertex in &meshes.new.vertices {
+            assert!(vertex.uv.x >= 0.0 && vertex.uv.x <= 1.0);
+            assert!(vertex.uv.y >= 0.0 && vertex.uv.y <= 1.0);
+        }
+
+        meshes.build(rect, plan, 1.0, ppp, old_tex, new_tex);
+        assert_eq!(meshes.old.vertices.len(), 4, "old base only under new");
+        assert_eq!(
+            meshes.new.vertices.len(),
+            cols * rows * 6,
+            "every triangle glues into the seamless new UI"
+        );
+        assert_eq!(meshes.new.indices.len(), cols * rows * 6);
+        // Completed slices keep their exact grid positions and texture UVs.
+        let first = &meshes.new.vertices[0];
+        let uv0 = Pos2::new(first.pos.x / rect.width(), first.pos.y / rect.height());
+        assert!((first.uv.x - uv0.x).abs() < 1e-4);
+        assert!((first.uv.y - uv0.y).abs() < 1e-4);
+        assert_eq!(first.color, Color32::WHITE);
+    }
+
+    #[test]
+    fn coarse_dynamic_flip_uses_fewer_triangles_than_exaggerated() {
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(1440.0, 920.0));
+        let old_tex = TextureId::Managed(1);
+        let new_tex = TextureId::Managed(2);
+        let mut meshes = ThemeTransitionMeshes::default();
+        meshes.build(
+            rect,
+            AnimationLevel::Dynamic.theme_transition_plan(1.0).unwrap(),
+            1.0,
+            1.5,
+            old_tex,
+            new_tex,
+        );
+        let coarse = meshes.new.vertices.len();
+        meshes.build(
+            rect,
+            AnimationLevel::Exaggerated
+                .theme_transition_plan(1.0)
+                .unwrap(),
+            1.0,
+            1.5,
+            old_tex,
+            new_tex,
+        );
+        let fine = meshes.new.vertices.len();
+        assert!(coarse > 0);
+        assert!(coarse < fine, "coarse {coarse} vs fine {fine}");
+        // Triangle grid also adapts to the normalised rect (no overflow).
+        let small = Rect::from_min_size(Pos2::ZERO, egui::vec2(2.0, 2.0));
+        meshes.build(
+            small,
+            AnimationLevel::Exaggerated
+                .theme_transition_plan(1.0)
+                .unwrap(),
+            0.5,
+            1.0,
+            old_tex,
+            new_tex,
+        );
+        assert!(!meshes.old.is_empty());
     }
 }

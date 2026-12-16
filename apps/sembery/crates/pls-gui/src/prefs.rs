@@ -79,7 +79,8 @@ impl Default for Preferences {
 }
 
 fn round_step(value: f32, step: f32) -> f32 {
-    (value / step).round() * step
+    let rounded = (value / step).round() * step;
+    (rounded * 1000.0).round() / 1000.0
 }
 
 pub const UPDATE_INTERVALS: [u32; 6] = [1, 6, 12, 24, 72, 168];
@@ -105,8 +106,8 @@ fn sanitize_sound(event: SoundEvent, value: Option<String>) -> Option<String> {
 
 impl Preferences {
     pub fn sanitized(mut self) -> Self {
-        self.ui_scale = round_step(self.ui_scale.clamp(0.75, 1.75), 0.05);
-        self.font_scale = round_step(self.font_scale.clamp(0.8, 1.4), 0.05);
+        self.ui_scale = round_step(self.ui_scale.clamp(0.75, 1.75), 0.01);
+        self.font_scale = round_step(self.font_scale.clamp(0.8, 1.4), 0.01);
         self.animation_intensity = round_step(self.animation_intensity.clamp(0.5, 1.5), 0.05);
         self.animation_speed = round_step(self.animation_speed.clamp(0.5, 1.5), 0.05);
         self.sound_tap = sanitize_sound(SoundEvent::Tap, self.sound_tap);
@@ -294,6 +295,16 @@ mod tests {
         assert_eq!(prefs.rows_per_page, 25);
         assert_eq!(prefs.window_size, None);
         assert_eq!(prefs.window_position, Some([10.0, 20.0]));
+
+        // Interface and text scale keep 1% continuous slider steps.
+        let fine = Preferences {
+            ui_scale: 1.237,
+            font_scale: 1.123,
+            ..Preferences::default()
+        }
+        .sanitized();
+        assert!((fine.ui_scale - 1.24).abs() < 1e-5);
+        assert!((fine.font_scale - 1.12).abs() < 1e-5);
     }
 
     #[test]

@@ -179,6 +179,76 @@ struct Snapshot {
     selected_path: Option<usize>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ThemeTransitionStage {
+    NeedOldCapture,
+    WaitingOld,
+    WaitingNew,
+    Playing,
+}
+
+/// Theme-change transition state. The outgoing and incoming UI are captured
+/// as full-window textures (two frames of the real live interface), then the
+/// overlay slices those textures into flipping triangles (or crossfades them at
+/// lower motion levels). Input stays live throughout.
+struct ThemeTransition {
+    from: ThemeSet,
+    to: ThemeSet,
+    plan: motion::ThemeTransitionPlan,
+    stage: ThemeTransitionStage,
+    settle_frames: u8,
+    deadline: f64,
+    started: f64,
+    old_slot: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
+    new_slot: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
+    old_texture: Option<egui::TextureHandle>,
+    new_texture: Option<egui::TextureHandle>,
+    preview_progress: Option<f32>,
+}
+
+impl ThemeTransition {
+    fn new_capture(from: ThemeSet, to: ThemeSet, plan: motion::ThemeTransitionPlan) -> Self {
+        Self {
+            from,
+            to,
+            plan,
+            stage: ThemeTransitionStage::NeedOldCapture,
+            settle_frames: 0,
+            deadline: 0.0,
+            started: 0.0,
+            old_slot: Arc::new(Mutex::new(None)),
+            new_slot: Arc::new(Mutex::new(None)),
+            old_texture: None,
+            new_texture: None,
+            preview_progress: None,
+        }
+    }
+
+    fn new_preview(from: ThemeSet, to: ThemeSet, progress: f32) -> Self {
+        let mut transition = Self::new_capture(
+            from,
+            to,
+            motion::ThemeTransitionPlan {
+                kind: motion::ThemeTransitionKind::TriangleFlip {
+                    cell_px: motion::FINE_FLIP_CELL_PX,
+                },
+                duration: 0.85,
+            },
+        );
+        transition.settle_frames = 3;
+        transition.preview_progress = Some(progress.clamp(0.0, 1.0));
+        transition
+    }
+
+    fn progress(&self, now: f64) -> f32 {
+        if let Some(preview) = self.preview_progress {
+            preview
+        } else {
+            self.plan.progress(self.started, now)
+        }
+    }
+}
+
 pub(crate) struct SemberyApp {
     pub(crate) project_file: Option<PathBuf>,
     pub(crate) project_path_input: String,
@@ -192,8 +262,7 @@ pub(crate) struct SemberyApp {
     applied_prefs: Option<Preferences>,
     pub(crate) prefs_open: bool,
     settings_category: SettingsCategory,
-    theme_flip: Option<motion::ThemeFlip>,
-    theme_flip_preview: Option<(ThemeSet, f32)>,
+    theme_transition: Option<ThemeTransition>,
     theme_menu_force_open: bool,
     sound_menu_force_open: bool,
     zoom_slider_state: widgets::ZoomSliderState,
@@ -419,6 +488,15 @@ impl SemberyApp {
         {
             prefs.animation_level = level;
         }
+        let preview_request = parse_arg(&args, "--flip-preview").and_then(|text| {
+            let (from, progress) = text.split_once(':')?;
+            Some((ThemeSet::parse(from)?, progress.trim().parse::<f32>().ok()?))
+        });
+        let preview_target = prefs.theme;
+        let theme_transition = preview_request.map(|(from, progress)| {
+            prefs.theme = from;
+            ThemeTransition::new_preview(from, preview_target, progress)
+        });
         let prefs = prefs.sanitized();
         let screenshot_path = parse_arg(&args, "--screenshot").map(PathBuf::from);
         let settings_flag = parse_arg(&args, "--settings");
@@ -426,10 +504,6 @@ impl SemberyApp {
             .as_deref()
             .and_then(SettingsCategory::parse)
             .unwrap_or(SettingsCategory::Appearance);
-        let theme_flip_preview = parse_arg(&args, "--flip-preview").and_then(|text| {
-            let (from, progress) = text.split_once(':')?;
-            Some((ThemeSet::parse(from)?, progress.trim().parse::<f32>().ok()?))
-        });
         let ready = prefs.rows_per_page;
         let mut app = Self {
             project_file: None,
@@ -445,8 +519,7 @@ impl SemberyApp {
             prefs_open: settings_flag.is_some()
                 || args.iter().any(|argument| argument == "--preferences"),
             settings_category,
-            theme_flip: None,
-            theme_flip_preview,
+            theme_transition,
             theme_menu_force_open: args.iter().any(|argument| argument == "--theme-menu-open"),
             sound_menu_force_open: args.iter().any(|argument| argument == "--sound-menu-open"),
             zoom_slider_state: widgets::ZoomSliderState::default(),
@@ -617,6 +690,122 @@ impl SemberyApp {
             self.native_scale = native;
         }
         self.applied_prefs = Some(self.prefs.clone());
+    }
+
+    fn theme_transition_allowed(&self) -> bool {
+        self.screenshot_path.is_none()
+            && self
+                .theme_transition
+                .as_ref()
+                .is_none_or(|transition| transition.preview_progress.is_none())
+    }
+
+    /// Drives the screenshot-capture stages of a theme change. Must run before
+    /// the applied-preferences check so the target theme renders on the frame
+    /// that requests its screenshot.
+    fn poll_theme_transition(&mut self, ctx: &egui::Context) {
+        let Some(mut transition) = self.theme_transition.take() else {
+            return;
+        };
+        let now = ctx.input(|input| input.time);
+        let mut keep = true;
+        match transition.stage {
+            ThemeTransitionStage::NeedOldCapture => {
+                if transition.settle_frames > 0 {
+                    transition.settle_frames -= 1;
+                    ctx.request_repaint();
+                } else {
+                    let slot = Arc::clone(&transition.old_slot);
+                    ctx.request_screenshot(move |image| {
+                        if let Ok(mut guard) = slot.lock() {
+                            *guard = Some(image);
+                        }
+                    });
+                    transition.deadline = now + 1.5;
+                    transition.stage = ThemeTransitionStage::WaitingOld;
+                    ctx.request_repaint();
+                }
+            }
+            ThemeTransitionStage::WaitingOld => {
+                let image = transition
+                    .old_slot
+                    .lock()
+                    .ok()
+                    .and_then(|mut guard| guard.take());
+                if let Some(image) = image {
+                    transition.old_texture = Some(ctx.load_texture(
+                        "theme_transition_old",
+                        image,
+                        egui::TextureOptions::NEAREST,
+                    ));
+                    let target = transition.to;
+                    if self.prefs.theme != target {
+                        self.prefs.theme = target;
+                        self.prefs = self.prefs.clone().sanitized();
+                        if self.screenshot_path.is_none() {
+                            self.prefs.save();
+                        }
+                    }
+                    diagnostics::log(
+                        "theme",
+                        &format!(
+                            "theme {} -> {}",
+                            transition.from.label(),
+                            transition.to.label()
+                        ),
+                    );
+                    let slot = Arc::clone(&transition.new_slot);
+                    ctx.request_screenshot(move |image| {
+                        if let Ok(mut guard) = slot.lock() {
+                            *guard = Some(image);
+                        }
+                    });
+                    transition.deadline = now + 1.5;
+                    transition.stage = ThemeTransitionStage::WaitingNew;
+                    ctx.request_repaint();
+                } else if transition.deadline > 0.0 && now > transition.deadline {
+                    if self.prefs.theme != transition.to {
+                        self.prefs.theme = transition.to;
+                        self.prefs = self.prefs.clone().sanitized();
+                        if self.screenshot_path.is_none() {
+                            self.prefs.save();
+                        }
+                    }
+                    diagnostics::log(
+                        "theme",
+                        "theme transition capture timed out; applied instantly",
+                    );
+                    keep = false;
+                }
+            }
+            ThemeTransitionStage::WaitingNew => {
+                let image = transition
+                    .new_slot
+                    .lock()
+                    .ok()
+                    .and_then(|mut guard| guard.take());
+                if let Some(image) = image {
+                    transition.new_texture = Some(ctx.load_texture(
+                        "theme_transition_new",
+                        image,
+                        egui::TextureOptions::NEAREST,
+                    ));
+                    transition.started = now;
+                    transition.stage = ThemeTransitionStage::Playing;
+                    ctx.request_repaint();
+                } else if transition.deadline > 0.0 && now > transition.deadline {
+                    diagnostics::log(
+                        "theme",
+                        "theme transition capture timed out; showing new theme",
+                    );
+                    keep = false;
+                }
+            }
+            ThemeTransitionStage::Playing => {}
+        }
+        if keep {
+            self.theme_transition = Some(transition);
+        }
     }
 
     /// Persists preference changes made in the UI (visual changes apply on the
@@ -2360,12 +2549,12 @@ impl SemberyApp {
         if self.reset_confirm && self.reset_confirm_at.is_some_and(|at| now_time - at > 4.0) {
             self.reset_confirm = false;
         }
-        let old_theme = self.prefs.theme;
         let update_snapshot = self.last_update_seen.clone();
         let screen = ctx.content_rect();
         let width = (screen.width() - 56.0).clamp(600.0, 840.0);
         let height = (screen.height() - 56.0).clamp(460.0, 660.0);
         let mut changed = false;
+        let mut requested_theme: Option<ThemeSet> = None;
         let mut close_clicked = false;
         let mut category_clicked: Option<SettingsCategory> = None;
         let mut reset_all = false;
@@ -2526,8 +2715,9 @@ impl SemberyApp {
                                                     self.prefs.high_contrast,
                                                     self.theme_menu_force_open,
                                                 ) {
-                                                    self.prefs.theme = theme;
-                                                    changed = true;
+                                                    if theme != self.prefs.theme {
+                                                        requested_theme = Some(theme);
+                                                    }
                                                 }
                                                 ui.add_space(4.0);
                                                 let palette = self.prefs.theme.palette(self.prefs.high_contrast);
@@ -2570,6 +2760,7 @@ impl SemberyApp {
                                                     &mut self.zoom_slider_state,
                                                     75.0,
                                                     175.0,
+                                                    1.0,
                                                     5.0,
                                                 ) {
                                                     self.prefs.ui_scale = zoom_pct / 100.0;
@@ -2583,6 +2774,7 @@ impl SemberyApp {
                                                     &mut font_pct,
                                                     80.0,
                                                     140.0,
+                                                    1.0,
                                                     5.0,
                                                     "%",
                                                     true,
@@ -2685,6 +2877,7 @@ impl SemberyApp {
                                                     50.0,
                                                     150.0,
                                                     5.0,
+                                                    5.0,
                                                     "%",
                                                     enabled,
                                                 ) {
@@ -2701,6 +2894,7 @@ impl SemberyApp {
                                                     50.0,
                                                     150.0,
                                                     5.0,
+                                                    5.0,
                                                     "%",
                                                     enabled,
                                                 ) {
@@ -2713,9 +2907,13 @@ impl SemberyApp {
                                                         self.prefs.animation_speed = 1.0;
                                                         changed = true;
                                                     }
-                                                    if self.prefs.animation_level == AnimationLevel::Exaggerated {
+                                                    if matches!(
+                                                        self.prefs.animation_level,
+                                                        AnimationLevel::Dynamic
+                                                            | AnimationLevel::Exaggerated
+                                                    ) {
                                                         ui.label(
-                                                            RichText::new(tr("Flip-tile theme transition is active."))
+                                                            RichText::new(tr("UI flip theme transition is active."))
                                                                 .size(11.5)
                                                                 .color(p.primary),
                                                         );
@@ -3471,9 +3669,15 @@ impl SemberyApp {
             self.reset_confirm_at = Some(now_time);
         }
         if reset_all {
+            let previous_theme = self.prefs.theme;
             self.prefs.reset_to_defaults();
             self.reset_confirm = false;
             changed = true;
+            if self.prefs.theme != previous_theme {
+                let target = self.prefs.theme;
+                self.prefs.theme = previous_theme;
+                requested_theme = Some(target);
+            }
             self.status = Some((Tone::Info, tr("Settings reset to defaults.").into()));
         }
         if clear_recent {
@@ -3524,22 +3728,30 @@ impl SemberyApp {
             self.prefs.save();
             self.zoom_save_pending = false;
         }
-        if self.prefs.theme != old_theme && self.prefs.animation_level.show_theme_flip() {
-            let now = ctx.input(|input| input.time);
-            self.theme_flip = motion::ThemeFlip::start(
-                old_theme,
-                now,
-                self.prefs.animation_level,
-                self.prefs.animation_speed,
-            );
-            diagnostics::log(
-                "theme",
-                &format!(
-                    "theme {} -> {}",
-                    old_theme.label(),
-                    self.prefs.theme.label()
-                ),
-            );
+        if let Some(target) = requested_theme {
+            if target != self.prefs.theme {
+                let plan = if self.theme_transition_allowed() {
+                    self.prefs
+                        .animation_level
+                        .theme_transition_plan(self.prefs.animation_speed)
+                } else {
+                    None
+                };
+                if let Some(plan) = plan {
+                    self.theme_transition =
+                        Some(ThemeTransition::new_capture(self.prefs.theme, target, plan));
+                    ctx.request_repaint();
+                } else {
+                    let previous = self.prefs.theme;
+                    self.prefs.theme = target;
+                    self.prefs = self.prefs.clone().sanitized();
+                    self.prefs.save();
+                    diagnostics::log(
+                        "theme",
+                        &format!("theme {} -> {}", previous.label(), target.label()),
+                    );
+                }
+            }
         }
     }
 
@@ -5520,6 +5732,7 @@ impl eframe::App for SemberyApp {
                 ),
             );
         }
+        self.poll_theme_transition(&ctx);
         if self.applied_prefs.as_ref() != Some(&self.prefs) {
             self.apply_preferences_to(&ctx);
         }
@@ -5672,35 +5885,51 @@ impl eframe::App for SemberyApp {
         self.save_conflict_window(&ctx, &p);
         self.close_confirm_window(&ctx, &p);
 
-        // Theme transition overlay (Exaggerated level) or screenshot preview.
-        let flip_painter =
-            ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("theme_flip")));
-        if let Some((from, progress)) = self.theme_flip_preview {
-            motion::paint_theme_flip(
-                &flip_painter,
-                root_rect,
-                from,
-                self.prefs.theme,
-                progress,
-                self.prefs.high_contrast,
-                ctx.pixels_per_point(),
-            );
-        } else if let Some(flip) = self.theme_flip {
-            if flip.finished(now) {
-                self.theme_flip = None;
-            } else {
-                let progress = flip.progress(now);
-                motion::paint_theme_flip(
-                    &flip_painter,
-                    root_rect,
-                    flip.from,
-                    self.prefs.theme,
-                    progress,
-                    self.prefs.high_contrast,
-                    ctx.pixels_per_point(),
-                );
-                ctx.request_repaint();
+        // Theme transition overlay: textured slices of the real outgoing and
+        // incoming UI flipping in place (or crossfading at lower levels).
+        let mut finish_transition = false;
+        if let Some(transition) = self.theme_transition.as_ref() {
+            if transition.stage == ThemeTransitionStage::Playing {
+                if let (Some(old_tex), Some(new_tex)) = (
+                    transition.old_texture.as_ref(),
+                    transition.new_texture.as_ref(),
+                ) {
+                    let preview = transition.preview_progress.is_some();
+                    let user_input = !preview
+                        && ctx.input(|input| {
+                            input.raw.events.iter().any(|event| {
+                                matches!(
+                                    event,
+                                    egui::Event::PointerButton { pressed: true, .. }
+                                        | egui::Event::Key { pressed: true, .. }
+                                )
+                            })
+                        });
+                    let progress = transition.progress(now);
+                    let finished = transition.plan.finished(transition.started, now);
+                    if !preview && (finished || user_input) {
+                        finish_transition = true;
+                    } else {
+                        let painter = ctx
+                            .layer_painter(LayerId::new(Order::Tooltip, Id::unique("theme_flip")));
+                        motion::paint_theme_transition(
+                            &painter,
+                            root_rect,
+                            transition.plan,
+                            progress,
+                            ctx.pixels_per_point(),
+                            old_tex,
+                            new_tex,
+                        );
+                        ctx.request_repaint();
+                    }
+                } else {
+                    finish_transition = true;
+                }
             }
+        }
+        if finish_transition {
+            self.theme_transition = None;
         }
 
         if files_hovered {
@@ -5749,7 +5978,7 @@ impl eframe::App for SemberyApp {
 
 fn print_help() {
     println!(
-        "Sembery {} · PLS-SEM desktop workspace\n\nUsage: sembery-gui [project.json] [options]\n\nOptions:\n  --project <path>           Open a Sembery project file\n  --view <name>              overview | data | model | results | analysis | report\n  --theme <slug>             classic, ash-grey, matte-carbon, nightfall, meteorite, aurora, sage, colorblind-dark\n  --lang <en|id>             Interface language\n  --ui-scale <0.75-1.75>     Interface zoom multiplier (on top of the Windows display scale)\n  --animation-level <level>  off | minimal | balanced | dynamic | exaggerated\n  --settings <category>      Open Settings on appearance, motion, sound, language, editor, workspace, keyboard or about\n  --preferences              Open Settings\n  --shortcuts                Open the keyboard shortcut reference\n  --graph-export             Open the graph export dialog (verification)\n  --theme-menu-open          Open the Settings theme dropdown (verification)\n  --sound-menu-open          Open the first sound dropdown in Settings (verification)\n  --flip-preview <theme>:<p> Preview the Exaggerated flip-tile transition at progress p (verification)\n  --version, -V              Print version and exit\n  --help, -h                 Print this help and exit",
+        "Sembery {} · PLS-SEM desktop workspace\n\nUsage: sembery-gui [project.json] [options]\n\nOptions:\n  --project <path>           Open a Sembery project file\n  --view <name>              overview | data | model | results | analysis | report\n  --theme <slug>             classic, ash-grey, matte-carbon, nightfall, meteorite, aurora, sage, colorblind-dark\n  --lang <en|id>             Interface language\n  --ui-scale <0.75-1.75>     Interface zoom multiplier (on top of the Windows display scale)\n  --animation-level <level>  off | minimal | balanced | dynamic | exaggerated\n  --settings <category>      Open Settings on appearance, motion, sound, language, editor, workspace, keyboard or about\n  --preferences              Open Settings\n  --shortcuts                Open the keyboard shortcut reference\n  --graph-export             Open the graph export dialog (verification)\n  --theme-menu-open          Open the Settings theme dropdown (verification)\n  --sound-menu-open          Open the first sound dropdown in Settings (verification)\n  --flip-preview <theme>:<p> Preview the UI triangle-flip theme transition at progress p (verification)\n  --version, -V              Print version and exit\n  --help, -h                 Print this help and exit",
         env!("CARGO_PKG_VERSION")
     );
 }
