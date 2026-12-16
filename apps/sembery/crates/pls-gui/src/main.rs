@@ -181,10 +181,36 @@ struct Snapshot {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ThemeTransitionStage {
-    NeedOldCapture,
-    WaitingOld,
-    WaitingNew,
+    /// The outgoing theme is still live; a paint callback reads the old UI
+    /// framebuffer at the end of the frame (no new theme is shown).
+    CapturingOld,
+    /// The target theme renders live so the incoming UI can be read back, but
+    /// the frame is covered by the old-UI texture and a pre-cover readback
+    /// callback captures the new UI. This makes it impossible for the new
+    /// theme to reach the screen before the flip overlay starts.
+    CapturingNew,
     Playing,
+}
+
+/// Adds a pre-cover framebuffer readback callback shape to `painter`. It runs
+/// in paint order where it is added, allowing capture of the UI drawn so far
+/// before any later cover shapes are painted.
+fn push_screen_capture_callback(
+    painter: &egui::Painter,
+    rect: Rect,
+    slot: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
+) {
+    let callback: Arc<dyn std::any::Any + Send + Sync> =
+        Arc::new(eframe::egui_glow::CallbackFn::new(move |info, painter| {
+            let image = painter.read_screen_rgba(info.screen_size_px);
+            if let Ok(mut guard) = slot.lock() {
+                *guard = Some(Arc::new(image));
+            }
+        }));
+    painter.add(egui::Shape::Callback(egui::PaintCallback {
+        rect,
+        callback,
+    }));
 }
 
 /// Theme-change transition state. The outgoing and incoming UI are captured
@@ -212,7 +238,7 @@ impl ThemeTransition {
             from,
             to,
             plan,
-            stage: ThemeTransitionStage::NeedOldCapture,
+            stage: ThemeTransitionStage::CapturingOld,
             settle_frames: 0,
             deadline: 0.0,
             started: 0.0,
@@ -700,9 +726,11 @@ impl SemberyApp {
                 .is_none_or(|transition| transition.preview_progress.is_none())
     }
 
-    /// Drives the screenshot-capture stages of a theme change. Must run before
-    /// the applied-preferences check so the target theme renders on the frame
-    /// that requests its screenshot.
+    /// Drives the capture stages of a theme change. Must run before the
+    /// applied-preferences check so the target theme renders on the covered
+    /// capture frame. Both textures come from pre-cover paint-callback
+    /// readbacks (old while the old UI is on screen, new behind the old-UI
+    /// cover), so the new theme is never presented uncovered.
     fn poll_theme_transition(&mut self, ctx: &egui::Context) {
         let Some(mut transition) = self.theme_transition.take() else {
             return;
@@ -710,75 +738,68 @@ impl SemberyApp {
         let now = ctx.input(|input| input.time);
         let mut keep = true;
         match transition.stage {
-            ThemeTransitionStage::NeedOldCapture => {
+            ThemeTransitionStage::CapturingOld => {
                 if transition.settle_frames > 0 {
                     transition.settle_frames -= 1;
                     ctx.request_repaint();
+                } else if transition.deadline == 0.0 {
+                    transition.deadline = now + 1.5;
+                    ctx.request_repaint();
                 } else {
-                    let slot = Arc::clone(&transition.old_slot);
-                    ctx.request_screenshot(move |image| {
-                        if let Ok(mut guard) = slot.lock() {
-                            *guard = Some(image);
+                    let image = transition
+                        .old_slot
+                        .lock()
+                        .ok()
+                        .and_then(|mut guard| guard.take());
+                    if let Some(image) = image {
+                        transition.old_texture = Some(ctx.load_texture(
+                            "theme_transition_old",
+                            image,
+                            egui::TextureOptions::NEAREST,
+                        ));
+                        let target = transition.to;
+                        if self.prefs.theme != target {
+                            self.prefs.theme = target;
+                            self.prefs = self.prefs.clone().sanitized();
+                            if self.screenshot_path.is_none() {
+                                self.prefs.save();
+                            }
                         }
-                    });
-                    transition.deadline = now + 1.5;
-                    transition.stage = ThemeTransitionStage::WaitingOld;
-                    ctx.request_repaint();
+                        diagnostics::log(
+                            "theme",
+                            &format!(
+                                "theme {} -> {}",
+                                transition.from.label(),
+                                transition.to.label()
+                            ),
+                        );
+                        // The new theme is installed now, but this frame (and
+                        // any waiting frame) is painted behind the old-UI
+                        // cover while a pre-cover callback reads the incoming
+                        // UI back.
+                        transition.started = now;
+                        transition.deadline = now + 1.5;
+                        transition.stage = ThemeTransitionStage::CapturingNew;
+                        ctx.request_repaint();
+                    } else if now > transition.deadline {
+                        if self.prefs.theme != transition.to {
+                            self.prefs.theme = transition.to;
+                            self.prefs = self.prefs.clone().sanitized();
+                            if self.screenshot_path.is_none() {
+                                self.prefs.save();
+                            }
+                        }
+                        diagnostics::log(
+                            "theme",
+                            "theme transition capture timed out; applied instantly",
+                        );
+                        keep = false;
+                    } else {
+                        ctx.request_repaint();
+                    }
                 }
             }
-            ThemeTransitionStage::WaitingOld => {
-                let image = transition
-                    .old_slot
-                    .lock()
-                    .ok()
-                    .and_then(|mut guard| guard.take());
-                if let Some(image) = image {
-                    transition.old_texture = Some(ctx.load_texture(
-                        "theme_transition_old",
-                        image,
-                        egui::TextureOptions::NEAREST,
-                    ));
-                    let target = transition.to;
-                    if self.prefs.theme != target {
-                        self.prefs.theme = target;
-                        self.prefs = self.prefs.clone().sanitized();
-                        if self.screenshot_path.is_none() {
-                            self.prefs.save();
-                        }
-                    }
-                    diagnostics::log(
-                        "theme",
-                        &format!(
-                            "theme {} -> {}",
-                            transition.from.label(),
-                            transition.to.label()
-                        ),
-                    );
-                    let slot = Arc::clone(&transition.new_slot);
-                    ctx.request_screenshot(move |image| {
-                        if let Ok(mut guard) = slot.lock() {
-                            *guard = Some(image);
-                        }
-                    });
-                    transition.deadline = now + 1.5;
-                    transition.stage = ThemeTransitionStage::WaitingNew;
-                    ctx.request_repaint();
-                } else if transition.deadline > 0.0 && now > transition.deadline {
-                    if self.prefs.theme != transition.to {
-                        self.prefs.theme = transition.to;
-                        self.prefs = self.prefs.clone().sanitized();
-                        if self.screenshot_path.is_none() {
-                            self.prefs.save();
-                        }
-                    }
-                    diagnostics::log(
-                        "theme",
-                        "theme transition capture timed out; applied instantly",
-                    );
-                    keep = false;
-                }
-            }
-            ThemeTransitionStage::WaitingNew => {
+            ThemeTransitionStage::CapturingNew => {
                 let image = transition
                     .new_slot
                     .lock()
@@ -790,7 +811,6 @@ impl SemberyApp {
                         image,
                         egui::TextureOptions::NEAREST,
                     ));
-                    transition.started = now;
                     transition.stage = ThemeTransitionStage::Playing;
                     ctx.request_repaint();
                 } else if transition.deadline > 0.0 && now > transition.deadline {
@@ -799,6 +819,8 @@ impl SemberyApp {
                         "theme transition capture timed out; showing new theme",
                     );
                     keep = false;
+                } else {
+                    ctx.request_repaint();
                 }
             }
             ThemeTransitionStage::Playing => {}
@@ -5889,42 +5911,76 @@ impl eframe::App for SemberyApp {
         // incoming UI flipping in place (or crossfading at lower levels).
         let mut finish_transition = false;
         if let Some(transition) = self.theme_transition.as_ref() {
-            if transition.stage == ThemeTransitionStage::Playing {
-                if let (Some(old_tex), Some(new_tex)) = (
-                    transition.old_texture.as_ref(),
-                    transition.new_texture.as_ref(),
-                ) {
-                    let preview = transition.preview_progress.is_some();
-                    let user_input = !preview
-                        && ctx.input(|input| {
-                            input.raw.events.iter().any(|event| {
-                                matches!(
-                                    event,
-                                    egui::Event::PointerButton { pressed: true, .. }
-                                        | egui::Event::Key { pressed: true, .. }
-                                )
-                            })
-                        });
-                    let progress = transition.progress(now);
-                    let finished = transition.plan.finished(transition.started, now);
-                    if !preview && (finished || user_input) {
-                        finish_transition = true;
-                    } else {
-                        let painter = ctx
-                            .layer_painter(LayerId::new(Order::Tooltip, Id::unique("theme_flip")));
-                        motion::paint_theme_transition(
+            match transition.stage {
+                ThemeTransitionStage::CapturingOld => {
+                    if transition.settle_frames == 0 {
+                        let painter =
+                            ctx.layer_painter(LayerId::new(Order::Debug, Id::unique("theme_flip")));
+                        push_screen_capture_callback(
                             &painter,
                             root_rect,
-                            transition.plan,
-                            progress,
-                            ctx.pixels_per_point(),
-                            old_tex,
-                            new_tex,
+                            Arc::clone(&transition.old_slot),
                         );
                         ctx.request_repaint();
                     }
-                } else {
-                    finish_transition = true;
+                }
+                ThemeTransitionStage::CapturingNew => {
+                    if let Some(old_tex) = transition.old_texture.as_ref() {
+                        let painter =
+                            ctx.layer_painter(LayerId::new(Order::Debug, Id::unique("theme_flip")));
+                        // Capture the incoming UI before the old-UI cover is
+                        // painted over it; the framebuffer never reaches the
+                        // display without the old UI on top.
+                        push_screen_capture_callback(
+                            &painter,
+                            root_rect,
+                            Arc::clone(&transition.new_slot),
+                        );
+                        motion::paint_old_ui_cover(&painter, root_rect, old_tex);
+                        ctx.request_repaint();
+                    } else {
+                        finish_transition = true;
+                    }
+                }
+                ThemeTransitionStage::Playing => {
+                    if let (Some(old_tex), Some(new_tex)) = (
+                        transition.old_texture.as_ref(),
+                        transition.new_texture.as_ref(),
+                    ) {
+                        let preview = transition.preview_progress.is_some();
+                        let user_input = !preview
+                            && ctx.input(|input| {
+                                input.raw.events.iter().any(|event| {
+                                    matches!(
+                                        event,
+                                        egui::Event::PointerButton { pressed: true, .. }
+                                            | egui::Event::Key { pressed: true, .. }
+                                    )
+                                })
+                            });
+                        let progress = transition.progress(now);
+                        let finished = transition.plan.finished(transition.started, now);
+                        if !preview && (finished || user_input) {
+                            finish_transition = true;
+                        } else {
+                            let painter = ctx.layer_painter(LayerId::new(
+                                Order::Debug,
+                                Id::unique("theme_flip"),
+                            ));
+                            motion::paint_theme_transition(
+                                &painter,
+                                root_rect,
+                                transition.plan,
+                                progress,
+                                ctx.pixels_per_point(),
+                                old_tex,
+                                new_tex,
+                            );
+                            ctx.request_repaint();
+                        }
+                    } else {
+                        finish_transition = true;
+                    }
                 }
             }
         }

@@ -2,6 +2,18 @@
 
 All notable changes to Sembery are recorded here. Versions match the workspace version in `Cargo.toml` and the GitHub Release tag.
 
+## 1.7.0 – 2026-12-16
+
+### Theme transition: no early new-theme flash
+- Fixed a brief (~100 ms) flash of the new theme right after selecting a theme, before the triangle flip started. Previously the target theme was installed and rendered uncovered while its screenshot was requested, so one or two frames (plus the screenshot readback stall) could show the new theme before the old-UI overlay took over.
+- Both transition textures are now captured by pre-cover paint callbacks during the frame itself:
+  - **Outgoing UI** (`CapturingOld`): the old theme stays live; a callback on the top paint layer reads the old framebuffer at the end of the frame.
+  - **Incoming UI** (`CapturingNew`): the target theme renders underneath, a callback reads the incoming UI pixels before the cover, and a full-window textured old-UI cover is painted over the new theme in the same frame (on the `Order::Debug` layer, always last). The framebuffer can never reach the display uncovered with the new theme.
+  - The flip then starts immediately with the normal two-sided textured triangle overlay (`Playing`).
+- The built-in `request_screenshot` path is no longer used for transition capture (it is still used by `--screenshot`/graph capture), removing the extra frame latency and readback stall on a new-theme-only frame. The 1.5 s per-stage fallback remains.
+- Verified with a 60 fps live desktop capture around a real click: after the popup closed, every frame until the first mixed flip frame was the old theme (old-match ≥ 0.997); the first mixed flip frame had only ~4% flipped area, subsequent frames progressed smoothly, and **zero** new-theme-only frames appeared before the flip started. Preview/`--flip-preview` and live Classic → Aurora transitions were re-verified; preferences persisted `theme: aurora`.
+- Added `old_ui_cover_is_opaque_header_to_footer_full_window` (`pls-gui` 32 tests). Version 1.7.0; localization unchanged at 552 entries; screenshots unchanged from v1.6.0 (no visual restyle).
+
 ## 1.6.0 – 2026-12-16
 
 ### Interface and text scale controls

@@ -446,6 +446,21 @@ impl ThemeTransitionMeshes {
     }
 }
 
+fn old_ui_cover_mesh(rect: Rect, texture_id: TextureId) -> Mesh {
+    let mut mesh = Mesh {
+        texture_id,
+        ..Default::default()
+    };
+    mesh.add_rect_with_uv(rect, full_uv(), Color32::WHITE);
+    mesh
+}
+
+/// Paints the outgoing UI texture full-window. Used on the incoming-theme
+/// capture frame so the new theme is never presented before the flip overlay.
+pub fn paint_old_ui_cover(painter: &Painter, rect: Rect, old_texture: &TextureHandle) {
+    painter.add(Shape::mesh(old_ui_cover_mesh(rect, old_texture.id())));
+}
+
 /// Paints the theme-transition overlay for `progress`. Crossfade draws the old
 /// UI and blends the new UI on top; the triangle flip draws the textured old
 /// base + front faces and the textured new slices as two draw calls.
@@ -651,6 +666,22 @@ mod tests {
         assert!((first.uv.x - uv0.x).abs() < 1e-4);
         assert!((first.uv.y - uv0.y).abs() < 1e-4);
         assert_eq!(first.color, Color32::WHITE);
+    }
+
+    #[test]
+    fn old_ui_cover_is_opaque_header_to_footer_full_window() {
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(1440.0, 920.0));
+        let texture = TextureId::Managed(7);
+        let mesh = old_ui_cover_mesh(rect, texture);
+        assert_eq!(mesh.texture_id, texture);
+        assert_eq!(mesh.vertices.len(), 4);
+        assert_eq!(mesh.indices.len(), 6);
+        for vertex in &mesh.vertices {
+            assert_eq!(vertex.color, Color32::WHITE, "cover must be fully opaque");
+            assert!(rect.contains(vertex.pos));
+        }
+        assert!(mesh.vertices.iter().any(|v| v.pos == rect.left_top()));
+        assert!(mesh.vertices.iter().any(|v| v.pos == rect.right_bottom()));
     }
 
     #[test]

@@ -78,6 +78,17 @@ approximations remain.
   Minimal/Balanced, coarse 64 px flip at Dynamic, full fine 32 px flip at
   Exaggerated, instant Off; paint-only Tooltip overlay, input press finishes
   it; `--flip-preview` runs the same capture pipeline frozen at a progress).
+  v1.7.0 additions: theme-transition capture now uses pre-cover paint
+  callbacks instead of `ctx.request_screenshot` (which executes after the
+  next paint and let the new theme show uncovered for one or two frames plus
+  readback stall): `CapturingOld` reads the old UI framebuffer at the end of
+  the first post-click frame, `CapturingNew` renders the target theme live,
+  adds a pre-cover readback callback to capture the incoming UI and paints the
+  full-window old-UI cover over it in the same frame on `Order::Debug`
+  (always last); `Playing` then starts the textured flip overlay with
+  `started` stamped on the capture frame. `push_screen_capture_callback` uses
+  `eframe::egui_glow::CallbackFn` + `Painter::read_screen_rgba`; the framebuffer
+  never reaches the display uncovered with the new theme. Test `old_ui_cover_is_opaque_header_to_footer_full_window` (pls-gui 32 tests).
 - **pls-dist** (library): invite-gated distribution primitives for Phase 1.
   Master secret (32 random bytes, outside the repo and in GitHub Actions
   secret `SEMBERY_PACK_MASTER`) derives via HKDF-SHA256 (salt `sembery-v1`)
@@ -266,33 +277,48 @@ approximations remain.
   readout with tooltip remain. Screenshot dimensions are physical pixels
   (2160x1380 at 150% = 1440x920 logical points). No screenshot captures the
   transient drag (`preferences.png` shows the slider at rest with controls).
-- Motion and theme transition (v1.6.0): `motion.rs` holds the five animation
+- Motion and theme transition (v1.7.0): `motion.rs` holds the five animation
   levels, intensity/speed, dialog/view tweens and `ThemeTransitionPlan`/
   `ThemeTransitionKind` (`AnimationLevel::theme_transition_plan`: Off None,
   Minimal/Balanced Crossfade 0.12/0.20 s, Dynamic TriangleFlip 64 px 0.60 s,
   Exaggerated TriangleFlip 32 px 0.85 s; Speed divides durations). In `main.rs`,
-  `ThemeTransition` stages NeedOldCapture -> WaitingOld -> WaitingNew -> Playing:
-  the old theme stays active while `ctx.request_screenshot` captures the real
-  outgoing UI, the image is uploaded with `ctx.load_texture(..., NEAREST)`, the
-  target theme is installed and saved once, and a second frame captures the
-  real incoming UI; a 1.5 s deadline per capture falls back to an instant swap.
-  The overlay on `Order::Tooltip` is paint-only (no Sense/widget; never captures
-  input) and shows the old UI base plus two-sided triangles from
-  `ThemeTransitionMeshes::build`: each triangle flips in place around its
-  centroid (vertical scale `|1 - 2*local|`) with the front face showing the old
-  UI texture slice (vertex UVs mapped from the original screen position) and
-  the back face the new UI texture slice; completed triangles draw full new-UI
-  slices so pieces glue seamlessly into the new theme. Wave spreads from the
-  top-right corner (stagger 82% / flip 18%); grid from physical pixels
-  `cols = clamp(round(physical_w / cell_px), 8, 72)`,
-  `rows = clamp(round(physical_h / cell_px), 6, 48)`, alternating diagonal
-  `(col+row)%2`; two textured meshes/draw calls (old base + front band, new
-  back/completed slices, capacity reserved), `ctx.request_repaint()` while
-  active. Any pointer/key press during Playing finishes the overlay immediately
-  so live interaction is visible. Crossfade draws old full-screen quad + new
-  full-screen quad with alpha progress. `--flip-preview <theme>:<progress>` runs
-  the same capture pipeline at startup and freezes the real transition at that
-  progress (theme_flip.png uses `classic:0.40` with `--theme aurora`).
+  `ThemeTransition` stages CapturingOld -> CapturingNew -> Playing:
+  * `CapturingOld`: the old theme stays live; `push_screen_capture_callback`
+    adds an `egui_glow::CallbackFn` on `Order::Debug` whose
+    `Painter::read_screen_rgba` reads the outgoing UI framebuffer at the end of
+    the frame (no new theme is shown). `--flip-preview` waits
+    `settle_frames = 3` first.
+  * `CapturingNew`: the old image is uploaded as a texture, the target theme
+    is installed/saved/logged and rendered live under an old-UI full-window
+    cover on `Order::Debug`; a pre-cover callback shape reads the incoming UI
+    framebuffer at the end of the frame BEFORE `paint_old_ui_cover` paints the
+    opaque old-UI quad over it, so the framebuffer never reaches the display
+    uncovered with the new theme. A 1.5 s per-stage deadline falls back to an
+    instant switch.
+  * `Playing`: the incoming image is uploaded; the overlay on `Order::Debug`
+    (always painted last, paint-only, no Sense/widget, never captures input)
+    shows the old-UI base + two-sided textured triangles from
+    `ThemeTransitionMeshes::build`: each triangle flips in place around its
+    centroid (vertical scale `|1 - 2*local|`) with the front face showing the
+    old UI texture slice (vertex UVs mapped from original screen position) and
+    the back face the new UI texture slice; completed triangles draw full
+    new-UI slices so pieces glue seamlessly into the new theme. Wave spreads
+    from the top-right corner (stagger 82% / flip 18%); grid from physical
+    pixels `cols = clamp(round(physical_w / cell_px), 8, 72)`,
+    `rows = clamp(round(physical_h / cell_px), 6, 48)`, alternating diagonal
+    `(col+row)%2`; two textured meshes/draw calls (old base + front band, new
+    back/completed slices, capacity reserved), `ctx.request_repaint()` while
+    active. `started` is stamped on the CapturingNew frame so the flip is
+    already in motion on the first Playing frame. Any pointer/key press during
+    Playing finishes the overlay immediately so live interaction is visible.
+    Crossfade draws old full-screen quad + new full-screen quad with alpha
+    progress. `--flip-preview <theme>:<progress>` runs the same callback
+    capture pipeline at startup and freezes the real transition at that
+    progress (theme_flip.png uses `classic:0.40` with `--theme aurora`).
+  High-speed 60 fps desktop capture around a real click confirmed the old theme
+  stays on screen through capture (old-match >= 0.997), the first mixed flip
+  frame has only ~4% flipped area, and no new-theme-only frame appears before
+  the flip starts.
 - Window geometry: saved after frame 5 for non-screenshot sessions (debounced
   0.8 s, and on exit) as OS logical size/position at 100% zoom. Restore validates
   the saved position on Windows through inline `extern "system"` FFI to
@@ -447,7 +473,7 @@ approximations remain.
 - v1.3.0: no new crates. `lewton`/`ogg` remain the only sound dependencies (32 bundled CC0 clips decoded with the same pure-Rust path and Windows winmm playback); the sound dropdown and detached-island zoom slider are procedural egui widgets in `widgets.rs`; no other new assets or crates.
 - v1.4.0: no new external crates. `pls-gui` now also depends on the workspace `zip = "9"` for safe update extraction — already present in the workspace and lockfile for Word `.docx` export (Cargo.lock updated for the dependency edge only). SHA-256 is pure Rust; downloads use system `curl.exe`; the updater helper uses Windows kernel32 FFI for PID wait and `MessageBoxW`; the installer is an Inno Setup script (`installer/sembery.iss`) compiled in CI, not a Rust dependency.
 - v1.5.0: new workspace dependencies for `pls-dist` (and `sembery-gate`/`pls-gui` via `pls-dist`): `x25519-dalek 2.0` (`static_secrets`), `ed25519-dalek 2.1`, `chacha20poly1305 0.10`, `hkdf 0.12`, `sha2 0.10`, `base64 0.22`, plus the existing workspace `zip 9` used for safe zip extraction in `pls-dist`; `pls-gui` adds a path dependency on `pls-dist`. DPAPI storage uses Windows `CryptProtectData` FFI in `pls-dist` (plain fallback non-Windows). Downloads still use system `curl`; the gated installer is Inno Setup + Pascal wizard script, not a Rust dependency.
-- v1.6.0: no new crates. Theme transition capture uses existing egui `request_screenshot`/`load_texture`/`Mesh` UV APIs; no extra assets.
+- v1.6.0: no new crates. Theme transition used egui `request_screenshot`/`load_texture`/`Mesh` UV APIs; v1.7.0 replaces transition capture with `egui_glow::CallbackFn` + `Painter::read_screen_rgba` pre-cover paint callbacks (still no new crates or assets).
 
 ## Reproducing checks
 
@@ -466,7 +492,7 @@ cargo run -p pls-gui -- --project examples/corporate_reputation/project.json
 #   --flip-preview <theme>:<progress>, --shortcuts
 # internal helper entry (not a public flag): --apply-update --staged <dir> --target <dir> --pid <pid> --version <v> [--project <path>]
 # gate tool: cargo run -p sembery-gate -- --help  (check, unlock, issue, revoke, keyring, pack)
-# pls-gui unit tests: 31 (canvas 2: SVG export, zoom clamp; diagnostics 2; icon 1; motion 6: level order/parsing, dialog instant profile, level-scaled transition plans, crossfade meshes, textured triangle flip meshes/glue-back, coarse vs fine density; prefs 5: incl. legacy check_updates migration and 0.01 scale rounding; sounds 2: option counts + 32 clip decode; main geometry 1; update 5: version comparison, release JSON with gated assets + old zip ignored, SHA-256 vectors, gated staging with valid invite/revoked beta rejected/corrupted pack checksum rejected, staged-file swap; validation 2; widgets zoom 5: continuous 1% drag, physical-pixel pinned drag across live zoom changes, minus/value/plus zoom buttons, label-press rejection, text slider buttons + fine drag); pls-core 62, pls-io 15, pls-cli reference 1, pls-dist 6 (invite key roundtrip/normalization; keyring active-recipient wrapping with tamper/revoke/stranger rejection; pack roundtrip + wrong key/version/corruption; safe zip extraction; SHA-256 vectors; DPAPI/secret protection roundtrip)
-# Screenshots: apps/sembery/screenshots/ (33 files; 11 refreshed in v1.6.0: preferences.png with minus/value/plus scale controls and version 1.6.0, theme_picker.png, settings_motion.png with updated level descriptions/buttons, settings_sound.png, settings_sound_menu.png, settings_language.png, settings_editor.png, settings_workspace.png, settings_keyboard.png, settings_about.png showing 1.6.0, theme_flip.png showing the real textured two-sided UI triangle flip; remaining 22 carried from v1.4.0; no screenshot of transient island drag)
+# pls-gui unit tests: 32 (canvas 2: SVG export, zoom clamp; diagnostics 2; icon 1; motion 7: level order/parsing, dialog instant profile, level-scaled transition plans, crossfade meshes, textured triangle flip meshes/glue-back, opaque old-UI cover mesh, coarse vs fine density; prefs 5: incl. legacy check_updates migration and 0.01 scale rounding; sounds 2: option counts + 32 clip decode; main geometry 1; update 5: version comparison, release JSON with gated assets + old zip ignored, SHA-256 vectors, gated staging with valid invite/revoked beta rejected/corrupted pack checksum rejected, staged-file swap; validation 2; widgets zoom 5: continuous 1% drag, physical-pixel pinned drag across live zoom changes, minus/value/plus zoom buttons, label-press rejection, text slider buttons + fine drag); pls-core 62, pls-io 15, pls-cli reference 1, pls-dist 6 (invite key roundtrip/normalization; keyring active-recipient wrapping with tamper/revoke/stranger rejection; pack roundtrip + wrong key/version/corruption; safe zip extraction; SHA-256 vectors; DPAPI/secret protection roundtrip)
+# Screenshots: apps/sembery/screenshots/ (33 files; unchanged from v1.6.0 in v1.7.0 (behaviour-only fix); 11 were refreshed in v1.6.0: preferences.png with minus/value/plus scale controls and version 1.6.0, theme_picker.png, settings_motion.png with updated level descriptions/buttons, settings_sound.png, settings_sound_menu.png, settings_language.png, settings_editor.png, settings_workspace.png, settings_keyboard.png, settings_about.png showing 1.6.0, theme_flip.png showing the real textured two-sided UI triangle flip; remaining 22 carried from v1.4.0; no screenshot of transient island drag)
 # Localization: 552 entries (4 new step-button labels in v1.6.0; transition description keys updated); installer: apps/sembery/installer/sembery.iss (Inno Setup 7.1.1, gated); signing guidance: docs/CODE_SIGNING.md; invite-gated distribution: docs/INVITE_DISTRIBUTION.md
 ```

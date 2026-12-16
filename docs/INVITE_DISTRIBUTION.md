@@ -81,7 +81,7 @@ Then rotate the live keyring for the current release so the new recipient can in
 
 ```powershell
 # Use the pack asset name and hash from the latest release
-$version = "1.6.0"
+$version = "1.7.0"
 $asset = "sembery-pack-v$version-windows-x86_64.enc"
 $sha = (gh release download "v$version" --repo berliandro/Sembery --pattern SHA256SUMS.txt --dir $env:TEMP --clobber; (Get-Content "$env:TEMP\SHA256SUMS.txt" | Where-Object { $_ -match [regex]::Escape($asset) }) -split '\s+')[0]
 & $gate keyring --version $version --pack-asset $asset --pack-sha256 $sha --recipients distribution\recipients.json --out distribution\keyring.json --master-file $master
@@ -132,5 +132,5 @@ $env:SEMBERY_RELEASE_BASE = "file:///C:/path/to"
 Silent installer test (uses env overrides if you want local files):
 
 ```powershell
-.\dist\sembery-v1.6.0-windows-x86_64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /KEYFILE=C:\path\to\invite.txt /DIR=C:\Temp\sembery-install
+.\dist\sembery-v1.7.0-windows-x86_64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /KEYFILE=C:\path\to\invite.txt /DIR=C:\Temp\sembery-install
 ```
