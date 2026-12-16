@@ -70,7 +70,7 @@ approximations remain.
   Master secret (32 random bytes, outside the repo and in GitHub Actions
   secret `SEMBERY_PACK_MASTER`) derives via HKDF-SHA256 (salt `sembery-v1`)
   an Ed25519 keyring signing key (`keyring-signing-ed25519`; public key
-  embedded from `distribution/keyring_public.key`) and a 32-byte per-version
+  embedded from `distribution/keyring_public.txt`) and a 32-byte per-version
   pack key (`pack-v1:<version>`). Invite keys are 20 random bytes (160 bits)
   encoded as Crockford base32 in 8 groups of 4 with `SMBR-` prefix
   (normalization accepts lowercase/spaces/hyphens and maps I/L→1, O→0);
@@ -99,7 +99,7 @@ approximations remain.
   `revoke --label`, `keyring --version ... --pack-asset ... --pack-sha256 ...
   --recipients ... --out ... [--master-file]` (verifies master matches
   embedded public key) and `pack --version ... --input-zip ... --out ...
-  [--master-file]`. Committed public files: `distribution/keyring_public.key`
+  [--master-file]`. Committed public files: `distribution/keyring_public.txt`
   and `distribution/recipients.json` (initial recipients patrick, jeremy,
   guest-1); private master and invite ledger live outside the repo
   (`C:\Users\nberl\.sembery-distribution\master.key`,
@@ -386,7 +386,7 @@ approximations remain.
   and `docs/INVITE_DISTRIBUTION.md` (architecture, threat model, issue/revoke,
   keyring rotation, release procedure, master backup/rotation, local tests).
 - Invite-gated distribution files and keys (v1.5.0): committed public files
-  are `apps/sembery/distribution/keyring_public.key` (Ed25519 verifying key)
+  are `apps/sembery/distribution/keyring_public.txt` (Ed25519 verifying key)
   and `apps/sembery/distribution/recipients.json` (labels, ids, X25519 public
   keys only; initial recipients patrick `ba4446fd8f8d34be`, jeremy
   `04d906295c857edf`, guest-1 `eb8267e0721155f5`). The private master secret
@@ -395,7 +395,7 @@ approximations remain.
   key ledger lives outside the repo at
   `C:\Users\nberl\.sembery-distribution\invite-keys.json`. Losing the master
   prevents building new keyrings/packs; leaking it requires generating a new
-  master, updating the embedded public key (`distribution/keyring_public.key`
+  master, updating the embedded public key (`distribution/keyring_public.txt`
   and its `include_str!` in `pls-dist`), publishing a new release and
   reissuing all invite keys. Local gate tests use `SEMBERY_KEYRING_URL` and
   `SEMBERY_RELEASE_BASE` `file://` overrides; silent installer test uses

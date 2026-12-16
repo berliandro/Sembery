@@ -50,7 +50,7 @@ Ordered roughly from cleanest user experience to cheapest stop-gap:
 - **Sign executables**: signs `target/release/sembery.exe`, `target/release/sembery-gui.exe` and `target/release/sembery-gate.exe` before the payload is zipped/encrypted and before the installer is compiled.
 - **Sign installer**: signs `dist/sembery-vX.Y.Z-windows-x86_64-setup.exe` after Inno Setup compiles it.
 
-Both steps use the Windows SDK `signtool.exe` with `SHA-256` file digest and a DigiCert RFC 3161 timestamp. The encrypted pack `.enc` and `keyring.json` are deliberately not Authenticode-signed: they are data. The keyring is authenticated by its Ed25519 signature (made with the key derived from the master secret, verified against the public key embedded in `pls-dist`/`distribution/keyring_public.key` and covering `pack_sha256`), the pack by the signed SHA-256 plus ChaCha20-Poly1305, and all assets by `SHA256SUMS.txt`. To enable Authenticode signing:
+Both steps use the Windows SDK `signtool.exe` with `SHA-256` file digest and a DigiCert RFC 3161 timestamp. The encrypted pack `.enc` and `keyring.json` are deliberately not Authenticode-signed: they are data. The keyring is authenticated by its Ed25519 signature (made with the key derived from the master secret, verified against the public key embedded in `pls-dist`/`distribution/keyring_public.txt` and covering `pack_sha256`), the pack by the signed SHA-256 plus ChaCha20-Poly1305, and all assets by `SHA256SUMS.txt`. To enable Authenticode signing:
 
 1. Obtain a code-signing certificate (PFX) whose subject matches the publisher identity you want users to see.
 2. Add repository secrets:

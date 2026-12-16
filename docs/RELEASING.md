@@ -6,7 +6,7 @@ The application workspace (`apps/sembery/`) ships invite-gated Windows releases 
 
 - `apps/sembery/LICENSE-MIT` and `apps/sembery/LICENSE-APACHE` (dual licence, matching `license = "MIT OR Apache-2.0"` in the Cargo manifests). Source code remains public under this licence; Phase 1 gates ready-to-run release artifacts, not source builds (legal/licensing terms are Phase 2).
 - `.github/workflows/ci.yml`: `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked` on `windows-latest`.
-- Distribution inputs: `apps/sembery/distribution/keyring_public.key` (Ed25519 public key embedded in `pls-dist`) and `apps/sembery/distribution/recipients.json` (labels, ids and X25519 public keys for active recipients; initial recipients patrick, jeremy and guest-1). Private master key and invite-key ledger live outside the repo (`C:\Users\nberl\.sembery-distribution\master.key` and `invite-keys.json`).
+- Distribution inputs: `apps/sembery/distribution/keyring_public.txt` (Ed25519 public key embedded in `pls-dist`) and `apps/sembery/distribution/recipients.json` (labels, ids and X25519 public keys for active recipients; initial recipients patrick, jeremy and guest-1). Private master key and invite-key ledger live outside the repo (`C:\Users\nberl\.sembery-distribution\master.key` and `invite-keys.json`).
 - `.github/workflows/release.yml`: triggered by a `v*` tag. It requires the repository secret `SEMBERY_PACK_MASTER` (job env `HAS_PACK_MASTER`; the job fails if the secret is missing), builds `cargo build --release --locked -p pls-cli -p pls-gui -p sembery-gate`, and optionally signs the three executables (`sembery.exe`, `sembery-gui.exe`, `sembery-gate.exe`). It packages the app payload into `dist/payload.zip` (never published) containing:
   - `sembery.exe` and `sembery-gui.exe`
   - `README.md`, `CHANGELOG.md`, `LICENSE-MIT`, `LICENSE-APACHE`
@@ -19,7 +19,7 @@ The application workspace (`apps/sembery/`) ships invite-gated Windows releases 
 ## Cutting a release (v1.5.0)
 
 1. Make sure CI is green on the commit you want to release.
-2. Confirm the version in `apps/sembery/Cargo.toml` (`[workspace.package] version`) is `1.5.0` and `apps/sembery/CHANGELOG.md` has the 1.5.0 notes. Confirm `apps/sembery/distribution/recipients.json` lists the intended active recipients and that `distribution/keyring_public.key` matches the current master secret.
+2. Confirm the version in `apps/sembery/Cargo.toml` (`[workspace.package] version`) is `1.5.0` and `apps/sembery/CHANGELOG.md` has the 1.5.0 notes. Confirm `apps/sembery/distribution/recipients.json` lists the intended active recipients and that `distribution/keyring_public.txt` matches the current master secret.
 3. Confirm the repository secret `SEMBERY_PACK_MASTER` is configured and the local master key is backed up somewhere safe (not in the repo). Optionally confirm `WINDOWS_PFX_BASE64` / `WINDOWS_PFX_PASSWORD` if signing is intended.
 4. Commit, then tag and push the tag:
 

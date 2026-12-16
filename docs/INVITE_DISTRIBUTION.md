@@ -18,7 +18,7 @@ Historical v1.0.0–v1.4.0 plain release assets were removed from GitHub Release
 ## How activation works
 
 1. The user runs the installer. The **Activation** wizard page asks for an invite key (format `SMBR-XXXX-XXXX-...`, 160 bits of entropy).
-2. The installer runs `sembery-gate check`, which downloads `keyring.json` from `https://github.com/berliandro/Sembery/releases/latest/download/keyring.json`, verifies its Ed25519 signature with the public key embedded in the binary (`distribution/keyring_public.key`), derives the recipient's X25519 public key/id from the invite key, finds its envelope, and unwraps the per-version pack key (X25519 ECDH + HKDF-SHA256 + ChaCha20-Poly1305).
+2. The installer runs `sembery-gate check`, which downloads `keyring.json` from `https://github.com/berliandro/Sembery/releases/latest/download/keyring.json`, verifies its Ed25519 signature with the public key embedded in the binary (`distribution/keyring_public.txt`), derives the recipient's X25519 public key/id from the invite key, finds its envelope, and unwraps the per-version pack key (X25519 ECDH + HKDF-SHA256 + ChaCha20-Poly1305).
 3. On Install, `sembery-gate unlock` repeats verification, downloads the `.enc` pack from the same latest-release base, checks its SHA-256 against the **signed** keyring value, decrypts the zip in memory and extracts it into `{app}` (`%LOCALAPPDATA%\Programs\Sembery` by default, `PrivilegesRequired=lowest`, no admin/UAC).
 4. The invite key is stored DPAPI-protected for the current Windows user in `%APPDATA%\Sembery\invite.dat` so the in-app updater can unlock future gated packs. The installer deletes temporary key files.
 5. Invalid, unknown or revoked keys fail with a message and abort before installing anything. To test silently, pass `/KEYFILE=<path>` or `/KEY=<invite-key>` to setup.
@@ -40,7 +40,7 @@ Implemented in `apps/sembery/crates/pls-dist`:
 
 - Master secret: 32 random bytes, base64 or hex. Stored outside the repo (`C:\Users\nberl\.sembery-distribution\master.key` locally) and in the GitHub Actions secret `SEMBERY_PACK_MASTER`.
 - HKDF-SHA256 (salt `sembery-v1`) derives:
-  - `keyring-signing-ed25519` → Ed25519 signing seed; verifying key embedded in `pls-dist` and committed at `distribution/keyring_public.key`.
+  - `keyring-signing-ed25519` → Ed25519 signing seed; verifying key embedded in `pls-dist` and committed at `distribution/keyring_public.txt`.
   - `pack-v1:<version>` → per-version 32-byte pack key.
 - Invite key: 20 random bytes encoded in Crockford base32 as 8 groups of 4 (`SMBR-...`). Normalization accepts lowercase, spaces/hyphens, and maps I/L→1, O→0. The X25519 secret is HKDF-SHA256(seed, salt `sembery-invite-v1`, info `x25519-secret`); recipient id is the first 8 bytes of SHA-256(public key) as 16 hex chars.
 - Keyring envelope (per active recipient): random ephemeral X25519 keypair; `wrap_key = HKDF-SHA256(ikm=ECDH(ephemeral_secret, recipient_public), salt=recipient_public, info=pack-key-wrap-v1|<version>|<id>)`; pack key encrypted with ChaCha20-Poly1305 (12-byte nonce, AAD `sembery-pack-key-v1|<version>|<id>`); entry stores `id`, `ephemeral_public_key`, `nonce`, `wrapped_key` (all base64).
@@ -53,7 +53,7 @@ Implemented in `apps/sembery/crates/pls-dist`:
 - Local master key: `C:\Users\nberl\.sembery-distribution\master.key` (32 bytes base64). Also set as GitHub Actions secret `SEMBERY_PACK_MASTER` (already configured). Back it up somewhere safe; without it you cannot build keyrings or packs.
 - Local invite key ledger: `C:\Users\nberl\.sembery-distribution\invite-keys.json` (issued labels, ids, plaintext invite keys). Never commit this or send keys in public channels; send each key privately.
 - Public recipient list: `apps/sembery/distribution/recipients.json` (labels, ids, public keys; safe to commit/public).
-- Embedded public key: `apps/sembery/distribution/keyring_public.key` (safe to commit; changing it requires updating `pls-dist` and shipping a new release).
+- Embedded public key: `apps/sembery/distribution/keyring_public.txt` (safe to commit; changing it requires updating `pls-dist` and shipping a new release).
 
 Initial recipients already issued in this pass: `patrick` (`ba4446fd8f8d34be`), `jeremy` (`04d906295c857edf`), `guest-1` (`eb8267e0721155f5`). Their invite keys are in the local private ledger above, not in the repository or release assets.
 
@@ -117,7 +117,7 @@ Removes Alice's entry from `recipients.json` and the local ledger. Regenerate an
 
 ## Rotating the master secret
 
-If the master leaks: generate a new 32-byte random master, update `C:\Users\nberl\.sembery-distribution\master.key` and the `SEMBERY_PACK_MASTER` GitHub secret, derive the new public key (the gate's `keyring` command embeds a compile-time public key in `pls-dist/src/lib.rs` via `distribution/keyring_public.key`; update that file, rebuild/release, and reissue all invite keys with `issue`). Old encrypted packs cannot be revoked because they remain public assets, so treat the master as the root of trust.
+If the master leaks: generate a new 32-byte random master, update `C:\Users\nberl\.sembery-distribution\master.key` and the `SEMBERY_PACK_MASTER` GitHub secret, derive the new public key (the gate's `keyring` command embeds a compile-time public key in `pls-dist/src/lib.rs` via `distribution/keyring_public.txt`; update that file, rebuild/release, and reissue all invite keys with `issue`). Old encrypted packs cannot be revoked because they remain public assets, so treat the master as the root of trust.
 
 ## Quick local test commands
 

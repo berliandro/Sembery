@@ -32,7 +32,7 @@ use x25519_dalek::{PublicKey as X25519PublicKey, StaticSecret};
 pub const FORMAT_VERSION: u32 = 1;
 pub const PACK_MAGIC: &[u8; 15] = b"SEMBERY-PACK-V1";
 pub const EMBEDDED_KEYRING_PUBLIC_KEY_B64: &str =
-    include_str!("../../../distribution/keyring_public.key");
+    include_str!("../../../distribution/keyring_public.txt");
 pub const DEFAULT_KEYRING_URL: &str =
     "https://github.com/berliandro/Sembery/releases/latest/download/keyring.json";
 pub const DEFAULT_RELEASE_BASE: &str =
