@@ -1,6 +1,6 @@
 # Releasing the Sembery app
 
-The application workspace (`apps/sembery/`) ships prebuilt Windows binaries and a per-user installer through GitHub Releases. v1.0.0, v1.1.0, v1.2.0 and v1.3.0 have been released through the tag-triggered workflow. Current workspace version: 1.4.0 (`apps/sembery/Cargo.toml`, `[workspace.package] version`; the crates inherit it), with release notes for 1.4.0, 1.3.0, 1.2.0, 1.1.0 and 1.0.0 in `apps/sembery/CHANGELOG.md`. v1.4.0 is the current release target, to be tagged after the v1.4.0 docs and final gates (fmt, clippy, tests, refreshed screenshots) are in place.
+The application workspace (`apps/sembery/`) ships prebuilt Windows binaries and a per-user installer through GitHub Releases. v1.0.0, v1.1.0, v1.2.0, v1.3.0 and v1.4.0 have been released through the tag-triggered workflow. Current workspace version: 1.4.0 (`apps/sembery/Cargo.toml`, `[workspace.package] version`; the crates inherit it), with release notes for 1.4.0, 1.3.0, 1.2.0, 1.1.0 and 1.0.0 in `apps/sembery/CHANGELOG.md`.
 
 ## What is already in place
 
@@ -33,7 +33,7 @@ The application workspace (`apps/sembery/`) ships prebuilt Windows binaries and 
    - Run a silent install/uninstall check of the setup exe (≈8.98 MB) in a temp folder: `sembery-v1.4.0-windows-x86_64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=<temp>`. Confirm no admin/UAC prompt, the files (both exes, README, CHANGELOG, licences, SOUND-CREDITS.md, example) are installed, `sembery.exe --version` and `sembery-gui.exe --version` report 1.4.0, the HKCU uninstall entry shows DisplayName Sembery / DisplayVersion 1.4.0 / Publisher Sembery / InstallLocation, and the uninstaller (silently) removes the folder.
    - If signed: `signtool verify /pa /v sembery-v1.4.0-windows-x86_64-setup.exe` and verify the extracted/installed `sembery.exe` and `sembery-gui.exe` (also `Get-AuthenticodeSignature`); the zip itself is not signed and `signtool verify` on the zip is expected to fail. If unsigned (current default), expect SmartScreen prompts for first-time downloaders; see [`CODE_SIGNING.md`](CODE_SIGNING.md).
 
-Workflow status: the release workflow has run successfully for v1.0.0, v1.1.0, v1.2.0 and v1.3.0. Since v1.4.0 it also compiles and publishes the per-user setup exe and writes checksums for both assets. v1.4.0 is the current target.
+Workflow status: the release workflow has run successfully for v1.0.0, v1.1.0, v1.2.0, v1.3.0 and v1.4.0. Since v1.4.0 it also compiles and publishes the per-user setup exe and writes checksums for both assets; the v1.4.0 run published both assets and the unsigned-notice step message (no certificate secret configured).
 
 ## GitHub limits and visibility caveats (verified 2026-12-16)
 
