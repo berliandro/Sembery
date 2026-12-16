@@ -60,7 +60,7 @@ The landing site lives in [`website/site/`](website/site/) (plain HTML/CSS/JS, n
 ## Repository status (2026-12-16)
 
 - Reorganised on branch `reorg/workspace-layout` and pushed to `master` on https://github.com/berliandro/Sembery.
-- Application release: initial public release **v1.0.0** (historical plain releases v1.0.0–v1.4.0 removed from GitHub Releases in Phase 1); current invite-gated release **v1.8.0**, https://github.com/berliandro/Sembery/releases/tag/v1.8.0 (requires an invite key; see `docs/INVITE_DISTRIBUTION.md`; interaction map in `docs/INTERACTIONS.md`).
+- Application release: initial public release **v1.0.0** (historical plain releases v1.0.0–v1.4.0 removed from GitHub Releases in Phase 1); current invite-gated release **v1.9.0**, https://github.com/berliandro/Sembery/releases/tag/v1.9.0 (requires an invite key; see `docs/INVITE_DISTRIBUTION.md`; toolbar research in `docs/TOOLBARS.md`, interaction map in `docs/INTERACTIONS.md`).
 - Live website: **https://berliandro.github.io/Sembery/**.
 - Remaining owner decisions are listed in [`docs/REORG-PROPOSAL.md`](docs/REORG-PROPOSAL.md).
 
