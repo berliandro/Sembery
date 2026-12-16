@@ -1,9 +1,15 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod analysis;
 mod canvas;
+mod diagnostics;
 mod i18n;
+mod icon;
+mod motion;
 mod prefs;
 mod sounds;
 mod theme;
+mod update;
 mod validation;
 mod views;
 mod widgets;
@@ -25,6 +31,7 @@ use eframe::egui::{
     self, Align, Align2, CornerRadius, Frame, Id, LayerId, Layout, Margin, Order, Rect, RichText,
     ScrollArea, Sense, Stroke, Ui, Vec2,
 };
+use motion::AnimationLevel;
 use pls_core::Dataset;
 use pls_core::algorithm::{PlsResult, WeightingScheme, estimate};
 use pls_core::model::{ConstructSpec, Mode, ModelSpec, PathSpec};
@@ -33,6 +40,7 @@ use pls_io::formats::{MissingStrategy, read_data};
 use prefs::Preferences;
 use serde_json::Value;
 use theme::{Palette, ThemeSet};
+use update::UpdateState;
 use widgets::{
     Icon, Tone, badge, banner, empty_state, field_label, icon_button, nav_item, outlined_button,
     paint_icon, primary_button_icon, render_table, soft_card, stat_tile, tonal_button,
@@ -74,6 +82,78 @@ impl View {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SettingsCategory {
+    Appearance,
+    Motion,
+    Sound,
+    Language,
+    Editor,
+    Workspace,
+    Keyboard,
+    About,
+}
+
+impl SettingsCategory {
+    const ALL: [SettingsCategory; 8] = [
+        SettingsCategory::Appearance,
+        SettingsCategory::Motion,
+        SettingsCategory::Sound,
+        SettingsCategory::Language,
+        SettingsCategory::Editor,
+        SettingsCategory::Workspace,
+        SettingsCategory::Keyboard,
+        SettingsCategory::About,
+    ];
+
+    fn parse(text: &str) -> Option<Self> {
+        match text.trim().to_lowercase().as_str() {
+            "appearance" | "theme" | "themes" => Some(SettingsCategory::Appearance),
+            "motion" | "animations" | "animation" => Some(SettingsCategory::Motion),
+            "sound" | "sounds" | "audio" => Some(SettingsCategory::Sound),
+            "language" | "lang" => Some(SettingsCategory::Language),
+            "editor" | "data" | "editor-data" => Some(SettingsCategory::Editor),
+            "workspace" | "window" | "general" => Some(SettingsCategory::Workspace),
+            "keyboard" | "shortcuts" => Some(SettingsCategory::Keyboard),
+            "about" | "updates" | "about-updates" => Some(SettingsCategory::About),
+            _ => None,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        tr(match self {
+            SettingsCategory::Appearance => "Appearance",
+            SettingsCategory::Motion => "Motion",
+            SettingsCategory::Sound => "Sound",
+            SettingsCategory::Language => "Language",
+            SettingsCategory::Editor => "Editor & data",
+            SettingsCategory::Workspace => "Workspace",
+            SettingsCategory::Keyboard => "Shortcuts",
+            SettingsCategory::About => "About",
+        })
+    }
+
+    fn heading(self) -> &'static str {
+        match self {
+            SettingsCategory::About => tr("About & updates"),
+            _ => self.label(),
+        }
+    }
+
+    fn icon(self) -> Icon {
+        match self {
+            SettingsCategory::Appearance => Icon::Palette,
+            SettingsCategory::Motion => Icon::Sparkle,
+            SettingsCategory::Sound => Icon::Speaker,
+            SettingsCategory::Language => Icon::Globe,
+            SettingsCategory::Editor => Icon::Sliders,
+            SettingsCategory::Workspace => Icon::Monitor,
+            SettingsCategory::Keyboard => Icon::Keyboard,
+            SettingsCategory::About => Icon::Info,
+        }
+    }
+}
+
 #[derive(Clone)]
 enum CaptureMode {
     CopyClipboard,
@@ -110,6 +190,22 @@ pub(crate) struct SemberyApp {
     pub(crate) prefs: Preferences,
     applied_prefs: Option<Preferences>,
     pub(crate) prefs_open: bool,
+    settings_category: SettingsCategory,
+    theme_flip: Option<motion::ThemeFlip>,
+    theme_flip_preview: Option<(ThemeSet, f32)>,
+    theme_menu_force_open: bool,
+    update_state: Arc<Mutex<UpdateState>>,
+    last_update_seen: UpdateState,
+    auto_update_checked: bool,
+    close_confirm_open: bool,
+    allow_close: bool,
+    geometry_dirty: bool,
+    last_geometry_save: Option<Instant>,
+    reset_confirm: bool,
+    reset_confirm_at: Option<f64>,
+    fullscreen: bool,
+    native_scale: f32,
+    last_window_title: String,
     pub(crate) status: Option<(Tone, String)>,
     pub(crate) data_page: usize,
     pub(crate) data_rows_per_page: usize,
@@ -171,10 +267,135 @@ fn parse_arg(args: &[String], flag: &str) -> Option<String> {
         .cloned()
 }
 
+fn parse_flag_f32(args: &[String], flag: &str) -> Option<f32> {
+    parse_arg(args, flag).and_then(|value| value.trim().parse::<f32>().ok())
+}
+
+/// Returns the first positional argument that is not a value of a known flag.
+fn positional_project_arg(args: &[String]) -> Option<String> {
+    const VALUE_FLAGS: [&str; 11] = [
+        "--project",
+        "--view",
+        "--theme",
+        "--lang",
+        "--select",
+        "--analysis-kind",
+        "--screenshot",
+        "--ui-scale",
+        "--animation-level",
+        "--settings",
+        "--flip-preview",
+    ];
+    let mut index = 1;
+    while index < args.len() {
+        let argument = &args[index];
+        if VALUE_FLAGS.contains(&argument.as_str()) {
+            index += 2;
+            continue;
+        }
+        if argument.starts_with('-') {
+            index += 1;
+            continue;
+        }
+        return Some(argument.clone());
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+fn saved_window_visible(position: [f32; 2], size: [f32; 2]) -> bool {
+    #[repr(C)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+    #[repr(C)]
+    struct MonitorInfo {
+        cb_size: u32,
+        rc_monitor: Rect,
+        rc_work: Rect,
+        dw_flags: u32,
+    }
+    type MonitorEnumProc = unsafe extern "system" fn(isize, isize, *mut Rect, isize) -> i32;
+    unsafe extern "system" {
+        fn EnumDisplayMonitors(
+            hdc: isize,
+            clip: *const Rect,
+            proc: MonitorEnumProc,
+            data: isize,
+        ) -> i32;
+        fn GetMonitorInfoW(monitor: isize, info: *mut MonitorInfo) -> i32;
+        fn GetDpiForSystem() -> u32;
+    }
+    unsafe extern "system" fn collect(
+        monitor: isize,
+        _hdc: isize,
+        _clip: *mut Rect,
+        data: isize,
+    ) -> i32 {
+        let list = unsafe { &mut *(data as *mut Vec<Rect>) };
+        let mut info = MonitorInfo {
+            cb_size: std::mem::size_of::<MonitorInfo>() as u32,
+            rc_monitor: Rect {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            },
+            rc_work: Rect {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            },
+            dw_flags: 0,
+        };
+        if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
+            list.push(info.rc_work);
+        }
+        1
+    }
+    let mut monitors: Vec<Rect> = Vec::new();
+    let dpi = unsafe { GetDpiForSystem() } as f32;
+    let scale = if dpi > 0.0 { dpi / 96.0 } else { 1.0 };
+    unsafe {
+        EnumDisplayMonitors(
+            0,
+            std::ptr::null(),
+            collect,
+            &mut monitors as *mut Vec<Rect> as isize,
+        );
+    }
+    if monitors.is_empty() {
+        return true;
+    }
+    let left = (position[0] * scale).round() as i32;
+    let top = (position[1] * scale).round() as i32;
+    let width = (size[0] * scale).round().max(320.0) as i32;
+    let height = (size[1] * scale).round().max(240.0) as i32;
+    let right = left.saturating_add(width);
+    let bottom = top.saturating_add(height);
+    let needed_w = (120.0 * scale).round() as i32;
+    let needed_h = (72.0 * scale).round() as i32;
+    monitors.iter().any(|monitor| {
+        let overlap_w = right.min(monitor.right) - left.max(monitor.left);
+        let overlap_h = bottom.min(monitor.bottom) - top.max(monitor.top);
+        overlap_w >= needed_w && overlap_h >= needed_h
+    })
+}
+
+#[cfg(not(target_os = "windows"))]
+fn saved_window_visible(_position: [f32; 2], _size: [f32; 2]) -> bool {
+    true
+}
+
 impl SemberyApp {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, startup_crash: Option<String>) -> Self {
         let args: Vec<String> = std::env::args().collect();
         let mut prefs = Preferences::load();
+        // CLI overrides for launch options, verification and screenshots.
         if let Some(theme) = parse_arg(&args, "--theme")
             .as_deref()
             .and_then(ThemeSet::parse)
@@ -184,6 +405,27 @@ impl SemberyApp {
         if let Some(language) = parse_arg(&args, "--lang").as_deref().and_then(Lang::parse) {
             prefs.language = language;
         }
+        if let Some(scale) = parse_flag_f32(&args, "--ui-scale") {
+            prefs.ui_scale = scale;
+        }
+        if let Some(level) = parse_arg(&args, "--animation-level")
+            .as_deref()
+            .and_then(AnimationLevel::parse)
+        {
+            prefs.animation_level = level;
+        }
+        let prefs = prefs.sanitized();
+        let screenshot_path = parse_arg(&args, "--screenshot").map(PathBuf::from);
+        let settings_flag = parse_arg(&args, "--settings");
+        let settings_category = settings_flag
+            .as_deref()
+            .and_then(SettingsCategory::parse)
+            .unwrap_or(SettingsCategory::Appearance);
+        let theme_flip_preview = parse_arg(&args, "--flip-preview").and_then(|text| {
+            let (from, progress) = text.split_once(':')?;
+            Some((ThemeSet::parse(from)?, progress.trim().parse::<f32>().ok()?))
+        });
+        let ready = prefs.rows_per_page;
         let mut app = Self {
             project_file: None,
             project_path_input: String::new(),
@@ -195,10 +437,27 @@ impl SemberyApp {
             view: View::Overview,
             prefs,
             applied_prefs: None,
-            prefs_open: false,
+            prefs_open: settings_flag.is_some()
+                || args.iter().any(|argument| argument == "--preferences"),
+            settings_category,
+            theme_flip: None,
+            theme_flip_preview,
+            theme_menu_force_open: args.iter().any(|argument| argument == "--theme-menu-open"),
+            update_state: Arc::new(Mutex::new(UpdateState::Idle)),
+            last_update_seen: UpdateState::Idle,
+            auto_update_checked: false,
+            close_confirm_open: false,
+            allow_close: false,
+            geometry_dirty: false,
+            last_geometry_save: None,
+            reset_confirm: false,
+            reset_confirm_at: None,
+            fullscreen: false,
+            native_scale: 1.0,
+            last_window_title: String::new(),
             status: None,
             data_page: 0,
-            data_rows_per_page: 50,
+            data_rows_per_page: ready,
             data_filter: String::new(),
             hidden_columns: Vec::new(),
             data_group_count: 2,
@@ -218,7 +477,7 @@ impl SemberyApp {
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             recent: Self::load_recent(),
-            shortcuts_open: false,
+            shortcuts_open: args.iter().any(|argument| argument == "--shortcuts"),
             autosave_enabled: true,
             auto_recalculate: false,
             model_dirty: false,
@@ -234,14 +493,14 @@ impl SemberyApp {
             form: AnalysisForm::default(),
             form_error: None,
             report_message: None,
-            graph_dialog_open: false,
+            graph_dialog_open: args.iter().any(|argument| argument == "--graph-export"),
             graph_override_background: false,
             save_conflict: None,
             loaded_stamp: None,
             capture_outcome: Arc::new(Mutex::new(None)),
             last_view_for_fade: None,
             view_changed_at: 0.0,
-            screenshot_path: parse_arg(&args, "--screenshot").map(PathBuf::from),
+            screenshot_path,
             screenshot_requested: false,
             screenshot_request_frame: 0,
             screenshot_done: Arc::new(AtomicBool::new(false)),
@@ -249,8 +508,27 @@ impl SemberyApp {
             exit_after_screenshot: parse_arg(&args, "--screenshot").is_some(),
         };
         app.apply_preferences_to(&cc.egui_ctx);
-        if let Some(project) = parse_arg(&args, "--project") {
+        let mut project_loaded = false;
+        if let Some(project) =
+            parse_arg(&args, "--project").or_else(|| positional_project_arg(&args))
+        {
             app.load_project(PathBuf::from(project));
+            project_loaded = true;
+        }
+        if !project_loaded
+            && app.prefs.reopen_last_project
+            && app.screenshot_path.is_none()
+            && startup_crash.is_none()
+        {
+            if let Some(last) = app.recent.first().cloned() {
+                let path = PathBuf::from(last);
+                if path.is_file() {
+                    app.load_project(path);
+                }
+            }
+        }
+        if args.iter().any(|argument| argument == "--graph-export") {
+            app.graph_dialog_open = true;
         }
         if let Some(view) = parse_arg(&args, "--view").as_deref().and_then(View::parse) {
             app.view = view;
@@ -262,44 +540,278 @@ impl SemberyApp {
             app.form.kind = kind;
             app.form_error = None;
         }
-        if args.iter().any(|argument| argument == "--shortcuts") {
-            app.shortcuts_open = true;
-        }
-        if args.iter().any(|argument| argument == "--preferences") {
-            app.prefs_open = true;
-        }
-        if args.iter().any(|argument| argument == "--graph-export") {
-            app.graph_dialog_open = true;
-        }
         if let Some(selected) = parse_arg(&args, "--select") {
-            if app
-                .project
-                .as_ref()
-                .is_some_and(|project| project.model.constructs.iter().any(|c| c.name == selected))
-            {
+            if app.project.as_ref().is_some_and(|project| {
+                project
+                    .model
+                    .constructs
+                    .iter()
+                    .any(|construct| construct.name == selected)
+            }) {
                 app.selected_construct = Some(selected.clone());
                 app.rename_buffer = selected;
                 app.selected_path = None;
             }
         }
+        if let Some(notice) = startup_crash {
+            diagnostics::log("app", &format!("previous session crash notice: {notice}"));
+            app.status = Some((
+                Tone::Error,
+                "Sembery closed unexpectedly last time. Diagnostics were written to the local log; see Settings → About & updates.".into(),
+            ));
+        }
+        diagnostics::log(
+            "app",
+            &format!(
+                "ready: version {} | display scale {:.0}% | zoom {:.0}% | theme {} | lang {:?} | motion {:?}",
+                env!("CARGO_PKG_VERSION"),
+                app.native_scale * 100.0,
+                app.prefs.ui_scale * 100.0,
+                app.prefs.theme.label(),
+                app.prefs.language,
+                app.prefs.animation_level
+            ),
+        );
         app
     }
 
     fn apply_preferences_to(&mut self, ctx: &egui::Context) {
         i18n::set_language(self.prefs.language);
         sounds::set_enabled(self.prefs.sounds);
+        motion::configure(
+            self.prefs.animation_level,
+            self.prefs.animation_intensity,
+            self.prefs.animation_speed,
+            self.screenshot_path.is_some(),
+        );
         theme::apply(
             ctx,
             self.prefs.theme,
             self.prefs.high_contrast,
             self.prefs.font_scale,
         );
-        ctx.set_pixels_per_point(self.prefs.ui_scale);
-        let animation_time = if self.prefs.animations { 0.11 } else { 0.0 };
+        // zoom_factor is relative to the monitor's native DPI scale, which egui
+        // tracks automatically when the window moves between monitors.
+        ctx.set_zoom_factor(self.prefs.ui_scale);
         ctx.all_styles_mut(|style| {
-            style.animation_time = animation_time;
+            style.animation_time = motion::style_seconds();
         });
+        self.autosave_enabled = self.prefs.autosave;
+        self.data_rows_per_page = self.prefs.rows_per_page;
+        if let Some(native) = ctx.native_pixels_per_point() {
+            self.native_scale = native;
+        }
         self.applied_prefs = Some(self.prefs.clone());
+    }
+
+    /// Persists preference changes made in the UI (visual changes apply on the
+    /// next frame through `applied_prefs`).
+    fn store_preferences(&mut self) {
+        self.prefs = self.prefs.clone().sanitized();
+        self.prefs.save();
+    }
+
+    /// Persists metadata (geometry/update timestamps) without re-running the
+    /// visual preference pass unless something visible actually changed.
+    fn persist_preferences(&mut self) {
+        self.prefs = self.prefs.clone().sanitized();
+        self.prefs.save();
+        if let Some(applied) = self.applied_prefs.as_mut() {
+            applied.window_size = self.prefs.window_size;
+            applied.window_position = self.prefs.window_position;
+            applied.window_maximized = self.prefs.window_maximized;
+            applied.last_update_check = self.prefs.last_update_check;
+        }
+    }
+
+    fn any_dialog_open(&self) -> bool {
+        self.prefs_open
+            || self.shortcuts_open
+            || self.graph_dialog_open
+            || self.save_conflict.is_some()
+            || self.close_confirm_open
+    }
+
+    fn open_settings(&mut self, category: SettingsCategory) {
+        if self.close_confirm_open || self.save_conflict.is_some() {
+            return;
+        }
+        self.shortcuts_open = false;
+        self.graph_dialog_open = false;
+        self.settings_category = category;
+        self.reset_confirm = false;
+        self.prefs_open = true;
+    }
+
+    fn zoom_by(&mut self, delta: f32) {
+        let next = ((self.prefs.ui_scale + delta).clamp(0.75, 1.75) * 20.0).round() / 20.0;
+        if (next - self.prefs.ui_scale).abs() < 1e-4 {
+            return;
+        }
+        self.prefs.ui_scale = next;
+        self.prefs.save();
+        self.status = Some((
+            Tone::Info,
+            format!(
+                "Interface zoom {:.0}% (Windows display scale {:.0}%).",
+                next * 100.0,
+                self.native_scale * 100.0
+            ),
+        ));
+    }
+
+    fn start_update_check(&mut self) {
+        update::check_async(env!("CARGO_PKG_VERSION"), Arc::clone(&self.update_state));
+        diagnostics::log("update", "checking GitHub Releases");
+    }
+
+    fn tick_update(&mut self) {
+        let state = self.update_snapshot();
+        if state != self.last_update_seen {
+            self.last_update_seen = state.clone();
+            if matches!(
+                state,
+                UpdateState::UpToDate | UpdateState::Available(_) | UpdateState::Failed(_)
+            ) {
+                self.prefs.last_update_check = Some(diagnostics::now_secs());
+                self.persist_preferences();
+                match &state {
+                    UpdateState::Available(info) => {
+                        diagnostics::log("update", &format!("update available: v{}", info.version));
+                    }
+                    UpdateState::UpToDate => diagnostics::log("update", "up to date"),
+                    UpdateState::Failed(error) => {
+                        diagnostics::log("update", &format!("check failed: {error}"));
+                    }
+                    UpdateState::Checking | UpdateState::Idle => {}
+                }
+            }
+        }
+        if !self.auto_update_checked && self.screenshot_path.is_none() {
+            self.auto_update_checked = true;
+            if self.prefs.check_updates {
+                let stale = self
+                    .prefs
+                    .last_update_check
+                    .is_none_or(|stamp| diagnostics::now_secs().saturating_sub(stamp) > 24 * 3600);
+                if stale {
+                    self.start_update_check();
+                }
+            }
+        }
+    }
+
+    fn update_snapshot(&self) -> UpdateState {
+        self.update_state
+            .lock()
+            .map(|guard| guard.clone())
+            .unwrap_or(UpdateState::Idle)
+    }
+
+    fn window_title(&self) -> String {
+        match &self.project {
+            Some(project) => format!(
+                "{}{} · Sembery",
+                if self.dirty { "• " } else { "" },
+                project.name
+            ),
+            None => "Sembery · PLS-SEM".to_string(),
+        }
+    }
+
+    fn track_window_geometry(&mut self, ctx: &egui::Context) {
+        if self.screenshot_path.is_some() || self.frame_count < 5 {
+            return;
+        }
+        let (inner, outer, maximized, minimized, fullscreen) = ctx.input(|input| {
+            let viewport = input.viewport();
+            (
+                viewport.inner_rect,
+                viewport.outer_rect,
+                viewport.maximized,
+                viewport.minimized,
+                viewport.fullscreen,
+            )
+        });
+        let zoom = self.prefs.ui_scale.max(0.1);
+        if let Some(value) = fullscreen {
+            self.fullscreen = value;
+        }
+        let mut changed = false;
+        let maxed = maximized.unwrap_or(false);
+        let minned = minimized.unwrap_or(false);
+        if !maxed && !minned {
+            if let Some(rect) = inner {
+                let size = [
+                    (rect.width() * zoom).round(),
+                    (rect.height() * zoom).round(),
+                ];
+                if size[0] >= 600.0 && size[1] >= 420.0 && self.prefs.window_size != Some(size) {
+                    self.prefs.window_size = Some(size);
+                    changed = true;
+                }
+            }
+            if let Some(rect) = outer {
+                let position = [(rect.min.x * zoom).round(), (rect.min.y * zoom).round()];
+                if self.prefs.window_position != Some(position) {
+                    self.prefs.window_position = Some(position);
+                    changed = true;
+                }
+            }
+        }
+        if let Some(value) = maximized {
+            if !fullscreen.unwrap_or(false) && self.prefs.window_maximized != value {
+                self.prefs.window_maximized = value;
+                changed = true;
+            }
+        }
+        if changed {
+            self.geometry_dirty = true;
+            if let Some(applied) = self.applied_prefs.as_mut() {
+                applied.window_size = self.prefs.window_size;
+                applied.window_position = self.prefs.window_position;
+                applied.window_maximized = self.prefs.window_maximized;
+            }
+        }
+        if self.geometry_dirty
+            && self
+                .last_geometry_save
+                .is_none_or(|at| at.elapsed().as_millis() >= 800)
+        {
+            self.geometry_dirty = false;
+            self.last_geometry_save = Some(Instant::now());
+            self.prefs.save();
+        }
+    }
+
+    fn save_exit_state(&mut self) {
+        if self.screenshot_path.is_some() {
+            return;
+        }
+        self.prefs = self.prefs.clone().sanitized();
+        self.prefs.save();
+        diagnostics::log("app", "window closing; preferences saved");
+    }
+
+    fn handle_close_request(&mut self, ctx: &egui::Context) {
+        if self.screenshot_path.is_some() || self.allow_close {
+            return;
+        }
+        let close_requested = ctx.input(|input| input.viewport().close_requested());
+        if !close_requested {
+            return;
+        }
+        if self.dirty || self.close_confirm_open {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            if !self.close_confirm_open {
+                self.close_confirm_open = true;
+                self.prefs_open = false;
+                self.shortcuts_open = false;
+                self.graph_dialog_open = false;
+            }
+            return;
+        }
+        self.save_exit_state();
     }
 
     pub(crate) fn is_ready(&self) -> bool {
@@ -321,6 +833,15 @@ impl SemberyApp {
                 } else {
                     self.results.keys().next().cloned().unwrap_or_default()
                 };
+                diagnostics::log(
+                    "file",
+                    &format!(
+                        "opened {} ({} observations, {} variables)",
+                        path.display(),
+                        dataset.n_obs(),
+                        dataset.n_vars()
+                    ),
+                );
                 self.project_path_input = path.display().to_string();
                 self.project_file = Some(path);
                 self.project_dir = Some(dir);
@@ -370,6 +891,10 @@ impl SemberyApp {
                 }
             }
             Err(error) => {
+                diagnostics::log(
+                    "file",
+                    &format!("failed to open {}: {error}", path.display()),
+                );
                 self.status = Some((
                     Tone::Error,
                     format!("Could not load project: {error}. Check the path and its data file."),
@@ -432,6 +957,10 @@ impl SemberyApp {
                 self.status = Some((Tone::Success, format!("Saved {}.", path.display())));
             }
             Err(error) => {
+                diagnostics::log(
+                    "file",
+                    &format!("failed to save {}: {error}", path.display()),
+                );
                 self.status = Some((Tone::Error, format!("Could not save project: {error}")));
             }
         }
@@ -543,6 +1072,10 @@ impl SemberyApp {
                 self.view = View::Data;
             }
             Err(error) => {
+                diagnostics::log(
+                    "file",
+                    &format!("failed to import {}: {error}", path.display()),
+                );
                 self.status = Some((
                     Tone::Error,
                     format!("Could not import {}: {error}", path.display()),
@@ -1131,6 +1664,10 @@ impl SemberyApp {
                 Some(primary)
             }
             Err(error) => {
+                diagnostics::log(
+                    "analysis",
+                    &format!("{} failed: {error}", form.kind.label()),
+                );
                 self.form_error = Some(error.clone());
                 self.status = Some((
                     Tone::Error,
@@ -1525,287 +2062,1172 @@ impl SemberyApp {
     }
 
     fn graph_dialog_window(&mut self, ctx: &egui::Context, p: &Palette) {
-        if !self.graph_dialog_open {
-            return;
-        }
-        let mut open = self.graph_dialog_open;
+        let open = self.graph_dialog_open;
+        let mut close = false;
         let mut copy_png = false;
         let mut save_png = false;
         let mut save_svg = false;
-        egui::Window::new(tr("Graph export"))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                ui.set_width(360.0);
-                ui.label(
-                    RichText::new("Capture the current Model canvas as a clean image.")
-                        .size(12.5)
-                        .color(p.on_surface_variant),
-                );
-                ui.add_space(6.0);
-                ui.checkbox(
-                    &mut self.graph_override_background,
-                    RichText::new(tr("Override background"))
-                        .size(13.0)
-                        .color(p.on_surface),
-                );
-                ui.label(
-                    RichText::new("Plain white background without the canvas dot grid.")
-                        .size(11.5)
-                        .color(p.on_surface_variant),
-                );
-                let mut hide = !self.show_indicators;
-                if ui
-                    .checkbox(
-                        &mut hide,
-                        RichText::new(tr("Hide indicators in export"))
-                            .size(13.0)
-                            .color(p.on_surface),
-                    )
-                    .changed()
-                {
-                    self.show_indicators = !hide;
-                }
-                ui.add_space(8.0);
-                ui.horizontal_wrapped(|ui| {
-                    if primary_button_icon(ui, p, Icon::Copy, tr("Copy PNG to clipboard")).clicked()
-                    {
-                        copy_png = true;
-                    }
-                    if outlined_button(ui, p, tr("Save PNG...")).clicked() {
-                        save_png = true;
-                    }
-                    if outlined_button(ui, p, tr("Save SVG...")).clicked() {
-                        save_svg = true;
-                    }
-                });
-            });
-        if !open {
-            self.graph_dialog_open = false;
-        }
-        if copy_png {
-            self.request_capture(ctx, CaptureMode::CopyClipboard);
-        }
-        if save_png {
-            if let Some(path) = rfd::FileDialog::new()
-                .add_filter("PNG image", &["png"])
-                .set_file_name("model.png")
-                .save_file()
-            {
-                self.request_capture(ctx, CaptureMode::SavePng(path));
+        let (_, backdrop) = widgets::animated_modal(
+            ctx,
+            Id::unique("graph_export_modal"),
+            open,
+            p,
+            110,
+            true,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(370.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(tr("Graph export"))
+                                    .size(18.0)
+                                    .strong()
+                                    .color(p.on_surface),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if icon_button(ui, p, Icon::Close, tr("Close")).clicked() {
+                                    close = true;
+                                }
+                            });
+                        });
+                        ui.label(
+                            RichText::new(tr("Capture the current Model canvas as a clean image."))
+                                .size(12.5)
+                                .color(p.on_surface_variant),
+                        );
+                        ui.add_space(8.0);
+                        ui.checkbox(
+                            &mut self.graph_override_background,
+                            RichText::new(tr("Override background"))
+                                .size(13.0)
+                                .color(p.on_surface),
+                        );
+                        ui.label(
+                            RichText::new(tr(
+                                "Plain white background without the canvas dot grid.",
+                            ))
+                            .size(11.5)
+                            .color(p.on_surface_variant),
+                        );
+                        let mut hide = !self.show_indicators;
+                        if ui
+                            .checkbox(
+                                &mut hide,
+                                RichText::new(tr("Hide indicators in export"))
+                                    .size(13.0)
+                                    .color(p.on_surface),
+                            )
+                            .changed()
+                        {
+                            self.show_indicators = !hide;
+                        }
+                        ui.add_space(10.0);
+                        ui.horizontal_wrapped(|ui| {
+                            if primary_button_icon(ui, p, Icon::Copy, tr("Copy PNG to clipboard"))
+                                .clicked()
+                            {
+                                copy_png = true;
+                            }
+                            if outlined_button(ui, p, tr("Save PNG...")).clicked() {
+                                save_png = true;
+                            }
+                            if outlined_button(ui, p, tr("Save SVG...")).clicked() {
+                                save_svg = true;
+                            }
+                        });
+                    });
+            },
+        );
+        if open {
+            if backdrop || close {
+                self.graph_dialog_open = false;
             }
-        }
-        if save_svg {
-            self.export_model_svg();
+            if copy_png {
+                self.request_capture(ctx, CaptureMode::CopyClipboard);
+            }
+            if save_png {
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("PNG image", &["png"])
+                    .set_file_name("model.png")
+                    .save_file()
+                {
+                    self.request_capture(ctx, CaptureMode::SavePng(path));
+                }
+            }
+            if save_svg {
+                self.export_model_svg();
+            }
         }
     }
 
     fn save_conflict_window(&mut self, ctx: &egui::Context, p: &Palette) {
-        let Some(path) = self.save_conflict.clone() else {
-            return;
-        };
+        let open = self.save_conflict.is_some();
+        let display_path = self
+            .save_conflict
+            .clone()
+            .or_else(|| self.project_file.clone())
+            .map(|path| path.display().to_string())
+            .unwrap_or_default();
         let mut overwrite = false;
         let mut reload = false;
         let mut cancel = false;
-        egui::Window::new("File changed on disk")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                ui.set_width(420.0);
-                ui.label(
-                    RichText::new(format!(
-                        "{} was changed by another program since it was opened.",
-                        path.display()
-                    ))
-                    .size(13.5)
-                    .color(p.on_surface),
-                );
-                ui.label(
-                    RichText::new("Choose whether to overwrite the external changes, reload the file from disk, or cancel saving.")
-                        .size(12.5)
-                        .color(p.on_surface_variant),
-                );
-                ui.add_space(8.0);
-                ui.horizontal_wrapped(|ui| {
-                    if primary_button_icon(ui, p, Icon::Check, "Overwrite disk").clicked() {
-                        overwrite = true;
-                    }
-                    if outlined_button(ui, p, "Reload from disk").clicked() {
-                        reload = true;
-                    }
-                    if outlined_button(ui, p, "Cancel").clicked() {
-                        cancel = true;
-                    }
-                });
-            });
-        if overwrite {
+        let (_, _) = widgets::animated_modal(
+            ctx,
+            Id::unique("save_conflict_modal"),
+            open,
+            p,
+            140,
+            false,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(420.0);
+                        ui.label(
+                            RichText::new(tr("File changed on disk"))
+                                .size(18.0)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(format!(
+                                "{display_path} {}",
+                                tr("was changed by another program since it was opened.")
+                            ))
+                            .size(13.0)
+                            .color(p.on_surface),
+                        );
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(tr("Choose whether to overwrite the external changes, reload the file from disk, or cancel saving."))
+                                .size(12.5)
+                                .color(p.on_surface_variant),
+                        );
+                        ui.add_space(12.0);
+                        ui.horizontal_wrapped(|ui| {
+                            if primary_button_icon(ui, p, Icon::Check, tr("Overwrite disk"))
+                                .clicked()
+                            {
+                                overwrite = true;
+                            }
+                            if outlined_button(ui, p, tr("Reload from disk")).clicked() {
+                                reload = true;
+                            }
+                            if outlined_button(ui, p, tr("Cancel")).clicked() {
+                                cancel = true;
+                            }
+                        });
+                    });
+            },
+        );
+        if open && overwrite {
+            diagnostics::log("file", "save conflict: overwrite chosen");
             self.save_conflict = None;
             self.loaded_stamp = None;
             self.save_project(false);
-        } else if reload {
-            self.save_conflict = None;
-            self.load_project(path);
-            self.status = Some((Tone::Info, "Reloaded project from disk.".into()));
-        } else if cancel {
+        } else if open && reload {
+            diagnostics::log("file", "save conflict: reload chosen");
+            if let Some(path) = self.save_conflict.take() {
+                self.load_project(path);
+            }
+            self.status = Some((Tone::Info, tr("Reloaded project from disk.").into()));
+        } else if open && cancel {
             self.save_conflict = None;
             self.status = Some((
                 Tone::Info,
-                "Save cancelled. The file on disk was not changed.".into(),
+                tr("Save cancelled. The file on disk was not changed.").into(),
             ));
         }
     }
 
-    fn preferences_window(&mut self, ctx: &egui::Context, p: &Palette) {
-        if !self.prefs_open {
-            return;
+    fn settings_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        const REPO_URL: &str = "https://github.com/berliandro/Sembery";
+        const ISSUES_URL: &str = "https://github.com/berliandro/Sembery/issues";
+        let now_time = ctx.input(|input| input.time);
+        if self.reset_confirm && self.reset_confirm_at.is_some_and(|at| now_time - at > 4.0) {
+            self.reset_confirm = false;
         }
-        let mut open = self.prefs_open;
+        let old_theme = self.prefs.theme;
+        let update_snapshot = self
+            .update_state
+            .lock()
+            .map(|guard| guard.clone())
+            .unwrap_or(UpdateState::Idle);
+        let screen = ctx.content_rect();
+        let width = (screen.width() - 56.0).clamp(600.0, 840.0);
+        let height = (screen.height() - 56.0).clamp(460.0, 660.0);
         let mut changed = false;
-        let mut reset = false;
-        egui::Window::new(tr("Preferences"))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                ui.set_width(500.0);
-                ui.label(
-                    RichText::new(tr("Theme"))
-                        .size(12.5)
-                        .strong()
-                        .color(p.on_surface),
-                );
-                ui.horizontal_wrapped(|ui| {
-                    for theme in ThemeSet::ALL {
-                        if widgets::chip(ui, p, theme.label(), self.prefs.theme == theme).clicked()
-                        {
-                            self.prefs.theme = theme;
-                            changed = true;
-                        }
-                    }
-                });
-                ui.add_space(8.0);
-                ui.label(
-                    RichText::new(tr("Language"))
-                        .size(12.5)
-                        .strong()
-                        .color(p.on_surface),
-                );
-                ui.horizontal_wrapped(|ui| {
-                    for lang in [Lang::En, Lang::Id] {
-                        if widgets::chip(ui, p, lang.label(), self.prefs.language == lang).clicked()
-                        {
-                            self.prefs.language = lang;
-                            changed = true;
-                        }
-                    }
-                });
-                ui.add_space(8.0);
-                ui.columns(2, |columns| {
-                    columns[0].label(
-                        RichText::new(tr("Interface scale"))
-                            .size(12.5)
-                            .strong()
-                            .color(p.on_surface),
-                    );
-                    if columns[0]
-                        .add(egui::Slider::new(&mut self.prefs.ui_scale, 0.75..=1.5).step_by(0.05))
-                        .changed()
-                    {
-                        changed = true;
-                    }
-                    columns[1].label(
-                        RichText::new(tr("Font scale"))
-                            .size(12.5)
-                            .strong()
-                            .color(p.on_surface),
-                    );
-                    if columns[1]
-                        .add(egui::Slider::new(&mut self.prefs.font_scale, 0.8..=1.4).step_by(0.05))
-                        .changed()
-                    {
-                        changed = true;
-                    }
-                });
-                ui.add_space(8.0);
-                if ui
-                    .checkbox(
-                        &mut self.prefs.high_contrast,
-                        RichText::new(tr("High contrast"))
-                            .size(13.0)
-                            .color(p.on_surface),
-                    )
-                    .changed()
-                {
-                    changed = true;
-                }
-                if ui
-                    .checkbox(
-                        &mut self.prefs.animations,
-                        RichText::new(tr("Animations"))
-                            .size(13.0)
-                            .color(p.on_surface),
-                    )
-                    .changed()
-                {
-                    changed = true;
-                }
-                if ui
-                    .checkbox(
-                        &mut self.prefs.sounds,
-                        RichText::new(tr("Sound notifications"))
-                            .size(13.0)
-                            .color(p.on_surface),
-                    )
-                    .changed()
-                {
-                    changed = true;
-                }
-                if ui
-                    .checkbox(
-                        &mut self.prefs.snap_to_grid,
-                        RichText::new(tr("Snap to grid"))
-                            .size(13.0)
-                            .color(p.on_surface),
-                    )
-                    .changed()
-                {
-                    changed = true;
-                }
-                if ui
-                    .checkbox(
-                        &mut self.prefs.show_grid,
-                        RichText::new(tr("Show grid"))
-                            .size(13.0)
-                            .color(p.on_surface),
-                    )
-                    .changed()
-                {
-                    changed = true;
-                }
-                ui.add_space(8.0);
+        let mut close_clicked = false;
+        let mut category_clicked: Option<SettingsCategory> = None;
+        let mut reset_all = false;
+        let mut arm_reset = false;
+        let mut clear_recent = false;
+        let mut check_now = false;
+        let mut copied_diagnostics = false;
+        let mut open_log = false;
+        let mut open_config = false;
+        let mut open_url: Option<String> = None;
+        let open = self.prefs_open;
+        let (_, _) = widgets::animated_modal(
+            ctx,
+            Id::unique("settings_modal"),
+            open,
+            p,
+            130,
+            false,
+            |ui| {
+                ui.set_width(width);
+                ui.set_height(height);
                 ui.horizontal(|ui| {
-                    if outlined_button(ui, p, tr("Reset defaults")).clicked() {
-                        reset = true;
-                    }
-                    if tonal_button(ui, p, tr("Done")).clicked() {
-                        self.prefs_open = false;
-                    }
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    let left_total = 200.0;
+                    let left_inner = left_total - 26.0;
+                    egui::Frame::NONE
+                        .fill(p.surface_container)
+                        .corner_radius(CornerRadius {
+                            nw: 20,
+                            sw: 20,
+                            ne: 0,
+                            se: 0,
+                        })
+                        .inner_margin(Margin {
+                            left: 14,
+                            right: 12,
+                            top: 18,
+                            bottom: 16,
+                        })
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(8.0, 6.0);
+                            ui.set_width(left_inner);
+                            ui.set_height((height - 34.0).max(200.0));
+                            ui.vertical(|ui| {
+                                ui.label(
+                                    RichText::new(tr("Settings"))
+                                        .size(21.0)
+                                        .strong()
+                                        .color(p.on_surface),
+                                );
+                                ui.label(
+                                    RichText::new(tr("Changes save automatically"))
+                                        .size(11.5)
+                                        .color(p.on_surface_variant),
+                                );
+                                ui.add_space(14.0);
+                                for category in SettingsCategory::ALL {
+                                    if widgets::nav_item(
+                                        ui,
+                                        p,
+                                        category.icon(),
+                                        category.label(),
+                                        self.settings_category == category,
+                                    )
+                                    .clicked()
+                                    {
+                                        category_clicked = Some(category);
+                                    }
+                                }
+                                ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "Sembery {} · local-first",
+                                            env!("CARGO_PKG_VERSION")
+                                        ))
+                                        .size(11.0)
+                                        .color(p.on_surface_variant),
+                                    );
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "Display scale {:.0}%",
+                                            self.native_scale * 100.0
+                                        ))
+                                        .size(11.0)
+                                        .color(p.on_surface_variant),
+                                    );
+                                });
+                            });
+                        });
+                    let right_inner = (width - left_total - 44.0).max(260.0);
+                    egui::Frame::NONE
+                        .fill(p.surface)
+                        .corner_radius(CornerRadius {
+                            nw: 0,
+                            sw: 0,
+                            ne: 20,
+                            se: 20,
+                        })
+                        .inner_margin(Margin {
+                            left: 22,
+                            right: 22,
+                            top: 18,
+                            bottom: 14,
+                        })
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(10.0, 8.0);
+                            ui.set_width(right_inner);
+                            ui.set_height((height - 32.0).max(200.0));
+                            ui.vertical(|ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(self.settings_category.heading())
+                                            .size(22.0)
+                                            .strong()
+                                            .color(p.on_surface),
+                                    );
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        if icon_button(ui, p, Icon::Close, tr("Close settings"))
+                                            .clicked()
+                                        {
+                                            close_clicked = true;
+                                        }
+                                    });
+                                });
+                                ui.add_space(2.0);
+                                ui.label(
+                                    RichText::new(tr(settings_category_intro(self.settings_category)))
+                                        .size(12.5)
+                                        .color(p.on_surface_variant),
+                                );
+                                ui.add_space(10.0);
+                                ui.separator();
+                                ui.add_space(10.0);
+                                let scroll_height = (height - 32.0 - 118.0).max(180.0);
+                                ScrollArea::vertical()
+                                    .id_salt((
+                                        "settings_scroll",
+                                        self.settings_category.label(),
+                                    ))
+                                    .max_height(scroll_height)
+                                    .auto_shrink([false, false])
+                                    .show(ui, |ui| {
+                                        ui.set_width(ui.available_width());
+                                        match self.settings_category {
+                                            SettingsCategory::Appearance => {
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Theme"),
+                                                    tr("Choose a colour palette with its sample swatches. Applies instantly."),
+                                                );
+                                                if let Some(theme) = widgets::theme_dropdown(
+                                                    ui,
+                                                    p,
+                                                    self.prefs.theme,
+                                                    self.prefs.high_contrast,
+                                                    self.theme_menu_force_open,
+                                                ) {
+                                                    self.prefs.theme = theme;
+                                                    changed = true;
+                                                }
+                                                ui.add_space(4.0);
+                                                let palette = self.prefs.theme.palette(self.prefs.high_contrast);
+                                                let note = if palette.texture {
+                                                    tr("Matte theme with a procedural grain painted in code.")
+                                                } else if self.prefs.theme.is_dark() {
+                                                    tr("Dark palette tuned for long analysis sessions.")
+                                                } else {
+                                                    tr("Light palette with clear contrast for long sessions.")
+                                                };
+                                                ui.label(
+                                                    RichText::new(note)
+                                                        .size(11.5)
+                                                        .color(p.on_surface_variant),
+                                                );
+                                                ui.add_space(14.0);
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Zoom & text"),
+                                                    tr("Follows the Windows display scale on each monitor automatically. Interface zoom multiplies it."),
+                                                );
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{}: {:.0}% · {}: {:.0}%",
+                                                        tr("Display scale"),
+                                                        self.native_scale * 100.0,
+                                                        tr("Effective scale"),
+                                                        self.native_scale * self.prefs.ui_scale * 100.0
+                                                    ))
+                                                    .size(12.0)
+                                                    .color(p.on_surface_variant),
+                                                );
+                                                ui.add_space(4.0);
+                                                // Zoom is relative to the monitor DPI, so changing
+                                                // it rescales the UI. Keep a drag draft in egui
+                                                // memory and commit on release to avoid pointer feedback.
+                                                let zoom_key = Id::unique("zoom_slider_draft");
+                                                let mut zoom_pct = ui
+                                                    .data_mut(|data| {
+                                                        data.get_temp::<f32>(zoom_key)
+                                                    })
+                                                    .unwrap_or(self.prefs.ui_scale * 100.0);
+                                                let zoom_changed = widgets::slider(
+                                                    ui,
+                                                    p,
+                                                    tr("Interface zoom"),
+                                                    &mut zoom_pct,
+                                                    75.0,
+                                                    175.0,
+                                                    5.0,
+                                                    "%",
+                                                    true,
+                                                );
+                                                if zoom_changed {
+                                                    ui.data_mut(|data| {
+                                                        data.insert_temp(zoom_key, zoom_pct)
+                                                    });
+                                                }
+                                                let pointer_down =
+                                                    ui.input(|input| input.pointer.any_down());
+                                                if !pointer_down {
+                                                    if let Some(draft) = ui.data_mut(|data| {
+                                                        data.remove_temp::<f32>(zoom_key)
+                                                    }) {
+                                                        let next =
+                                                            (draft / 100.0).clamp(0.75, 1.75);
+                                                        if (next - self.prefs.ui_scale).abs() > 1e-4 {
+                                                            self.prefs.ui_scale = next;
+                                                            changed = true;
+                                                        }
+                                                    } else if zoom_changed {
+                                                        let next = (zoom_pct / 100.0)
+                                                            .clamp(0.75, 1.75);
+                                                        if (next - self.prefs.ui_scale).abs() > 1e-4 {
+                                                            self.prefs.ui_scale = next;
+                                                            changed = true;
+                                                        }
+                                                    }
+                                                }
+                                                let mut font_pct = self.prefs.font_scale * 100.0;
+                                                if widgets::slider(
+                                                    ui,
+                                                    p,
+                                                    tr("Text size"),
+                                                    &mut font_pct,
+                                                    80.0,
+                                                    140.0,
+                                                    5.0,
+                                                    "%",
+                                                    true,
+                                                ) {
+                                                    self.prefs.font_scale = font_pct / 100.0;
+                                                    changed = true;
+                                                }
+                                                ui.horizontal_wrapped(|ui| {
+                                                    if outlined_button(ui, p, tr("Reset zoom")).clicked() {
+                                                        ui.data_mut(|data| {
+                                                            data.remove_temp::<f32>(zoom_key)
+                                                        });
+                                                        self.prefs.ui_scale = 1.0;
+                                                        changed = true;
+                                                    }
+                                                    if outlined_button(ui, p, tr("Reset text size")).clicked() {
+                                                        self.prefs.font_scale = 1.0;
+                                                        changed = true;
+                                                    }
+                                                    ui.label(
+                                                        RichText::new("Ctrl+= / Ctrl+- / Ctrl+0")
+                                                            .monospace()
+                                                            .size(11.5)
+                                                            .color(p.on_surface_variant),
+                                                    );
+                                                });
+                                                ui.add_space(14.0);
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Contrast"),
+                                                    tr("Strengthens borders, text and shadows for every theme."),
+                                                );
+                                                if ui
+                                                    .checkbox(
+                                                        &mut self.prefs.high_contrast,
+                                                        RichText::new(tr("High contrast"))
+                                                            .size(13.0)
+                                                            .color(p.on_surface),
+                                                    )
+                                                    .changed()
+                                                {
+                                                    changed = true;
+                                                }
+                                            }
+                                            SettingsCategory::Motion => {
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Animation level"),
+                                                    tr("Controls motion across the app. Dialogs animate both opening and closing at every level except Off."),
+                                                );
+                                                ui.horizontal_wrapped(|ui| {
+                                                    for level in AnimationLevel::ALL {
+                                                        if widgets::chip(
+                                                            ui,
+                                                            p,
+                                                            tr(level.label()),
+                                                            self.prefs.animation_level == level,
+                                                        )
+                                                        .clicked()
+                                                        {
+                                                            self.prefs.animation_level = level;
+                                                            changed = true;
+                                                        }
+                                                    }
+                                                });
+                                                ui.add_space(6.0);
+                                                widgets::soft_card(p).show(ui, |ui| {
+                                                    ui.set_width(ui.available_width());
+                                                    ui.label(
+                                                        RichText::new(tr(self.prefs.animation_level.label()))
+                                                            .size(13.0)
+                                                            .strong()
+                                                            .color(p.on_surface),
+                                                    );
+                                                    ui.label(
+                                                        RichText::new(tr(self
+                                                            .prefs
+                                                            .animation_level
+                                                            .description()))
+                                                            .size(12.0)
+                                                            .color(p.on_surface_variant),
+                                                    );
+                                                });
+                                                ui.add_space(14.0);
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Intensity & speed"),
+                                                    tr("Fine-tune how far things move and how fast transitions play."),
+                                                );
+                                                let enabled =
+                                                    self.prefs.animation_level != AnimationLevel::Off;
+                                                let mut intensity_pct =
+                                                    self.prefs.animation_intensity * 100.0;
+                                                if widgets::slider(
+                                                    ui,
+                                                    p,
+                                                    tr("Intensity"),
+                                                    &mut intensity_pct,
+                                                    50.0,
+                                                    150.0,
+                                                    5.0,
+                                                    "%",
+                                                    enabled,
+                                                ) {
+                                                    self.prefs.animation_intensity =
+                                                        intensity_pct / 100.0;
+                                                    changed = true;
+                                                }
+                                                let mut speed_pct = self.prefs.animation_speed * 100.0;
+                                                if widgets::slider(
+                                                    ui,
+                                                    p,
+                                                    tr("Speed"),
+                                                    &mut speed_pct,
+                                                    50.0,
+                                                    150.0,
+                                                    5.0,
+                                                    "%",
+                                                    enabled,
+                                                ) {
+                                                    self.prefs.animation_speed = speed_pct / 100.0;
+                                                    changed = true;
+                                                }
+                                                ui.horizontal(|ui| {
+                                                    if outlined_button(ui, p, tr("Reset motion")).clicked() {
+                                                        self.prefs.animation_intensity = 1.0;
+                                                        self.prefs.animation_speed = 1.0;
+                                                        changed = true;
+                                                    }
+                                                    if self.prefs.animation_level == AnimationLevel::Exaggerated {
+                                                        ui.label(
+                                                            RichText::new(tr("Flip-tile theme transition is active."))
+                                                                .size(11.5)
+                                                                .color(p.primary),
+                                                        );
+                                                    }
+                                                });
+                                                ui.add_space(10.0);
+                                                ui.label(
+                                                    RichText::new(tr("Animation level details"))
+                                                        .size(12.0)
+                                                        .strong()
+                                                        .color(p.on_surface),
+                                                );
+                                                ui.add_space(2.0);
+                                                egui::Grid::new("motion_level_details")
+                                                    .num_columns(2)
+                                                    .spacing([14.0, 6.0])
+                                                    .show(ui, |ui| {
+                                                        for level in AnimationLevel::ALL {
+                                                            ui.label(
+                                                                RichText::new(tr(level.label()))
+                                                                    .size(12.0)
+                                                                    .strong()
+                                                                    .color(p.on_surface),
+                                                            );
+                                                            ui.label(
+                                                                RichText::new(tr(level.description()))
+                                                                    .size(11.5)
+                                                                    .color(p.on_surface_variant),
+                                                            );
+                                                            ui.end_row();
+                                                        }
+                                                    });
+                                            }
+                                            SettingsCategory::Sound => {
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Sound notifications"),
+                                                    tr("Off by default. Plays short bundled UI clips for taps, success, notifications and errors."),
+                                                );
+                                                if ui
+                                                    .checkbox(
+                                                        &mut self.prefs.sounds,
+                                                        RichText::new(tr("Enable sound notifications"))
+                                                            .size(13.0)
+                                                            .color(p.on_surface),
+                                                    )
+                                                    .changed()
+                                                {
+                                                    changed = true;
+                                                }
+                                                ui.add_space(14.0);
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Preview sounds"),
+                                                    tr("Plays even while notifications are off so you can audition each clip."),
+                                                );
+                                                for (label, detail, kind) in [
+                                                    ("Tap", "Button, chip and navigation clicks", sounds::Sound::Tap),
+                                                    ("Success", "Saved, copied or completed action", sounds::Sound::Success),
+                                                    ("Notify", "Neutral information and hints", sounds::Sound::Notify),
+                                                    ("Error", "Validation or action failed", sounds::Sound::Error),
+                                                ] {
+                                                    ui.horizontal(|ui| {
+                                                        ui.vertical(|ui| {
+                                                            ui.label(
+                                                                RichText::new(tr(label))
+                                                                    .size(13.0)
+                                                                    .color(p.on_surface),
+                                                            );
+                                                            ui.label(
+                                                                RichText::new(tr(detail))
+                                                                    .size(11.5)
+                                                                    .color(p.on_surface_variant),
+                                                            );
+                                                        });
+                                                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                                            if outlined_button(ui, p, tr("Play")).clicked() {
+                                                                sounds::play(kind, true);
+                                                            }
+                                                        });
+                                                    });
+                                                    ui.add_space(4.0);
+                                                }
+                                                ui.add_space(6.0);
+                                                ui.label(
+                                                    RichText::new(tr("Clips: Kenney Interface Sounds (CC0 1.0), bundled in the app. No attribution required."))
+                                                        .size(11.5)
+                                                        .color(p.on_surface_variant),
+                                                );
+                                            }
+                                            SettingsCategory::Language => {
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Interface language"),
+                                                    tr("Applies immediately. Technical terms and some long descriptions fall back to English."),
+                                                );
+                                                ui.horizontal_wrapped(|ui| {
+                                                    for language in [Lang::En, Lang::Id] {
+                                                        if widgets::chip(
+                                                            ui,
+                                                            p,
+                                                            language.label(),
+                                                            self.prefs.language == language,
+                                                        )
+                                                        .clicked()
+                                                        {
+                                                            self.prefs.language = language;
+                                                            changed = true;
+                                                        }
+                                                    }
+                                                });
+                                                ui.add_space(8.0);
+                                                ui.label(
+                                                    RichText::new(tr("Statistical notation (PLS-SEM, AVE, HTMT, R², p) stays in standard form in every language."))
+                                                        .size(12.0)
+                                                        .color(p.on_surface_variant),
+                                                );
+                                            }
+                                            SettingsCategory::Editor => {
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Model canvas"),
+                                                    tr("Layout aids for the free-form path model editor."),
+                                                );
+                                                if ui
+                                                    .checkbox(
+                                                        &mut self.prefs.snap_to_grid,
+                                                        RichText::new(tr("Snap constructs to the 30 px grid"))
+                                                            .size(13.0)
+                                                            .color(p.on_surface),
+                                                    )
+                                                    .changed()
+                                                {
+                                                    changed = true;
+                                                }
+                                                if ui
+                                                    .checkbox(
+                                                        &mut self.prefs.show_grid,
+                                                        RichText::new(tr("Show the canvas dot grid"))
+                                                            .size(13.0)
+                                                            .color(p.on_surface),
+                                                    )
+                                                    .changed()
+                                                {
+                                                    changed = true;
+                                                }
+                                                ui.add_space(14.0);
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Data table"),
+                                                    tr("Rows shown per page in the Data view. Filtering, sorting and summaries follow this setting."),
+                                                );
+                                                ui.horizontal_wrapped(|ui| {
+                                                    for option in [25usize, 50, 100] {
+                                                        if widgets::chip(
+                                                            ui,
+                                                            p,
+                                                            &format!("{option}"),
+                                                            self.prefs.rows_per_page == option,
+                                                        )
+                                                        .clicked()
+                                                        {
+                                                            self.prefs.rows_per_page = option;
+                                                            self.data_page = 0;
+                                                            changed = true;
+                                                        }
+                                                    }
+                                                    ui.label(
+                                                        RichText::new(tr("rows per page"))
+                                                            .size(12.0)
+                                                            .color(p.on_surface_variant),
+                                                    );
+                                                });
+                                            }
+                                            SettingsCategory::Workspace => {
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Window"),
+                                                    tr("Remembers size, position and maximized state. Restored positions are checked against connected monitors."),
+                                                );
+                                                if ui
+                                                    .checkbox(
+                                                        &mut self.prefs.restore_window,
+                                                        RichText::new(tr("Restore window size and position on launch"))
+                                                            .size(13.0)
+                                                            .color(p.on_surface),
+                                                    )
+                                                    .changed()
+                                                {
+                                                    changed = true;
+                                                }
+                                                ui.add_space(14.0);
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Startup & saving"),
+                                                    tr("Autosave writes model changes to an already-saved project after a short pause."),
+                                                );
+                                                if ui
+                                                    .checkbox(
+                                                        &mut self.prefs.autosave,
+                                                        RichText::new(tr("Autosave changes to saved projects"))
+                                                            .size(13.0)
+                                                            .color(p.on_surface),
+                                                    )
+                                                    .changed()
+                                                {
+                                                    changed = true;
+                                                }
+                                                if ui
+                                                    .checkbox(
+                                                        &mut self.prefs.reopen_last_project,
+                                                        RichText::new(tr("Reopen the most recent project on launch"))
+                                                            .size(13.0)
+                                                            .color(p.on_surface),
+                                                    )
+                                                    .changed()
+                                                {
+                                                    changed = true;
+                                                }
+                                                ui.add_space(14.0);
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Recent projects"),
+                                                    tr("Shown on the Overview screen and used by the reopen option."),
+                                                );
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{} {}",
+                                                        self.recent.len(),
+                                                        tr("recent projects saved")
+                                                    ))
+                                                    .size(12.0)
+                                                    .color(p.on_surface_variant),
+                                                );
+                                                if outlined_button(ui, p, tr("Clear recent projects")).clicked() {
+                                                    clear_recent = true;
+                                                }
+                                            }
+                                            SettingsCategory::Keyboard => {
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Keyboard shortcuts"),
+                                                    tr("Press F1 anywhere to open this reference as a dialog."),
+                                                );
+                                                shortcut_reference(ui, p);
+                                            }
+                                            SettingsCategory::About => {
+                                                ui.horizontal(|ui| {
+                                                    let (rect, _) = ui.allocate_exact_size(
+                                                        Vec2::splat(46.0),
+                                                        Sense::hover(),
+                                                    );
+                                                    ui.painter().rect_filled(
+                                                        rect,
+                                                        CornerRadius::same(13),
+                                                        p.primary,
+                                                    );
+                                                    paint_icon(
+                                                        ui.painter(),
+                                                        Rect::from_center_size(
+                                                            rect.center(),
+                                                            Vec2::splat(26.0),
+                                                        ),
+                                                        Icon::Model,
+                                                        p.on_primary,
+                                                        1.9,
+                                                    );
+                                                    ui.vertical(|ui| {
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "Sembery {}",
+                                                                env!("CARGO_PKG_VERSION")
+                                                            ))
+                                                            .size(17.0)
+                                                            .strong()
+                                                            .color(p.on_surface),
+                                                        );
+                                                        ui.label(
+                                                            RichText::new(tr("Clean-room PLS-SEM desktop workspace · MIT OR Apache-2.0"))
+                                                                .size(12.0)
+                                                                .color(p.on_surface_variant),
+                                                        );
+                                                    });
+                                                });
+                                                ui.add_space(14.0);
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Updates"),
+                                                    tr("Checks the public GitHub Releases page. No account, identifiers or telemetry are sent."),
+                                                );
+                                                if ui
+                                                    .checkbox(
+                                                        &mut self.prefs.check_updates,
+                                                        RichText::new(tr("Check for updates automatically"))
+                                                            .size(13.0)
+                                                            .color(p.on_surface),
+                                                    )
+                                                    .changed()
+                                                {
+                                                    changed = true;
+                                                }
+                                                ui.add_space(4.0);
+                                                match &update_snapshot {
+                                                    UpdateState::Idle => {
+                                                        ui.label(
+                                                            RichText::new(tr("Not checked yet."))
+                                                                .size(12.0)
+                                                                .color(p.on_surface_variant),
+                                                        );
+                                                    }
+                                                    UpdateState::Checking => {
+                                                        ui.label(
+                                                            RichText::new(tr("Checking GitHub Releases…"))
+                                                                .size(12.0)
+                                                                .color(p.primary),
+                                                        );
+                                                    }
+                                                    UpdateState::UpToDate => {
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "{} v{}",
+                                                                tr("You are up to date on"),
+                                                                env!("CARGO_PKG_VERSION")
+                                                            ))
+                                                            .size(12.0)
+                                                            .color(p.success),
+                                                        );
+                                                    }
+                                                    UpdateState::Available(info) => {
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "{} v{} {} v{}",
+                                                                tr("Update available:"),
+                                                                info.version,
+                                                                tr("— you have"),
+                                                                env!("CARGO_PKG_VERSION")
+                                                            ))
+                                                            .size(12.5)
+                                                            .strong()
+                                                            .color(p.primary),
+                                                        );
+                                                        if tonal_button(ui, p, tr("Open release page")).clicked() {
+                                                            open_url = Some(info.url.clone());
+                                                        }
+                                                    }
+                                                    UpdateState::Failed(error) => {
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "{} {error}",
+                                                                tr("Update check failed:")
+                                                            ))
+                                                            .size(12.0)
+                                                            .color(p.error),
+                                                        );
+                                                    }
+                                                }
+                                                ui.horizontal_wrapped(|ui| {
+                                                    if outlined_button(ui, p, tr("Check now")).clicked() {
+                                                        check_now = true;
+                                                    }
+                                                    if let Some(stamp) = self.prefs.last_update_check {
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "{} {}",
+                                                                tr("Last checked:"),
+                                                                diagnostics::format_utc(stamp)
+                                                            ))
+                                                            .size(11.5)
+                                                            .color(p.on_surface_variant),
+                                                        );
+                                                    }
+                                                });
+                                                ui.add_space(6.0);
+                                                ui.horizontal_wrapped(|ui| {
+                                                    if outlined_button(ui, p, tr("GitHub repository")).clicked() {
+                                                        open_url = Some(REPO_URL.to_string());
+                                                    }
+                                                    if outlined_button(ui, p, tr("Report an issue")).clicked() {
+                                                        open_url = Some(ISSUES_URL.to_string());
+                                                    }
+                                                });
+                                                ui.add_space(14.0);
+                                                settings_section(
+                                                    ui,
+                                                    p,
+                                                    tr("Diagnostics"),
+                                                    tr("Local log and environment summary for troubleshooting. Nothing leaves this PC unless you copy it."),
+                                                );
+                                                ui.label(
+                                                    RichText::new(tr("Environment"))
+                                                        .size(12.0)
+                                                        .strong()
+                                                        .color(p.on_surface),
+                                                );
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{} {} · {} · {} {:.0}% · {} {:.0}%",
+                                                        tr("OS"),
+                                                        std::env::consts::OS,
+                                                        std::env::consts::ARCH,
+                                                        tr("Display scale"),
+                                                        self.native_scale * 100.0,
+                                                        tr("Zoom"),
+                                                        self.prefs.ui_scale * 100.0
+                                                    ))
+                                                    .monospace()
+                                                    .size(11.5)
+                                                    .color(p.on_surface_variant),
+                                                );
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{}: {}",
+                                                        tr("Config file"),
+                                                        Preferences::config_path().display()
+                                                    ))
+                                                    .size(11.5)
+                                                    .color(p.on_surface_variant),
+                                                );
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{}: {}",
+                                                        tr("Log file"),
+                                                        diagnostics::log_path().display()
+                                                    ))
+                                                    .size(11.5)
+                                                    .color(p.on_surface_variant),
+                                                );
+                                                ui.add_space(4.0);
+                                                ui.horizontal_wrapped(|ui| {
+                                                    if outlined_button(ui, p, tr("Copy diagnostics")).clicked() {
+                                                        let text = format!(
+                                                            "{}\n\nRecent log:\n{}",
+                                                            diagnostics::header(
+                                                                Some(self.native_scale),
+                                                                &self.prefs
+                                                            ),
+                                                            diagnostics::tail(40)
+                                                        );
+                                                        ui.ctx().copy_text(text);
+                                                        copied_diagnostics = true;
+                                                    }
+                                                    if outlined_button(ui, p, tr("Open log file")).clicked() {
+                                                        open_log = true;
+                                                    }
+                                                    if outlined_button(ui, p, tr("Open config folder")).clicked() {
+                                                        open_config = true;
+                                                    }
+                                                });
+                                                let recent_log = diagnostics::tail(6);
+                                                if !recent_log.trim().is_empty() {
+                                                    ui.add_space(6.0);
+                                                    ui.label(
+                                                        RichText::new(tr("Recent log"))
+                                                            .size(12.0)
+                                                            .strong()
+                                                            .color(p.on_surface),
+                                                    );
+                                                    ScrollArea::vertical()
+                                                        .id_salt("diagnostics_log_tail")
+                                                        .max_height(92.0)
+                                                        .show(ui, |ui| {
+                                                            ui.label(
+                                                                RichText::new(recent_log)
+                                                                    .monospace()
+                                                                    .size(10.5)
+                                                                    .color(p.on_surface_variant),
+                                                            );
+                                                        });
+                                                }
+                                                ui.add_space(8.0);
+                                                ui.label(
+                                                    RichText::new(tr("UI sounds: Kenney Interface Sounds, CC0 1.0. License: MIT OR Apache-2.0."))
+                                                        .size(11.5)
+                                                        .color(p.on_surface_variant),
+                                                );
+                                            }
+                                        }
+                                    });
+                                ui.add_space(6.0);
+                                ui.separator();
+                                ui.add_space(4.0);
+                                ui.horizontal(|ui| {
+                                    let reset_label = if self.reset_confirm {
+                                        tr("Confirm reset")
+                                    } else {
+                                        tr("Reset all settings")
+                                    };
+                                    let reset_response = if self.reset_confirm {
+                                        widgets::danger_button(ui, p, None, reset_label)
+                                    } else {
+                                        outlined_button(ui, p, reset_label)
+                                    };
+                                    if reset_response.clicked() {
+                                        if self.reset_confirm {
+                                            reset_all = true;
+                                        } else {
+                                            arm_reset = true;
+                                        }
+                                    }
+                                    if self.reset_confirm {
+                                        ui.label(
+                                            RichText::new(tr("Click again within 4 s to confirm."))
+                                                .size(11.5)
+                                                .color(p.on_surface_variant),
+                                        );
+                                    }
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        if primary_button_icon(ui, p, Icon::Check, tr("Done")).clicked() {
+                                            close_clicked = true;
+                                        }
+                                    });
+                                });
+                            });
+                        });
                 });
-            });
-        if !open {
+            },
+        );
+        if let Some(category) = category_clicked {
+            self.settings_category = category;
+        }
+        if close_clicked {
             self.prefs_open = false;
         }
-        if reset {
-            self.prefs = Preferences::default();
+        if arm_reset {
+            self.reset_confirm = true;
+            self.reset_confirm_at = Some(now_time);
+        }
+        if reset_all {
+            self.prefs.reset_to_defaults();
+            self.reset_confirm = false;
             changed = true;
+            self.status = Some((Tone::Info, tr("Settings reset to defaults.").into()));
+        }
+        if clear_recent {
+            self.recent.clear();
+            self.persist_recent();
+            self.status = Some((Tone::Info, tr("Recent projects cleared.").into()));
+        }
+        if check_now {
+            self.start_update_check();
+        }
+        if open_log {
+            diagnostics::reveal_path(&diagnostics::log_path());
+        }
+        if open_config {
+            diagnostics::reveal_path(&Preferences::config_dir());
+        }
+        if let Some(url) = open_url {
+            ctx.open_url(egui::OpenUrl::new_tab(url));
+        }
+        if copied_diagnostics {
+            self.status = Some((
+                Tone::Success,
+                tr("Diagnostics copied to the clipboard.").into(),
+            ));
         }
         if changed {
-            self.prefs = self.prefs.clone().sanitized();
-            self.prefs.save();
+            self.store_preferences();
+        }
+        if self.prefs.theme != old_theme && self.prefs.animation_level.show_theme_flip() {
+            let now = ctx.input(|input| input.time);
+            self.theme_flip = motion::ThemeFlip::start(
+                old_theme,
+                now,
+                self.prefs.animation_level,
+                self.prefs.animation_speed,
+            );
+            diagnostics::log(
+                "theme",
+                &format!(
+                    "theme {} -> {}",
+                    old_theme.label(),
+                    self.prefs.theme.label()
+                ),
+            );
         }
     }
 
@@ -1907,75 +3329,152 @@ impl SemberyApp {
     }
 
     pub(crate) fn shortcuts_window(&mut self, ctx: &egui::Context, p: &Palette) {
-        if !self.shortcuts_open {
-            return;
-        }
-        let mut open = self.shortcuts_open;
-        egui::Window::new("Keyboard shortcuts")
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                ui.set_width(420.0);
-                ui.label(
-                    RichText::new("Work faster on the canvas and across the workspace.")
-                        .size(12.5)
-                        .color(p.on_surface_variant),
-                );
-                ui.add_space(6.0);
-                let rows = [
-                    ("Ctrl+O", "Open project"),
-                    ("Ctrl+S", "Save project"),
-                    ("Ctrl+Shift+S", "Save project as"),
-                    ("Ctrl+Enter", "Run PLS algorithm"),
-                    ("Ctrl+Z", "Undo"),
-                    ("Ctrl+Y / Ctrl+Shift+Z", "Redo"),
-                    ("Ctrl+C / Ctrl+V", "Copy / paste selected constructs"),
-                    ("Ctrl+A", "Select all constructs (Model view)"),
-                    ("Delete", "Delete selected construct(s) or path"),
-                    ("F2 / double-click", "Rename selected construct"),
-                    ("+ / - / 0", "Zoom in / out / reset (Model view)"),
-                    ("F", "Fit canvas (Model view)"),
-                    ("Wheel", "Zoom canvas at pointer"),
-                    ("Space+drag / middle drag", "Pan canvas"),
-                    ("Drag empty canvas", "Box select constructs"),
-                    ("Double-click empty canvas", "Add construct at pointer"),
-                    ("Arrow keys", "Nudge selected constructs (Model view)"),
-                    ("Ctrl+,", "Open Preferences"),
-                    ("Ctrl+1 … Ctrl+6", "Switch views"),
-                    ("F1", "Show or hide this help"),
-                    ("Esc", "Cancel connect / close dialogs"),
-                ];
-                egui::Grid::new("shortcuts_grid")
-                    .striped(true)
-                    .spacing([18.0, 6.0])
+        let open = self.shortcuts_open;
+        let mut close = false;
+        let (_, backdrop) = widgets::animated_modal(
+            ctx,
+            Id::unique("shortcuts_modal"),
+            open,
+            p,
+            110,
+            true,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
                     .show(ui, |ui| {
-                        for (shortcut, action) in rows {
+                        ui.set_width(460.0);
+                        ui.horizontal(|ui| {
                             ui.label(
-                                RichText::new(shortcut)
-                                    .monospace()
-                                    .size(12.0)
-                                    .color(p.primary),
+                                RichText::new(tr("Keyboard shortcuts"))
+                                    .size(18.0)
+                                    .strong()
+                                    .color(p.on_surface),
                             );
-                            ui.label(RichText::new(action).size(12.5).color(p.on_surface));
-                            ui.end_row();
-                        }
-                    });
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if outlined_button(ui, p, "Close").clicked() {
-                        self.shortcuts_open = false;
-                    }
-                    ui.label(
-                        RichText::new("Sembery · clean-room SmartPLS 4 reimplementation")
-                            .size(11.5)
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if icon_button(ui, p, Icon::Close, tr("Close")).clicked() {
+                                    close = true;
+                                }
+                            });
+                        });
+                        ui.label(
+                            RichText::new(tr(
+                                "Work faster on the canvas and across the workspace.",
+                            ))
+                            .size(12.5)
                             .color(p.on_surface_variant),
-                    );
-                });
-            });
-        if !open {
+                        );
+                        ui.add_space(8.0);
+                        ScrollArea::vertical()
+                            .id_salt("shortcuts_scroll")
+                            .max_height(430.0)
+                            .show(ui, |ui| {
+                                shortcut_reference(ui, p);
+                            });
+                        ui.add_space(10.0);
+                        ui.horizontal(|ui| {
+                            if outlined_button(ui, p, tr("Close")).clicked() {
+                                close = true;
+                            }
+                            ui.label(
+                                RichText::new("Sembery · clean-room SmartPLS 4 reimplementation")
+                                    .size(11.5)
+                                    .color(p.on_surface_variant),
+                            );
+                        });
+                    });
+            },
+        );
+        if open && (backdrop || close) {
             self.shortcuts_open = false;
+        }
+    }
+
+    fn close_confirm_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let open = self.close_confirm_open;
+        let mut save_close = false;
+        let mut discard_close = false;
+        let mut cancel = false;
+        let (_, _) = widgets::animated_modal(
+            ctx,
+            Id::unique("close_confirm_modal"),
+            open,
+            p,
+            140,
+            false,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(430.0);
+                        ui.label(
+                            RichText::new(tr("Unsaved changes"))
+                                .size(18.0)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        ui.add_space(4.0);
+                        let name = self
+                            .project
+                            .as_ref()
+                            .map(|project| project.name.clone())
+                            .or_else(|| {
+                                self.project_file
+                                    .as_ref()
+                                    .map(|path| path.display().to_string())
+                            })
+                            .unwrap_or_else(|| tr("This project").to_string());
+                        ui.label(
+                            RichText::new(format!(
+                                "{name} {}",
+                                tr("has unsaved changes. Save before closing?")
+                            ))
+                            .size(13.0)
+                            .color(p.on_surface),
+                        );
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(tr(
+                                "If you discard, the last saved version on disk is kept.",
+                            ))
+                            .size(12.0)
+                            .color(p.on_surface_variant),
+                        );
+                        ui.add_space(12.0);
+                        ui.horizontal_wrapped(|ui| {
+                            if primary_button_icon(ui, p, Icon::Check, tr("Save & close")).clicked()
+                            {
+                                save_close = true;
+                            }
+                            if widgets::danger_button(ui, p, None, tr("Discard & close")).clicked()
+                            {
+                                discard_close = true;
+                            }
+                            if outlined_button(ui, p, tr("Cancel")).clicked() {
+                                cancel = true;
+                            }
+                        });
+                    });
+            },
+        );
+        if save_close {
+            self.save_project(false);
+            if !self.dirty && self.save_conflict.is_none() {
+                self.close_confirm_open = false;
+                self.allow_close = true;
+                self.save_exit_state();
+                diagnostics::log("app", "closing after saving changes");
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            } else if self.save_conflict.is_some() {
+                self.close_confirm_open = false;
+            }
+        } else if discard_close {
+            self.close_confirm_open = false;
+            self.allow_close = true;
+            self.save_exit_state();
+            diagnostics::log("app", "closing without saving changes");
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else if cancel {
+            self.close_confirm_open = false;
         }
     }
 
@@ -2029,7 +3528,7 @@ impl SemberyApp {
         });
         ui.add_space(18.0);
         ui.label(
-            RichText::new("Workspace")
+            RichText::new(tr("Workspace"))
                 .size(11.0)
                 .strong()
                 .color(p.on_surface_variant),
@@ -2058,52 +3557,56 @@ impl SemberyApp {
         }
         ui.add_space(10.0);
         ui.separator();
-        ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
-            soft_card(p).show(ui, |ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(ui.available_width());
-                    if let (Some(project), Some(dataset)) = (&self.project, &self.dataset) {
-                        ui.label(
-                            RichText::new(&project.name)
-                                .size(13.0)
-                                .strong()
-                                .color(p.on_surface),
-                        );
-                        ui.label(
-                            RichText::new(format!(
-                                "{} observations · {} constructs",
-                                dataset.n_obs(),
-                                project.model.constructs.len()
-                            ))
-                            .size(11.5)
-                            .color(p.on_surface_variant),
-                        );
-                        ui.add_space(2.0);
-                        let saved = self.results.len();
-                        ui.label(
-                            RichText::new(format!(
-                                "{saved} saved result file{}",
-                                if saved == 1 { "" } else { "s" }
-                            ))
-                            .size(11.5)
-                            .color(p.on_secondary_container),
-                        );
-                    } else {
-                        ui.label(
-                            RichText::new(tr("No project open"))
-                                .size(13.0)
-                                .strong()
-                                .color(p.on_surface),
-                        );
-                        ui.label(
-                            RichText::new(
-                                "Open a project.json to load data, model and saved results.",
-                            )
-                            .size(11.5)
-                            .color(p.on_surface_variant),
-                        );
-                    }
-                });
+        ui.add_space(4.0);
+        if nav_item(ui, p, Icon::Gear, tr("Settings"), self.prefs_open).clicked() {
+            self.open_settings(self.settings_category);
+        }
+        ui.add_space(10.0);
+        soft_card(p).show(ui, |ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(8.0, 4.0);
+            ui.vertical(|ui| {
+                ui.set_width(ui.available_width());
+                if let (Some(project), Some(dataset)) = (&self.project, &self.dataset) {
+                    ui.label(
+                        RichText::new(&project.name)
+                            .size(13.0)
+                            .strong()
+                            .color(p.on_surface),
+                    );
+                    ui.label(
+                        RichText::new(format!(
+                            "{} observations · {} constructs",
+                            dataset.n_obs(),
+                            project.model.constructs.len()
+                        ))
+                        .size(11.5)
+                        .color(p.on_surface_variant),
+                    );
+                    ui.add_space(2.0);
+                    let saved = self.results.len();
+                    ui.label(
+                        RichText::new(format!(
+                            "{saved} saved result file{}",
+                            if saved == 1 { "" } else { "s" }
+                        ))
+                        .size(11.5)
+                        .color(p.on_secondary_container),
+                    );
+                } else {
+                    ui.label(
+                        RichText::new(tr("No project open"))
+                            .size(13.0)
+                            .strong()
+                            .color(p.on_surface),
+                    );
+                    ui.label(
+                        RichText::new(tr(
+                            "Open a project.json to load data, model and saved results.",
+                        ))
+                        .size(11.5)
+                        .color(p.on_surface_variant),
+                    );
+                }
             });
         });
     }
@@ -2115,10 +3618,13 @@ impl SemberyApp {
         let mut run_clicked = false;
         let mut save_clicked = false;
         let mut open_clicked = false;
-        let mut theme_clicked = false;
         let mut help_clicked = false;
-        let mut prefs_clicked = false;
-        let theme_label = self.prefs.theme.label();
+        let mut settings_clicked = false;
+        let mut update_clicked = false;
+        let update_version = match &self.last_update_seen {
+            UpdateState::Available(info) => Some(info.version.clone()),
+            _ => None,
+        };
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.label(RichText::new(title).size(24.0).strong().color(p.on_surface));
@@ -2131,7 +3637,7 @@ impl SemberyApp {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ready {
                     if primary_button_icon(ui, p, Icon::Play, tr("Run PLS"))
-                        .on_hover_text("Run the PLS-SEM algorithm (Ctrl+Enter)")
+                        .on_hover_text(tr("Run the PLS-SEM algorithm (Ctrl+Enter)"))
                         .clicked()
                     {
                         run_clicked = true;
@@ -2141,32 +3647,33 @@ impl SemberyApp {
                 }
                 if ready
                     && outlined_button(ui, p, tr("Save"))
-                        .on_hover_text("Save project (Ctrl+S)")
+                        .on_hover_text(tr("Save project (Ctrl+S)"))
                         .clicked()
                 {
                     save_clicked = true;
                 }
                 if outlined_button(ui, p, tr("Open"))
-                    .on_hover_text("Open project (Ctrl+O)")
+                    .on_hover_text(tr("Open project (Ctrl+O)"))
                     .clicked()
                 {
                     open_clicked = true;
                 }
-                if icon_button(ui, p, Icon::Help, "Keyboard shortcuts (F1)").clicked() {
+                if tonal_button_icon(ui, p, Icon::Gear, tr("Settings"))
+                    .on_hover_text(tr("Open Settings (Ctrl+,)"))
+                    .clicked()
+                {
+                    settings_clicked = true;
+                }
+                if icon_button(ui, p, Icon::Help, tr("Keyboard shortcuts (F1)")).clicked() {
                     help_clicked = true;
                 }
-                if icon_button(ui, p, Icon::Sliders, "Preferences (Ctrl+,)").clicked() {
-                    prefs_clicked = true;
-                }
-                if icon_button(
-                    ui,
-                    p,
-                    Icon::Theme,
-                    &format!("Theme: {theme_label} (click to cycle)"),
-                )
-                .clicked()
-                {
-                    theme_clicked = true;
+                if let Some(version) = update_version {
+                    if widgets::chip(ui, p, &format!("Update v{version}"), false)
+                        .on_hover_text(tr("Open Settings → About & updates"))
+                        .clicked()
+                    {
+                        update_clicked = true;
+                    }
                 }
             });
         });
@@ -2179,19 +3686,19 @@ impl SemberyApp {
         if open_clicked {
             self.open_dialog();
         }
-        if help_clicked {
+        if help_clicked
+            && !self.prefs_open
+            && !self.close_confirm_open
+            && self.save_conflict.is_none()
+        {
             self.shortcuts_open = !self.shortcuts_open;
         }
-        if prefs_clicked {
-            self.prefs_open = true;
-        }
-        if theme_clicked {
-            self.prefs.theme = self.prefs.theme.next();
-            self.prefs.save();
-            self.status = Some((
-                Tone::Info,
-                format!("Theme set to {}.", self.prefs.theme.label()),
-            ));
+        if settings_clicked || update_clicked {
+            self.open_settings(if update_clicked {
+                SettingsCategory::About
+            } else {
+                self.settings_category
+            });
         }
     }
 
@@ -2245,7 +3752,7 @@ impl SemberyApp {
                         ui.separator();
                         ui.add_space(6.0);
                         ui.label(
-                            RichText::new("Recent projects")
+                            RichText::new(tr("Recent projects"))
                                 .size(13.0)
                                 .strong()
                                 .color(p.on_surface),
@@ -2570,7 +4077,7 @@ impl SemberyApp {
                 })
                 .width(190.0)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.data_summary_column, String::new(), "None");
+                    ui.selectable_value(&mut self.data_summary_column, String::new(), tr("None"));
                     for column in &columns {
                         ui.selectable_value(&mut self.data_summary_column, column.clone(), column);
                     }
@@ -2583,7 +4090,11 @@ impl SemberyApp {
                 })
                 .width(170.0)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.data_sort_column, String::new(), "Dataset order");
+                    ui.selectable_value(
+                        &mut self.data_sort_column,
+                        String::new(),
+                        tr("Dataset order"),
+                    );
                     for column in &columns {
                         ui.selectable_value(&mut self.data_sort_column, column.clone(), column);
                     }
@@ -2654,7 +4165,7 @@ impl SemberyApp {
                 use_group = true;
             }
             ui.label(
-                RichText::new("Groups")
+                RichText::new(tr("Groups"))
                     .size(12.0)
                     .color(p.on_surface_variant),
             );
@@ -2783,7 +4294,7 @@ impl SemberyApp {
                     }
                 });
             ui.label(
-                RichText::new("rows per page")
+                RichText::new(tr("rows per page"))
                     .size(12.5)
                     .color(p.on_surface_variant),
             );
@@ -2797,6 +4308,8 @@ impl SemberyApp {
         if new_per_page != self.data_rows_per_page {
             self.data_rows_per_page = new_per_page;
             self.data_page = 0;
+            self.prefs.rows_per_page = new_per_page;
+            self.store_preferences();
         }
         ui.add_space(8.0);
         widgets::card(p).show(ui, |ui| {
@@ -2804,7 +4317,7 @@ impl SemberyApp {
             let max_height = (ui.available_height() - 20.0).max(220.0);
             if filtered_count == 0 {
                 ui.label(
-                    RichText::new("No rows match the current filter.")
+                    RichText::new(tr("No rows match the current filter."))
                         .size(13.0)
                         .color(p.on_surface_variant),
                 );
@@ -2960,7 +4473,7 @@ impl SemberyApp {
                 );
                 if result_files.is_empty() {
                     ui.label(
-                        RichText::new("No saved analyses yet. Run PLS or any analysis first.")
+                        RichText::new(tr("No saved analyses yet. Run PLS or any analysis first."))
                             .size(13.0)
                             .color(p.on_surface_variant),
                     );
@@ -3044,6 +4557,10 @@ impl SemberyApp {
             fit: bool,
             view: Option<usize>,
             preferences: bool,
+            fullscreen: bool,
+            interface_zoom_in: bool,
+            interface_zoom_out: bool,
+            interface_zoom_reset: bool,
             arrow_left: bool,
             arrow_right: bool,
             arrow_up: bool,
@@ -3088,6 +4605,10 @@ impl SemberyApp {
                 fit: !ctrl && pressed(egui::Key::F),
                 view,
                 preferences: ctrl && pressed(egui::Key::Comma),
+                fullscreen: pressed(egui::Key::F11),
+                interface_zoom_in: ctrl && (pressed(egui::Key::Plus) || pressed(egui::Key::Equals)),
+                interface_zoom_out: ctrl && pressed(egui::Key::Minus),
+                interface_zoom_reset: ctrl && pressed(egui::Key::Num0),
                 arrow_left: !ctrl && pressed(egui::Key::ArrowLeft),
                 arrow_right: !ctrl && pressed(egui::Key::ArrowRight),
                 arrow_up: !ctrl && pressed(egui::Key::ArrowUp),
@@ -3095,11 +4616,15 @@ impl SemberyApp {
             }
         });
         if keys.help {
-            self.shortcuts_open = !self.shortcuts_open;
+            if !self.prefs_open && !self.close_confirm_open && self.save_conflict.is_none() {
+                self.shortcuts_open = !self.shortcuts_open;
+            }
             return;
         }
-        if keys.escape {
-            if self.save_conflict.is_some() {
+        if keys.escape && !egui::Popup::is_any_open(ctx) {
+            if self.close_confirm_open {
+                self.close_confirm_open = false;
+            } else if self.save_conflict.is_some() {
                 self.save_conflict = None;
                 self.status = Some((
                     Tone::Info,
@@ -3121,15 +4646,32 @@ impl SemberyApp {
             }
             return;
         }
-        if keys.preferences {
-            self.prefs_open = true;
+        if keys.preferences && !self.close_confirm_open && self.save_conflict.is_none() {
+            if !self.prefs_open {
+                self.open_settings(SettingsCategory::Appearance);
+            }
             return;
         }
-        if self.shortcuts_open
-            || self.prefs_open
-            || self.graph_dialog_open
-            || self.save_conflict.is_some()
-        {
+        if keys.fullscreen {
+            self.fullscreen = !self.fullscreen;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
+            return;
+        }
+        if !self.close_confirm_open && self.save_conflict.is_none() {
+            if keys.interface_zoom_in {
+                self.zoom_by(0.05);
+            }
+            if keys.interface_zoom_out {
+                self.zoom_by(-0.05);
+            }
+            if keys.interface_zoom_reset {
+                let delta = 1.0 - self.prefs.ui_scale;
+                if delta.abs() > 1e-4 {
+                    self.zoom_by(delta);
+                }
+            }
+        }
+        if self.any_dialog_open() {
             return;
         }
         if keys.open {
@@ -3289,7 +4831,13 @@ impl SemberyApp {
                     );
                 }
                 ui.label(
-                    RichText::new("F1 shortcuts")
+                    RichText::new(format!("UI {:.0}%", self.prefs.ui_scale * 100.0))
+                        .size(11.5)
+                        .color(p.on_surface_variant),
+                )
+                .on_hover_text(tr("Interface zoom (Ctrl+= / Ctrl+- / Ctrl+0)"));
+                ui.label(
+                    RichText::new(tr("F1 shortcuts"))
                         .size(11.5)
                         .color(p.on_surface_variant),
                 );
@@ -3378,6 +4926,100 @@ impl SemberyApp {
     }
 }
 
+fn settings_category_intro(category: SettingsCategory) -> &'static str {
+    match category {
+        SettingsCategory::Appearance => {
+            "Theme, zoom, text size and contrast. Everything applies instantly."
+        }
+        SettingsCategory::Motion => {
+            "Animation level, intensity and speed. Keep motion light or turn it off."
+        }
+        SettingsCategory::Sound => "Optional UI clips for taps, success, notifications and errors.",
+        SettingsCategory::Language => "Interface language and how untranslated text falls back.",
+        SettingsCategory::Editor => "Canvas guides and data table defaults.",
+        SettingsCategory::Workspace => "Window memory, autosave, startup and recent projects.",
+        SettingsCategory::Keyboard => "Every shortcut in one place.",
+        SettingsCategory::About => "Version, updates, links and local-only diagnostics.",
+    }
+}
+
+fn settings_section(ui: &mut Ui, p: &Palette, title: &str, description: &str) {
+    ui.label(RichText::new(title).size(13.0).strong().color(p.on_surface));
+    ui.label(
+        RichText::new(description)
+            .size(11.5)
+            .color(p.on_surface_variant),
+    );
+    ui.add_space(5.0);
+}
+
+const SHORTCUT_GROUPS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "General",
+        &[
+            ("Ctrl+O", "Open project"),
+            ("Ctrl+S", "Save project"),
+            ("Ctrl+Shift+S", "Save project as"),
+            ("Ctrl+,", "Open Settings"),
+            ("Ctrl+1 … Ctrl+6", "Switch views"),
+            (
+                "Ctrl++ / Ctrl+- / Ctrl+0",
+                "Interface zoom in / out / reset",
+            ),
+            ("F11", "Toggle fullscreen"),
+            ("F1", "Show or hide keyboard shortcuts"),
+            ("Esc", "Cancel action or close dialog"),
+        ],
+    ),
+    (
+        "Model canvas",
+        &[
+            ("Ctrl+Enter", "Run PLS algorithm"),
+            ("Ctrl+Z", "Undo"),
+            ("Ctrl+Y / Ctrl+Shift+Z", "Redo"),
+            ("Ctrl+C / Ctrl+V", "Copy / paste selected constructs"),
+            ("Ctrl+A", "Select all constructs"),
+            ("Delete", "Delete selected construct(s) or path"),
+            ("F2 / double-click", "Rename selected construct"),
+            ("+ / - / 0", "Canvas zoom in / out / fit"),
+            ("F", "Fit canvas"),
+            ("Wheel", "Zoom canvas at pointer"),
+            ("Space+drag / middle drag", "Pan canvas"),
+            ("Drag empty canvas", "Box select constructs"),
+            ("Double-click empty canvas", "Add construct at pointer"),
+            ("Arrow keys", "Nudge selected constructs"),
+        ],
+    ),
+];
+
+fn shortcut_reference(ui: &mut Ui, p: &Palette) {
+    for (group, rows) in SHORTCUT_GROUPS {
+        ui.label(
+            RichText::new(tr(group))
+                .size(11.5)
+                .strong()
+                .color(p.primary),
+        );
+        ui.add_space(3.0);
+        egui::Grid::new(("shortcuts_grid", group))
+            .striped(true)
+            .spacing([18.0, 6.0])
+            .show(ui, |ui| {
+                for (shortcut, action) in rows.iter() {
+                    ui.label(
+                        RichText::new(*shortcut)
+                            .monospace()
+                            .size(12.0)
+                            .color(p.primary),
+                    );
+                    ui.label(RichText::new(tr(action)).size(12.5).color(p.on_surface));
+                    ui.end_row();
+                }
+            });
+        ui.add_space(10.0);
+    }
+}
+
 fn model_summary_card(
     ui: &mut Ui,
     p: &Palette,
@@ -3393,9 +5035,11 @@ fn model_summary_card(
                 .color(p.on_surface),
         );
         ui.label(
-            RichText::new("Constructs on the canvas and their structural relationships.")
-                .size(12.5)
-                .color(p.on_surface_variant),
+            RichText::new(tr(
+                "Constructs on the canvas and their structural relationships.",
+            ))
+            .size(12.5)
+            .color(p.on_surface_variant),
         );
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
@@ -3406,9 +5050,11 @@ fn model_summary_card(
         ui.add_space(8.0);
         if paths.is_empty() {
             ui.label(
-                RichText::new("No structural paths yet. Open Model to connect constructs.")
-                    .size(13.0)
-                    .color(p.on_surface_variant),
+                RichText::new(tr(
+                    "No structural paths yet. Open Model to connect constructs.",
+                ))
+                .size(13.0)
+                .color(p.on_surface_variant),
             );
             return;
         }
@@ -3417,19 +5063,19 @@ fn model_summary_card(
             .spacing([14.0, 6.0])
             .show(ui, |ui| {
                 ui.label(
-                    RichText::new("FROM")
+                    RichText::new(tr("FROM"))
                         .size(11.0)
                         .strong()
                         .color(p.on_surface_variant),
                 );
                 ui.label(
-                    RichText::new("TO")
+                    RichText::new(tr("TO"))
                         .size(11.0)
                         .strong()
                         .color(p.on_surface_variant),
                 );
                 ui.label(
-                    RichText::new("PATH")
+                    RichText::new(tr("PATH"))
                         .size(11.0)
                         .strong()
                         .color(p.on_surface_variant),
@@ -3470,16 +5116,20 @@ fn quick_actions_card(
                 .color(p.on_surface),
         );
         ui.label(
-            RichText::new("Jump back into any result that was saved for this project.")
-                .size(12.5)
-                .color(p.on_surface_variant),
+            RichText::new(tr(
+                "Jump back into any result that was saved for this project.",
+            ))
+            .size(12.5)
+            .color(p.on_surface_variant),
         );
         ui.add_space(4.0);
         if saved_files.is_empty() {
             ui.label(
-                RichText::new("Nothing saved yet. Run PLS or open the analysis launcher.")
-                    .size(13.0)
-                    .color(p.on_surface_variant),
+                RichText::new(tr(
+                    "Nothing saved yet. Run PLS or open the analysis launcher.",
+                ))
+                .size(13.0)
+                .color(p.on_surface_variant),
             );
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
@@ -3535,13 +5185,25 @@ impl eframe::App for SemberyApp {
         self.frame_count += 1;
         let ctx = ui.ctx().clone();
         let root_rect = ui.max_rect();
+        let native_scale = ctx.native_pixels_per_point().unwrap_or(self.native_scale);
+        if (native_scale - self.native_scale).abs() > 0.001 {
+            self.native_scale = native_scale;
+            diagnostics::log(
+                "display",
+                &format!(
+                    "native display scale changed to {:.0}%",
+                    native_scale * 100.0
+                ),
+            );
+        }
         if self.applied_prefs.as_ref() != Some(&self.prefs) {
             self.apply_preferences_to(&ctx);
         }
         let now = ctx.input(|input| input.time);
         if self.last_view_for_fade != Some(self.view) {
+            let first = self.last_view_for_fade.is_none();
             self.last_view_for_fade = Some(self.view);
-            self.view_changed_at = now;
+            self.view_changed_at = if first { now - 10.0 } else { now };
         }
         // Drag and drop import: project.json opens directly, data files are
         // imported into a fresh project.
@@ -3558,10 +5220,18 @@ impl eframe::App for SemberyApp {
         }
         let files_hovered = ctx.input(|input| !input.raw.hovered_files.is_empty());
         self.handle_shortcuts(&ctx);
+        self.handle_close_request(&ctx);
         self.tick_status(&ctx);
         self.tick_auto_recalculate();
         self.tick_autosave();
         self.tick_capture();
+        self.tick_update();
+        self.track_window_geometry(&ctx);
+        let desired_title = self.window_title();
+        if desired_title != self.last_window_title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(desired_title.clone()));
+            self.last_window_title = desired_title;
+        }
         let p = self.prefs.theme.palette(self.prefs.high_contrast);
 
         // Root background; matte theme sets add a procedural grain here.
@@ -3630,27 +5300,41 @@ impl eframe::App for SemberyApp {
                                 Tone::Info => banner(ui, &p, Tone::Info, &message),
                             },
                         );
-                        if icon_button(ui, &p, Icon::Close, "Dismiss message").clicked() {
+                        if icon_button(ui, &p, Icon::Close, tr("Dismiss message")).clicked() {
                             self.status = None;
                         }
                     });
                     ui.add_space(8.0);
                 }
-                let progress = if self.prefs.animations && self.screenshot_path.is_none() {
-                    ((now - self.view_changed_at) / 0.16).clamp(0.0, 1.0)
+                let view_seconds = motion::view_seconds();
+                let progress = if view_seconds > 0.0 && self.screenshot_path.is_none() {
+                    (((now - self.view_changed_at) as f32) / view_seconds).clamp(0.0, 1.0)
                 } else {
                     1.0
                 };
                 let eased = 1.0 - (1.0 - progress).powi(3);
                 ui.scope(|ui| {
-                    ui.set_opacity(eased as f32);
-                    match self.view {
+                    ui.set_opacity(eased);
+                    let travel = if progress < 1.0 {
+                        (1.0 - eased) * motion::travel(10.0)
+                    } else {
+                        0.0
+                    };
+                    let mut draw_view = |ui: &mut Ui| match self.view {
                         View::Overview => self.overview_view(ui, &p),
                         View::Data => self.data_view(ui, &p),
                         View::Model => self.model_view(ui, &p),
                         View::Results => self.results_view(ui, &p),
                         View::Analysis => self.analysis_view(ui, &p),
                         View::Report => self.report_view(ui, &p),
+                    };
+                    if travel.abs() > 0.01 {
+                        ui.with_visual_transform(
+                            egui::emath::TSTransform::from_translation(Vec2::new(0.0, travel)),
+                            |ui| draw_view(ui),
+                        );
+                    } else {
+                        draw_view(ui);
                     }
                 });
                 if progress < 1.0 {
@@ -3659,9 +5343,41 @@ impl eframe::App for SemberyApp {
             });
 
         self.shortcuts_window(&ctx, &p);
-        self.preferences_window(&ctx, &p);
+        self.settings_window(&ctx, &p);
         self.graph_dialog_window(&ctx, &p);
         self.save_conflict_window(&ctx, &p);
+        self.close_confirm_window(&ctx, &p);
+
+        // Theme transition overlay (Exaggerated level) or screenshot preview.
+        let flip_painter =
+            ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("theme_flip")));
+        if let Some((from, progress)) = self.theme_flip_preview {
+            motion::paint_theme_flip(
+                &flip_painter,
+                root_rect,
+                from,
+                self.prefs.theme,
+                progress,
+                self.prefs.high_contrast,
+                ctx.pixels_per_point(),
+            );
+        } else if let Some(flip) = self.theme_flip {
+            if flip.finished(now) {
+                self.theme_flip = None;
+            } else {
+                let progress = flip.progress(now);
+                motion::paint_theme_flip(
+                    &flip_painter,
+                    root_rect,
+                    flip.from,
+                    self.prefs.theme,
+                    progress,
+                    self.prefs.high_contrast,
+                    ctx.pixels_per_point(),
+                );
+                ctx.request_repaint();
+            }
+        }
 
         if files_hovered {
             let painter =
@@ -3682,14 +5398,14 @@ impl eframe::App for SemberyApp {
             painter.text(
                 card.center() - Vec2::new(0.0, 16.0),
                 Align2::CENTER_CENTER,
-                "Drop to open",
+                tr("Drop to open"),
                 egui::FontId::proportional(22.0),
                 p.on_primary_container,
             );
             painter.text(
                 card.center() + Vec2::new(0.0, 20.0),
                 Align2::CENTER_CENTER,
-                "project.json, CSV, TXT, Excel or SPSS data file",
+                tr("project.json, CSV, TXT, Excel or SPSS data file"),
                 egui::FontId::proportional(13.5),
                 p.on_primary_container,
             );
@@ -3697,19 +5413,95 @@ impl eframe::App for SemberyApp {
 
         self.screenshot_tick(&ctx);
     }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if self.screenshot_path.is_none() {
+            self.prefs = self.prefs.clone().sanitized();
+            self.prefs.save();
+            diagnostics::log("app", "normal shutdown");
+        }
+    }
+}
+
+fn print_help() {
+    println!(
+        "Sembery {} · PLS-SEM desktop workspace\n\nUsage: sembery-gui [project.json] [options]\n\nOptions:\n  --project <path>           Open a Sembery project file\n  --view <name>              overview | data | model | results | analysis | report\n  --theme <slug>             classic, ash-grey, matte-carbon, nightfall, meteorite, aurora, sage, colorblind-dark\n  --lang <en|id>             Interface language\n  --ui-scale <0.75-1.75>     Interface zoom multiplier (on top of the Windows display scale)\n  --animation-level <level>  off | minimal | balanced | dynamic | exaggerated\n  --settings <category>      Open Settings on appearance, motion, sound, language, editor, workspace, keyboard or about\n  --preferences              Open Settings\n  --shortcuts                Open the keyboard shortcut reference\n  --graph-export             Open the graph export dialog (verification)\n  --theme-menu-open          Open the Settings theme dropdown (verification)\n  --flip-preview <theme>:<p> Preview the Exaggerated flip-tile transition at progress p (verification)\n  --version, -V              Print version and exit\n  --help, -h                 Print this help and exit",
+        env!("CARGO_PKG_VERSION")
+    );
 }
 
 fn main() -> eframe::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    if args
+        .iter()
+        .any(|argument| argument == "--version" || argument == "-V")
+    {
+        println!("Sembery {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    if args
+        .iter()
+        .any(|argument| argument == "--help" || argument == "-h")
+    {
+        print_help();
+        return Ok(());
+    }
+    let crash_notice = diagnostics::init();
+    let prefs = Preferences::load();
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([1440.0, 920.0])
+        .with_min_inner_size([980.0, 660.0])
+        .with_title("Sembery · PLS-SEM")
+        .with_app_id("sembery")
+        .with_icon(Arc::new(icon::app_icon()))
+        .with_clamp_size_to_monitor_size(true);
+    let mut has_position = false;
+    if prefs.restore_window {
+        if let Some(size) = prefs.window_size {
+            viewport = viewport.with_inner_size(size);
+        }
+        if let Some(position) = prefs.window_position {
+            let size = prefs.window_size.unwrap_or([1440.0, 920.0]);
+            if saved_window_visible(position, size) {
+                viewport = viewport.with_position(position);
+                has_position = true;
+            }
+        }
+        if prefs.window_maximized {
+            viewport = viewport.with_maximized(true);
+        }
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1440.0, 920.0])
-            .with_min_inner_size([1040.0, 680.0])
-            .with_title("Sembery · PLS-SEM"),
+        viewport,
+        centered: !has_position,
         ..Default::default()
     };
-    eframe::run_native(
+    let result = eframe::run_native(
         "Sembery",
         options,
-        Box::new(|cc| Ok(Box::new(SemberyApp::new(cc)))),
-    )
+        Box::new(move |cc| Ok(Box::new(SemberyApp::new(cc, crash_notice)))),
+    );
+    if let Err(error) = &result {
+        diagnostics::log("app", &format!("eframe exited with error: {error}"));
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn saved_window_visibility_rejects_offscreen_positions() {
+        assert!(saved_window_visible([0.0, 0.0], [800.0, 600.0]));
+        assert!(!saved_window_visible(
+            [-500_000.0, -500_000.0],
+            [800.0, 600.0]
+        ));
+        assert!(!saved_window_visible(
+            [5_000_000.0, 5_000_000.0],
+            [800.0, 600.0]
+        ));
+    }
 }

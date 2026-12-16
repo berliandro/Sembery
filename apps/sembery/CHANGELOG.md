@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to Sembery are recorded here. Versions match the workspace version in `Cargo.toml` and the GitHub Release tag.
+
+## 1.2.0 — 2026-12-16
+
+### Display scaling
+- The GUI now follows the Windows per-monitor display scale (winit Per-Monitor V2) instead of forcing 1.0 pixels-per-point, fixing tiny UI on high-DPI screens.
+- Interface zoom is a separate multiplier applied on top of the display scale (75–175%, slider in Settings, Ctrl+= / Ctrl+- / Ctrl+0, status-bar readout, live effective-scale info).
+- Legacy preference files migrate automatically: old absolute `ui_scale` resets to 100% relative zoom.
+
+### Settings
+- Preferences became a categorized **Settings** window (Appearance, Motion, Sound, Language, Editor & data, Workspace, Shortcuts, About & updates) with instant apply, descriptions, inline confirmation for reset, and animated open/close transitions.
+- Theme is a dropdown with a palette swatch beside each theme; the top-bar theme cycle button was removed. A labelled **Settings** button with a gear icon sits in the top bar and the navigation rail.
+- Motion settings: five animation levels (**Off, Minimal, Balanced, Dynamic, Exaggerated**), plus Intensity and Speed sliders. Balanced is the default and includes opening and closing dialog animations.
+- At **Exaggerated**, switching themes plays a lightweight single-mesh sweep of small flipping triangles spreading from the top-right corner, sized from physical window pixels and GUI scale.
+- New workspace and data settings: autosave toggle, reopen most recent project, restore window size/position, rows per page, automatic update checks.
+
+### Desktop completeness
+- Window size, position and maximized state are persisted in `preferences.json`; restored positions are validated against connected monitors with Win32 monitor work areas. Minimum window size and monitor-size clamp are set.
+- Unsaved-changes close prompt (Save & close / Discard & close / Cancel); the window title shows the project name and a dirty dot.
+- Local diagnostics: rotating log in `%APPDATA%\Sembery\logs\sembery.log`, panic hook with crash flag reported on next launch, copy diagnostics, open log/config folder; preferences are written atomically with corrupt-file backup and UTF-8 BOM tolerance.
+- Update check against the public GitHub Releases API (background, opt-out, 24 h interval, manual Check now, silent failure, release-page link and top-bar update chip); no account or telemetry.
+- Accessibility improvements: AccessKit labels on custom buttons, navigation, chips, sliders and theme options; keyboard-operable sliders; visible focus rings; high contrast; animation Off; reduced-motion friendly.
+- F11 fullscreen, `--version` / `--help` for the GUI binary, code-drawn application icon (no raster asset), `windows_subsystem = "windows"` in release builds, and a keyboard shortcut reference grouped by General / Model canvas in both F1 dialog and Settings.
+- Localization expanded (~490 dictionary entries) across views, analysis forms, settings, dialogs and shortcuts, with English fallback for dynamic strings.
+
+### Release
+- Windows release zip now also ships `CHANGELOG.md` and `SOUND-CREDITS.md`.
+
+## 1.1.0 — 2026-12-16
+
+- Closed the remaining micro-parity gaps: live validation markers and Problems strip, graph export dialog (PNG clipboard/save, SVG, background override, hide indicators), file-change-on-disk conflict dialog, data filter and hidden columns, data groups, colorblind dark theme, high contrast/UI scale/font scale, Preferences persistence.
+- Added 8 theme sets (Classic, Ash grey, Matte carbon, Nightfall, Meteorite, Aurora, Sage, Colorblind dark) with procedural matte grain for Matte carbon and Meteorite.
+- Added EN/ID localization, optional UI sounds (bundled Kenney Interface Sounds, CC0 1.0), short motion tweens, snap-to-grid/dot-grid options, graph PNG/SVG export and refreshed screenshots.
+
+## 1.0.0 — 2026-12-15
+
+- First public release: Rust workspace (pls-core, pls-io, pls-cli, pls-gui), SmartPLS 4.1.2.4 feature parity, 42 feature rows implemented, Windows release zip and SHA-256 checksums.

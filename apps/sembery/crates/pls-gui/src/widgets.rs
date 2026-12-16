@@ -1,11 +1,11 @@
 //! Reusable Material 3 styled widgets and hand-drawn line icons.
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, CursorIcon, FontId, Margin, Pos2, Rect, Response,
-    RichText, Sense, Shape, Stroke, StrokeKind, Ui, Vec2,
+    self, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Margin, Pos2, Rect, Response,
+    RichText, Role, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
 };
 
-use crate::theme::Palette;
+use crate::theme::{Palette, ThemeSet};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Icon {
@@ -20,7 +20,6 @@ pub enum Icon {
     Trash,
     Connect,
     Refresh,
-    Theme,
     Check,
     Close,
     Info,
@@ -37,6 +36,12 @@ pub enum Icon {
     ZoomIn,
     ZoomOut,
     Fit,
+    Gear,
+    Palette,
+    Speaker,
+    Globe,
+    Monitor,
+    Keyboard,
 }
 
 pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32, width: f32) {
@@ -165,15 +170,6 @@ pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color3
             line(last, last + Vec2::new(0.02 * w, -0.16 * h));
             line(last, last + Vec2::new(-0.16 * w, -0.04 * h));
         }
-        Icon::Theme => {
-            painter.circle_stroke(p(0.5, 0.5), 0.17 * w, sw);
-            for i in 0..8 {
-                let angle = std::f32::consts::TAU * i as f32 / 8.0;
-                let inner = Pos2::new(0.5 + 0.27 * angle.cos(), 0.5 + 0.27 * angle.sin());
-                let outer = Pos2::new(0.5 + 0.38 * angle.cos(), 0.5 + 0.38 * angle.sin());
-                line(p(inner.x, inner.y), p(outer.x, outer.y));
-            }
-        }
         Icon::Check => {
             painter.line(vec![p(0.2, 0.52), p(0.42, 0.74), p(0.82, 0.28)], sw);
         }
@@ -297,6 +293,94 @@ pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color3
             line(p(0.5, 0.53), p(0.5, 0.62));
             dot(0.5, 0.73, 0.05);
         }
+        Icon::Gear => {
+            painter.circle_stroke(p(0.5, 0.5), 0.16 * w, sw);
+            for index in 0..8 {
+                let angle = index as f32 * std::f32::consts::TAU / 8.0;
+                let inner = p(0.5 + 0.25 * angle.cos(), 0.5 + 0.25 * angle.sin());
+                let outer = p(0.5 + 0.38 * angle.cos(), 0.5 + 0.38 * angle.sin());
+                line(inner, outer);
+            }
+        }
+        Icon::Palette => {
+            painter.rect_stroke(
+                Rect::from_min_max(p(0.12, 0.16), p(0.88, 0.84)),
+                CornerRadius::same(4),
+                sw,
+                StrokeKind::Inside,
+            );
+            dot(0.34, 0.38, 0.06);
+            dot(0.62, 0.38, 0.06);
+            dot(0.34, 0.63, 0.06);
+            dot(0.62, 0.63, 0.06);
+        }
+        Icon::Speaker => {
+            painter.line(
+                vec![
+                    p(0.14, 0.4),
+                    p(0.3, 0.4),
+                    p(0.5, 0.22),
+                    p(0.5, 0.78),
+                    p(0.3, 0.6),
+                    p(0.14, 0.6),
+                    p(0.14, 0.4),
+                ],
+                sw,
+            );
+            let arc: Vec<Pos2> = (0..=10)
+                .map(|index| {
+                    let angle = -0.9 + 1.8 * index as f32 / 10.0;
+                    p(0.55 + 0.26 * angle.cos(), 0.5 + 0.26 * angle.sin())
+                })
+                .collect();
+            painter.line(arc, sw);
+        }
+        Icon::Globe => {
+            painter.circle_stroke(p(0.5, 0.5), 0.36 * w, sw);
+            line(p(0.14, 0.5), p(0.86, 0.5));
+            let left: Vec<Pos2> = (0..=20)
+                .map(|index| {
+                    let t = index as f32 / 20.0;
+                    p(
+                        0.5 - 0.16 * (std::f32::consts::PI * t).sin(),
+                        0.14 + 0.72 * t,
+                    )
+                })
+                .collect();
+            painter.line(left, sw);
+            let right: Vec<Pos2> = (0..=20)
+                .map(|index| {
+                    let t = index as f32 / 20.0;
+                    p(
+                        0.5 + 0.16 * (std::f32::consts::PI * t).sin(),
+                        0.14 + 0.72 * t,
+                    )
+                })
+                .collect();
+            painter.line(right, sw);
+        }
+        Icon::Monitor => {
+            painter.rect_stroke(
+                Rect::from_min_max(p(0.12, 0.18), p(0.88, 0.68)),
+                CornerRadius::same(2),
+                sw,
+                StrokeKind::Inside,
+            );
+            line(p(0.5, 0.68), p(0.5, 0.84));
+            line(p(0.32, 0.84), p(0.68, 0.84));
+        }
+        Icon::Keyboard => {
+            painter.rect_stroke(
+                Rect::from_min_max(p(0.1, 0.26), p(0.9, 0.74)),
+                CornerRadius::same(2),
+                sw,
+                StrokeKind::Inside,
+            );
+            for x in [0.24, 0.38, 0.52, 0.66] {
+                dot(x, 0.44, 0.035);
+            }
+            line(p(0.28, 0.6), p(0.72, 0.6));
+        }
         Icon::ZoomIn | Icon::ZoomOut | Icon::Fit => {
             if icon == Icon::Fit {
                 for (cx, cy, dx, dy) in [
@@ -369,12 +453,7 @@ pub fn paint_matte_texture(painter: &egui::Painter, rect: Rect, p: &Palette, str
 
 /// Lightweight hover/press tween respecting the Style animation time (0 = off).
 pub fn animate_bool(ui: &Ui, id: egui::Id, value: bool) -> f32 {
-    let time = ui.style().animation_time;
-    if time <= 0.0 {
-        return if value { 1.0 } else { 0.0 };
-    }
-    ui.ctx()
-        .animate_bool_with_time(id, value, (time * 1.8).clamp(0.08, 0.22))
+    crate::motion::tween_bool(ui, id, value)
 }
 
 pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
@@ -470,7 +549,7 @@ fn button_impl(
                 if response.has_focus() {
                     1.8
                 } else {
-                    1.0 + 0.5 * hover_t
+                    1.0 + (0.35 + 0.25 * crate::motion::level().amplitude()) * hover_t
                 },
                 mix(
                     p.outline,
@@ -490,11 +569,16 @@ fn button_impl(
             )
         }
     };
-    let rect = if pressed {
-        rect.translate(Vec2::new(0.0, 1.0))
+    let press_offset = if pressed {
+        if crate::motion::active() {
+            1.0 + (crate::motion::level().amplitude() - 0.4).max(0.0) * crate::motion::intensity()
+        } else {
+            1.0
+        }
     } else {
-        rect
+        0.0
     };
+    let rect = rect.translate(Vec2::new(0.0, press_offset));
     if !enabled {
         let faded = mix(fill, p.surface, 0.55);
         let faded_text = mix(text_color, p.surface, 0.45);
@@ -507,6 +591,7 @@ fn button_impl(
             font.clone(),
             faded_text,
         );
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, false, label));
         return response;
     }
     let painter = ui.painter();
@@ -544,6 +629,7 @@ fn button_impl(
             text_color,
         );
     }
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
     if response.clicked() {
         crate::sounds::play_tap();
     }
@@ -612,6 +698,7 @@ pub fn icon_button(ui: &mut Ui, p: &Palette, icon: Icon, tooltip: &str) -> Respo
         1.7,
     );
     let response = response.on_hover_text(tooltip);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, tooltip));
     if response.clicked() {
         crate::sounds::play_tap();
     }
@@ -635,7 +722,9 @@ pub fn icon_button_enabled(
             faded,
             1.7,
         );
-        return response.on_hover_text(tooltip);
+        let response = response.on_hover_text(tooltip);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, false, tooltip));
+        return response;
     }
     icon_button(ui, p, icon, tooltip)
 }
@@ -712,6 +801,7 @@ pub fn nav_item(ui: &mut Ui, p: &Palette, icon: Icon, label: &str, selected: boo
             p.primary,
         );
     }
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
     if response.clicked() {
         crate::sounds::play_tap();
     }
@@ -738,10 +828,445 @@ pub fn chip(ui: &mut Ui, p: &Palette, label: &str, selected: bool) -> Response {
         .corner_radius(CornerRadius::same(10))
         .min_size(Vec2::new(0.0, 28.0)),
     );
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
     if response.clicked() {
         crate::sounds::play_tap();
     }
     response
+}
+
+/// Material-style slider with a visible rail, filled progress, focus ring,
+/// keyboard arrows and a value badge. Returns `true` when the value changed.
+#[allow(clippy::too_many_arguments)]
+pub fn slider(
+    ui: &mut Ui,
+    p: &Palette,
+    label: &str,
+    value: &mut f32,
+    min: f32,
+    max: f32,
+    step: f32,
+    suffix: &str,
+    enabled: bool,
+) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        let label_color = if enabled {
+            p.on_surface
+        } else {
+            mix(p.on_surface_variant, p.surface, 0.45)
+        };
+        ui.allocate_ui_with_layout(
+            Vec2::new(126.0, 30.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.label(RichText::new(label).size(13.0).color(label_color));
+            },
+        );
+        let badge_width = 64.0;
+        let rail_width = (ui.available_width() - badge_width - 10.0).max(120.0);
+        let (rect, response) = ui.allocate_exact_size(
+            Vec2::new(rail_width, 30.0),
+            if enabled {
+                Sense::click_and_drag()
+            } else {
+                Sense::hover()
+            },
+        );
+        let id = response.id;
+        let hover_t = if enabled {
+            animate_bool(
+                ui,
+                id.with("slider_hover"),
+                response.hovered() || response.dragged() || response.has_focus(),
+            )
+        } else {
+            0.0
+        };
+        if enabled && response.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        let track_left = rect.left() + 8.0;
+        let track_right = rect.right() - 8.0;
+        if enabled && (response.dragged() || response.clicked()) {
+            if let Some(pointer) = response.interact_pointer_pos() {
+                let t = ((pointer.x - track_left) / (track_right - track_left)).clamp(0.0, 1.0);
+                let raw = min + t * (max - min);
+                let snapped = (((raw - min) / step).round() * step + min).clamp(min, max);
+                if (snapped - *value).abs() > f32::EPSILON {
+                    *value = snapped;
+                    changed = true;
+                    if response.clicked() {
+                        crate::sounds::play_tap();
+                    }
+                }
+            }
+        }
+        if enabled && response.has_focus() {
+            let mut delta = 0.0;
+            ui.input(|input| {
+                if input.key_pressed(egui::Key::ArrowLeft)
+                    || input.key_pressed(egui::Key::ArrowDown)
+                {
+                    delta -= step;
+                }
+                if input.key_pressed(egui::Key::ArrowRight) || input.key_pressed(egui::Key::ArrowUp)
+                {
+                    delta += step;
+                }
+            });
+            if delta != 0.0 {
+                let next = (*value + delta).clamp(min, max);
+                if (next - *value).abs() > f32::EPSILON {
+                    *value = next;
+                    changed = true;
+                }
+            }
+        }
+        let t = ((*value - min) / (max - min)).clamp(0.0, 1.0);
+        let center_y = rect.center().y;
+        let track_rect = Rect::from_min_max(
+            Pos2::new(track_left, center_y - 3.0),
+            Pos2::new(track_right, center_y + 3.0),
+        );
+        let painter = ui.painter();
+        let rail_color = if enabled {
+            mix(p.surface_container, p.outline_variant, 0.55)
+        } else {
+            mix(p.surface, p.surface_container, 0.6)
+        };
+        painter.rect_filled(track_rect, CornerRadius::same(3), rail_color);
+        let knob_x = track_left + (track_right - track_left) * t;
+        let fill_right = (knob_x - 2.0).max(track_left);
+        if fill_right > track_left + 0.5 {
+            let fill_rect =
+                Rect::from_min_max(track_rect.min, Pos2::new(fill_right, track_rect.max.y));
+            painter.rect_filled(
+                fill_rect,
+                CornerRadius::same(3),
+                if enabled { p.primary } else { p.outline },
+            );
+        }
+        let radius = 7.5 + 1.5 * hover_t;
+        let knob_color = if enabled {
+            mix(p.primary, Color32::WHITE, 0.06 * hover_t)
+        } else {
+            p.outline
+        };
+        painter.circle_filled(Pos2::new(knob_x, center_y), radius, knob_color);
+        if enabled && hover_t > 0.01 {
+            painter.circle_stroke(
+                Pos2::new(knob_x, center_y),
+                radius + 1.0,
+                Stroke::new(
+                    2.0,
+                    Color32::from_rgba_unmultiplied(
+                        p.primary.r(),
+                        p.primary.g(),
+                        p.primary.b(),
+                        (70.0 * hover_t) as u8,
+                    ),
+                ),
+            );
+        }
+        if response.has_focus() {
+            painter.circle_stroke(
+                Pos2::new(knob_x, center_y),
+                radius + 3.0,
+                Stroke::new(1.5, p.primary),
+            );
+        }
+        let value_text = format!("{:.0}{suffix}", *value);
+        response.widget_info(|| {
+            WidgetInfo::labeled(Role::Slider, enabled, format!("{label}: {value_text}"))
+        });
+        let (badge_rect, _) = ui.allocate_exact_size(Vec2::new(badge_width, 26.0), Sense::hover());
+        ui.painter()
+            .rect_filled(badge_rect, CornerRadius::same(8), p.surface_container);
+        ui.painter().text(
+            badge_rect.center(),
+            Align2::CENTER_CENTER,
+            value_text,
+            FontId::monospace(12.5),
+            label_color,
+        );
+    });
+    changed
+}
+
+/// Shows a centered modal dialog with a fade/slide/scale open and close
+/// animation driven by the active motion level. Returns `None` while hidden,
+/// otherwise the content result and whether the backdrop was clicked.
+pub fn animated_modal<R>(
+    ctx: &egui::Context,
+    id: Id,
+    open: bool,
+    p: &Palette,
+    backdrop_alpha: u8,
+    close_on_backdrop: bool,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> (Option<R>, bool) {
+    let progress = crate::motion::dialog_progress(ctx, id.with("anim"), open);
+    if !open && progress <= 0.001 {
+        return (None, false);
+    }
+    let alpha = (f32::from(backdrop_alpha) * progress)
+        .round()
+        .clamp(0.0, 255.0) as u8;
+    let modal = egui::Modal::new(id)
+        .backdrop_color(Color32::from_black_alpha(alpha))
+        .frame(egui::Frame::NONE)
+        .show(ctx, |ui| {
+            let strength = if crate::motion::active() {
+                crate::motion::level().amplitude() * crate::motion::intensity()
+            } else {
+                0.0
+            };
+            let scale = 1.0 - 0.030 * strength.min(2.6) * (1.0 - progress);
+            let offset_y = (1.0 - progress) * 10.0 * strength.min(2.6) * 0.5;
+            let center = ctx.content_rect().center();
+            let transform = egui::emath::TSTransform::new(
+                center.to_vec2() * (1.0 - scale) + Vec2::new(0.0, offset_y),
+                scale,
+            );
+            ui.with_visual_transform(transform, |ui| {
+                ui.set_opacity(progress.clamp(0.0, 1.0));
+                let frame = egui::Frame::NONE
+                    .fill(p.surface)
+                    .stroke(Stroke::new(1.0, p.outline_variant))
+                    .corner_radius(CornerRadius::same(20))
+                    .inner_margin(Margin::same(0))
+                    .shadow(p.card_shadow());
+                frame.show(ui, content).inner
+            })
+            .inner
+        });
+    let backdrop_clicked = close_on_backdrop && modal.backdrop_response.clicked();
+    (Some(modal.inner), backdrop_clicked)
+}
+
+/// Paints a compact four-colour palette preview for a theme set.
+pub fn paint_theme_swatch(
+    painter: &egui::Painter,
+    rect: Rect,
+    theme: ThemeSet,
+    high_contrast: bool,
+) {
+    let palette = theme.palette(high_contrast);
+    painter.rect_filled(rect, CornerRadius::same(7), palette.surface);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(7),
+        Stroke::new(1.0, palette.outline_variant),
+        StrokeKind::Inside,
+    );
+    let inset = 3.5;
+    let inner = rect.shrink(inset);
+    let gap = 2.0;
+    let width = ((inner.width() - gap * 3.0) / 4.0).max(1.0);
+    let colors = [
+        palette.primary,
+        palette.secondary,
+        palette.primary_container,
+        palette.chart_amber,
+    ];
+    for (index, color) in colors.into_iter().enumerate() {
+        let left = inner.left() + index as f32 * (width + gap);
+        let strip = Rect::from_min_size(
+            Pos2::new(left, inner.top()),
+            Vec2::new(width, inner.height()),
+        );
+        painter.rect_filled(strip, CornerRadius::same(3), color);
+    }
+}
+
+/// Theme dropdown with a palette swatch beside the selected theme and each
+/// option. Returns `Some(theme)` when the user picks a different theme.
+pub fn theme_dropdown(
+    ui: &mut Ui,
+    p: &Palette,
+    selected: ThemeSet,
+    high_contrast: bool,
+    force_open: bool,
+) -> Option<ThemeSet> {
+    let width = ui.available_width().clamp(260.0, 420.0);
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 42.0), Sense::click());
+    let hover_t = animate_bool(ui, response.id.with("theme_dd_hover"), response.hovered());
+    let popup_id = egui::Popup::default_response_id(&response);
+    let mut is_open = egui::Popup::is_id_open(ui.ctx(), popup_id);
+    if force_open && !is_open {
+        egui::Popup::open_id(ui.ctx(), popup_id);
+        is_open = true;
+    }
+    if response.hovered() || is_open {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    let painter = ui.painter().clone();
+    let fill = mix(
+        mix(p.surface_container, p.surface_high, hover_t),
+        p.primary_container,
+        if is_open { 0.35 } else { 0.0 },
+    );
+    painter.rect_filled(rect, CornerRadius::same(12), fill);
+    let border_color = if is_open || response.has_focus() {
+        p.primary
+    } else {
+        mix(p.outline_variant, p.primary, hover_t)
+    };
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(12),
+        Stroke::new(
+            if is_open || response.has_focus() {
+                1.6
+            } else {
+                1.0
+            },
+            border_color,
+        ),
+        StrokeKind::Inside,
+    );
+    let swatch = Rect::from_min_size(
+        Pos2::new(rect.left() + 11.0, rect.center().y - 11.0),
+        Vec2::new(38.0, 22.0),
+    );
+    paint_theme_swatch(&painter, swatch, selected, high_contrast);
+    painter.text(
+        Pos2::new(swatch.right() + 12.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        selected.label(),
+        FontId::proportional(14.0),
+        p.on_surface,
+    );
+    painter.text(
+        Pos2::new(rect.right() - 34.0, rect.center().y),
+        Align2::RIGHT_CENTER,
+        if selected.is_dark() {
+            crate::i18n::tr("Dark")
+        } else {
+            crate::i18n::tr("Light")
+        },
+        FontId::proportional(11.5),
+        p.on_surface_variant,
+    );
+    // Chevron.
+    let cx = rect.right() - 17.0;
+    let cy = rect.center().y;
+    let chevron = if is_open {
+        Vec2::new(0.0, -1.0)
+    } else {
+        Vec2::new(0.0, 1.0)
+    };
+    painter.line_segment(
+        [
+            Pos2::new(cx - 5.0, cy - 2.0 * chevron.y),
+            Pos2::new(cx, cy + 3.0 * chevron.y),
+        ],
+        Stroke::new(1.6, p.on_surface_variant),
+    );
+    painter.line_segment(
+        [
+            Pos2::new(cx, cy + 3.0 * chevron.y),
+            Pos2::new(cx + 5.0, cy - 2.0 * chevron.y),
+        ],
+        Stroke::new(1.6, p.on_surface_variant),
+    );
+    response.widget_info(|| {
+        WidgetInfo::labeled(Role::ComboBox, true, format!("Theme: {}", selected.label()))
+    });
+    if response.clicked() {
+        crate::sounds::play_tap();
+    }
+    let mut chosen = None;
+    let frame = egui::Frame::NONE
+        .fill(p.surface)
+        .stroke(Stroke::new(1.0, p.outline_variant))
+        .corner_radius(CornerRadius::same(14))
+        .inner_margin(Margin::same(6))
+        .shadow(p.card_shadow());
+    let _ = egui::Popup::menu(&response)
+        .width(width.max(280.0))
+        .gap(4.0)
+        .frame(frame)
+        .show(|ui| {
+            ui.set_min_width(width.max(280.0) - 12.0);
+            for theme in ThemeSet::ALL {
+                let row_width = ui.available_width();
+                let (row_rect, row_response) =
+                    ui.allocate_exact_size(Vec2::new(row_width, 44.0), Sense::click());
+                let row_hover = animate_bool(
+                    ui,
+                    row_response.id.with("theme_option_hover"),
+                    row_response.hovered(),
+                );
+                if row_response.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                }
+                let selected_row = theme == selected;
+                let row_painter = ui.painter().clone();
+                if row_hover > 0.01 || selected_row {
+                    let base = if selected_row {
+                        p.primary_container
+                    } else {
+                        p.surface_container
+                    };
+                    let fill = if selected_row {
+                        base
+                    } else {
+                        mix(p.surface, p.surface_container, row_hover)
+                    };
+                    row_painter.rect_filled(row_rect, CornerRadius::same(10), fill);
+                }
+                let swatch_rect = Rect::from_min_size(
+                    Pos2::new(row_rect.left() + 10.0, row_rect.center().y - 11.0),
+                    Vec2::new(38.0, 22.0),
+                );
+                paint_theme_swatch(&row_painter, swatch_rect, theme, high_contrast);
+                let text_color = if selected_row {
+                    p.on_primary_container
+                } else {
+                    p.on_surface
+                };
+                row_painter.text(
+                    Pos2::new(swatch_rect.right() + 12.0, row_rect.center().y),
+                    Align2::LEFT_CENTER,
+                    theme.label(),
+                    FontId::proportional(14.0),
+                    text_color,
+                );
+                row_painter.text(
+                    Pos2::new(row_rect.right() - 34.0, row_rect.center().y),
+                    Align2::RIGHT_CENTER,
+                    if theme.is_dark() {
+                        crate::i18n::tr("Dark")
+                    } else {
+                        crate::i18n::tr("Light")
+                    },
+                    FontId::proportional(11.5),
+                    p.on_surface_variant,
+                );
+                if selected_row {
+                    paint_icon(
+                        &row_painter,
+                        Rect::from_center_size(
+                            Pos2::new(row_rect.right() - 18.0, row_rect.center().y),
+                            Vec2::splat(14.0),
+                        ),
+                        Icon::Check,
+                        p.primary,
+                        2.0,
+                    );
+                }
+                row_response.widget_info(|| WidgetInfo::labeled(Role::Button, true, theme.label()));
+                if row_response.clicked() {
+                    crate::sounds::play_tap();
+                    chosen = Some(theme);
+                    ui.close();
+                }
+            }
+        });
+    chosen
 }
 
 #[derive(Clone, Copy)]

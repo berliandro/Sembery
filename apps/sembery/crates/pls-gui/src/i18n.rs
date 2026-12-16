@@ -202,6 +202,595 @@ pub fn tr(en: &'static str) -> &'static str {
         "Messages" => "Pesan",
         "Show indicators" => "Tampilkan indikator",
         "Hide indicators" => "Sembunyikan indikator",
+        "A construct needs at least one indicator." => {
+            "Konstruk memerlukan setidaknya satu indikator."
+        }
+        "Add construct" => "Tambah konstruk",
+        "Align selected elements" => "Sejajarkan elemen terpilih",
+        "All columns are already used." => "Semua kolom sudah digunakan.",
+        "Alpha" => "Alfa",
+        "Also run CB-SEM bootstrap" => "Jalankan juga bootstrap CB-SEM",
+        "Also run PLSc bootstrap" => "Jalankan juga bootstrap PLSc",
+        "Also run bootstrap" => "Jalankan juga bootstrap",
+        "Also run bootstrap MGA" => "Jalankan juga bootstrap MGA",
+        "Also run regression bootstrap" => "Jalankan juga bootstrap regresi",
+        "Binary logistic regression with Wald tests and AUC." => {
+            "Regresi logistik biner dengan uji Wald dan AUC."
+        }
+        "Binary outcome" => "Luaran biner",
+        "Blindfolding Q²" => "Blindfolding Q²",
+        "Bootstrap multigroup comparison of CB-SEM path coefficients." => {
+            "Perbandingan multigrup bootstrap koefisien jalur CB-SEM."
+        }
+        "Bootstrap samples" => "Sampel bootstrap",
+        "Bootstrapping" => "Bootstrap",
+        "Bottom" => "Bawah",
+        "CB-SEM" => "CB-SEM",
+        "CB-SEM MGA" => "MGA CB-SEM",
+        "CB-SEM invariance" => "Invarian CB-SEM",
+        "CB-SEM model comparison" => "Perbandingan model CB-SEM",
+        "CFA" => "CFA",
+        "CTA-PLS" => "CTA-PLS",
+        "CVPAT" => "CVPAT",
+        "CVPAT loss comparison, AIC/BIC and Akaike weights with a second project." => {
+            "Perbandingan kerugian CVPAT, AIC/BIC, dan bobot Akaike dengan proyek kedua."
+        }
+        "CVPAT model comparison" => "Perbandingan model CVPAT",
+        "Cause column" => "Kolom sebab",
+        "Ceiling line" => "Garis batas atas",
+        "Choose a group column" => "Pilih kolom grup",
+        "Choose a weight column" => "Pilih kolom bobot",
+        "Choose an outcome column" => "Pilih kolom luaran",
+        "Choose an outcome construct" => "Pilih konstruk luaran",
+        "Choose file..." => "Pilih berkas...",
+        "Choose the second project file (project.json)" => {
+            "Pilih berkas proyek kedua (project.json)"
+        }
+        "Choose the second-stage ModelSpec JSON file" => "Pilih berkas ModelSpec JSON tahap kedua",
+        "Click the source construct (Esc cancels)" => "Klik konstruk sumber (Esc membatalkan)",
+        "Click to select the affected element" => "Klik untuk memilih elemen yang terdampak",
+        "Comma-separated pairs. Leave empty for a standard CFA/CB-SEM measurement model." => {
+            "Pasangan dipisahkan koma. Kosongkan untuk model pengukuran CFA/CB-SEM standar."
+        }
+        "Compare PLS prediction loss with the linear-model benchmark." => {
+            "Bandingkan kerugian prediksi PLS dengan pembanding model linear."
+        }
+        "Component-based SEM with alternating least squares and model fit." => {
+            "SEM berbasis komponen dengan kuadrat terkecil bergantian dan kecocokan model."
+        }
+        "Components (0 = all)" => "Komponen (0 = semua)",
+        "Configural, compositional and scalar measurement invariance between two groups." => {
+            "Invarian pengukuran konfigural, komposisional, dan skalar antara dua grup."
+        }
+        "Configural, metric, scalar and strict measurement invariance tests." => {
+            "Uji invarian pengukuran konfigural, metrik, skalar, dan ketat."
+        }
+        "Confirmatory factor analysis with freely correlated factors." => {
+            "Analisis faktor konfirmatori dengan faktor bebas berkorelasi."
+        }
+        "Construct name" => "Nama konstruk",
+        "Construct name cannot be empty." => "Nama konstruk tidak boleh kosong.",
+        "Controls" => "Kontrol",
+        "Copy" => "Salin",
+        "Core PLS & validity" => "PLS inti & validitas",
+        "Correct reflective construct correlations for measurement error." => {
+            "Koreksi korelasi konstruk reflektif terhadap galat pengukuran."
+        }
+        "Correlated residuals (a=b)" => "Residual berkorelasi (a=b)",
+        "Cronbach alpha" => "Alpha Cronbach",
+        "Cross-loadings (indicator=construct)" => "Muatan silang (indikator=konstruk)",
+        "Delete selected" => "Hapus terpilih",
+        "Direct, total and specific indirect effects with bootstrap intervals." => {
+            "Efek langsung, total, dan tidak langsung spesifik dengan interval bootstrap."
+        }
+        "Drag any selected construct to move the group, or use the actions below." => {
+            "Seret salah satu konstruk terpilih untuk memindahkan grup, atau gunakan aksi di bawah."
+        }
+        "Drag constructs to rearrange them; positions are saved with the project." => {
+            "Seret konstruk untuk mengatur ulang tata letaknya; posisi tersimpan bersama proyek."
+        }
+        "Endogenous predictor" => "Prediktor endogen",
+        "Endogenous predictors (copula terms)" => "Prediktor endogen (suku kopula)",
+        "Estimate 1..segments and select by BIC/AIC" => {
+            "Estimasi 1..segmen dan pilih berdasarkan BIC/AIC"
+        }
+        "Estimate construct scores, weights, loadings, reliability and path coefficients." => {
+            "Estimasi skor konstruk, bobot, muatan, reliabilitas, dan koefisien jalur."
+        }
+        "Estimators & CB-SEM" => "Estimator & CB-SEM",
+        "Expected path coefficient" => "Koefisien jalur yang diharapkan",
+        "FIMIX-PLS" => "FIMIX-PLS",
+        "Fit canvas (F)" => "Sesuaikan kanvas (F)",
+        "Folds" => "Lipatan",
+        "From construct" => "Dari konstruk",
+        "GSCA" => "GSCA",
+        "Gaussian copula PLS" => "PLS kopula Gaussian",
+        "Gaussian copula control-function correction for regression." => {
+            "Koreksi fungsi kontrol kopula Gaussian untuk regresi."
+        }
+        "Gaussian copula regression" => "Regresi kopula Gaussian",
+        "Gaussian copula term on a structural path of the PLS model." => {
+            "Suku kopula Gaussian pada jalur struktural model PLS."
+        }
+        "Group A value" => "Nilai Grup A",
+        "Group B value" => "Nilai Grup B",
+        "Group column" => "Kolom grup",
+        "Groups" => "Grup",
+        "Heterogeneity" => "Heterogenitas",
+        "Higher-order (two-stage)" => "Orde tinggi (dua tahap)",
+        "Higher-order construct name" => "Nama konstruk orde tinggi",
+        "IPMA" => "IPMA",
+        "Ignore control variables" => "Abaikan variabel kontrol",
+        "Include strict invariance (equal error variances)" => {
+            "Sertakan invarian ketat (varian galat sama)"
+        }
+        "Indicators form the construct; weights come from a multiple regression on the inner proxy." => {
+            "Indikator membentuk konstruk; bobot berasal dari regresi berganda pada proksi dalam."
+        }
+        "Indicators of the higher-order construct (first-stage constructs)" => {
+            "Indikator konstruk orde tinggi (konstruk tahap pertama)"
+        }
+        "Indicators reflect the construct; weights come from their covariances with the inner proxy." => {
+            "Indikator merefleksikan konstruk; bobot berasal dari kovariansnya dengan proksi dalam."
+        }
+        "Inverse-square-root minimum sample size." => {
+            "Ukuran sampel minimum akar kuadrat terbalik."
+        }
+        "Latent-class segmentation of the structural model with information criteria." => {
+            "Segmentasi kelas laten model struktural dengan kriteria informasi."
+        }
+        "Left" => "Kiri",
+        "Likelihood-ratio, AIC and BIC comparison with a second project." => {
+            "Perbandingan rasio kemungkinan, AIC, dan BIC dengan proyek kedua."
+        }
+        "Linear regression" => "Regresi linear",
+        "Load second-stage ModelSpec from a JSON file" => {
+            "Muat ModelSpec tahap kedua dari berkas JSON"
+        }
+        "Logistic regression" => "Regresi logistik",
+        "MGA" => "MGA",
+        "MICOM" => "MICOM",
+        "Map total effects (importance) against rescaled indicator performance." => {
+            "Petakan efek total (kepentingan) terhadap kinerja indikator yang diskalakan ulang."
+        }
+        "Max segments" => "Segmen maksimum",
+        "Maximum-likelihood covariance-based SEM." => {
+            "SEM berbasis kovarians dengan kemungkinan maksimum."
+        }
+        "Mediation (PLS)" => "Mediasi (PLS)",
+        "Mediator constructs" => "Konstruk mediator",
+        "Mediators" => "Mediator",
+        "Model at a glance" => "Ringkasan model",
+        "Moderation" => "Moderasi",
+        "Moderator" => "Moderator",
+        "NCA" => "NCA",
+        "Necessary condition analysis with CE-FDH, CR-FDH or CR-LP ceiling lines." => {
+            "Analisis kondisi perlu dengan garis batas atas CE-FDH, CR-FDH, atau CR-LP."
+        }
+        "No indicators yet. Add at least one column below." => {
+            "Belum ada indikator. Tambahkan setidaknya satu kolom di bawah."
+        }
+        "No model loaded" => "Model belum dimuat",
+        "OLS regression with optional bootstrap inference." => {
+            "Regresi OLS dengan inferensi bootstrap opsional."
+        }
+        "Omission distance" => "Jarak penghilangan",
+        "Omission-based cross-validation giving communality and redundancy Q²." => {
+            "Validasi silang berbasis penghilangan yang menghasilkan Q² komunalitas dan redundansi."
+        }
+        "One-step regression path analysis with bootstrap indirect effects." => {
+            "Analisis jalur regresi satu langkah dengan efek tidak langsung bootstrap."
+        }
+        "Open a project to draw its constructs, indicators and structural paths." => {
+            "Buka proyek untuk menggambar konstruk, indikator, dan jalur strukturalnya."
+        }
+        "Open a project to run PLS-SEM analyses." => {
+            "Buka proyek untuk menjalankan analisis PLS-SEM."
+        }
+        "Open a project to view its saved results, or run an analysis to create them." => {
+            "Buka proyek untuk melihat hasil tersimpannya, atau jalankan analisis untuk membuatnya."
+        }
+        "Ordinal PLS" => "PLS ordinal",
+        "Out-of-sample indicator prediction with PLS and linear-model benchmarks." => {
+            "Prediksi indikator di luar sampel dengan pembanding PLS dan model linear."
+        }
+        "Outcome" => "Luaran",
+        "Outcome column" => "Kolom luaran",
+        "Outcome construct" => "Konstruk luaran",
+        "PCA" => "PCA",
+        "PLS on polychoric and polyserial correlations." => {
+            "PLS pada korelasi polikorik dan poliserial."
+        }
+        "PLS with sampling weights (WPLS)." => "PLS dengan bobot sampling (WPLS).",
+        "PLS-POS" => "PLS-POS",
+        "PLS-SEM algorithm" => "Algoritma PLS-SEM",
+        "PLS-SEM results" => "Hasil PLS-SEM",
+        "PLSc" => "PLSc",
+        "PLSpredict" => "PLSpredict",
+        "PROCESS path analysis" => "Analisis jalur PROCESS",
+        "Path coefficients are estimated by the PLS algorithm. Select a construct on the canvas to edit its indicators or measurement mode." => {
+            "Koefisien jalur diestimasi oleh algoritma PLS. Pilih konstruk di kanvas untuk menyunting indikator atau mode pengukurannya."
+        }
+        "Performance scale" => "Skala kinerja",
+        "Permutations" => "Permutasi",
+        "Pick an analysis, fill in its parameters and run it. Results are saved beside the project and open in Results." => {
+            "Pilih analisis, isi parameternya, lalu jalankan. Hasil disimpan di samping proyek dan dibuka di Hasil."
+        }
+        "Power" => "Daya uji",
+        "Prediction-oriented deterministic segmentation of observations." => {
+            "Segmentasi deterministik observasi yang berorientasi prediksi."
+        }
+        "Predictor" => "Prediktor",
+        "Predictors" => "Prediktor",
+        "Principal component analysis of the observed variables." => {
+            "Analisis komponen utama variabel observasi."
+        }
+        "Recalculate the PLS model automatically after model edits" => {
+            "Hitung ulang model PLS secara otomatis setelah penyuntingan model"
+        }
+        "Redo (Ctrl+Y)" => "Ulangi (Ctrl+Y)",
+        "Regression, PROCESS & NCA" => "Regresi, PROCESS & NCA",
+        "Remove indicator" => "Hapus indikator",
+        "Repetitions" => "Pengulangan",
+        "Resample observations for standard errors, confidence intervals and p-values of paths, weights, loadings, reliability, HTMT and R²." => {
+            "Resampel observasi untuk galat standar, interval kepercayaan, dan nilai p pada jalur, bobot, muatan, reliabilitas, HTMT, dan R²."
+        }
+        "Right" => "Kanan",
+        "Run the PLS algorithm to estimate the model, or open the analysis launcher for the full SmartPLS family." => {
+            "Jalankan algoritma PLS untuk mengestimasi model, atau buka peluncur analisis untuk seluruh keluarga SmartPLS."
+        }
+        "Sample size / power" => "Ukuran sampel / daya uji",
+        "Scale maximum" => "Maksimum skala",
+        "Scale minimum" => "Minimum skala",
+        "Second project" => "Proyek kedua",
+        "Second stage: one higher-order construct (reflective) predicting a single-indicator outcome construct." => {
+            "Tahap kedua: satu konstruk orde tinggi (reflektif) yang memprediksi konstruk luaran berindikator tunggal."
+        }
+        "Second-stage ModelSpec JSON" => "ModelSpec JSON tahap kedua",
+        "Seed" => "Benih acak",
+        "Segments" => "Segmen",
+        "Selected FIMIX model is missing" => "Model FIMIX terpilih tidak ditemukan",
+        "Sembery project" => "Proyek Sembery",
+        "Show or hide indicator labels on the canvas" => {
+            "Tampilkan atau sembunyikan label indikator di kanvas"
+        }
+        "Significance level" => "Tingkat signifikansi",
+        "Snap dragged constructs to the 30px grid (toggle in Preferences)" => {
+            "Magnetkan konstruk yang digeser ke kisi 30px (aktifkan di Preferensi)"
+        }
+        "Standardise variables" => "Standarkan variabel",
+        "Target construct" => "Konstruk target",
+        "Test group differences in path coefficients (parametric, permutation and optional bootstrap)." => {
+            "Uji perbedaan grup pada koefisien jalur (parametrik, permutasi, dan bootstrap opsional)."
+        }
+        "Tetrad test for reflective versus formative measurement." => {
+            "Uji tetrad untuk pengukuran reflektif versus formatif."
+        }
+        "The file lists constructs and paths; first-stage construct names are used as indicators." => {
+            "Berkas ini mencantumkan konstruk dan jalur; nama konstruk tahap pertama digunakan sebagai indikator."
+        }
+        "The higher-order construct name must differ from its indicators" => {
+            "Nama konstruk orde tinggi harus berbeda dari indikatornya"
+        }
+        "The higher-order construct name must differ from the outcome construct" => {
+            "Nama konstruk orde tinggi harus berbeda dari konstruk luaran"
+        }
+        "The outcome construct cannot also be an indicator of the higher-order construct" => {
+            "Konstruk luaran tidak boleh sekaligus menjadi indikator konstruk orde tinggi"
+        }
+        "To construct" => "Ke konstruk",
+        "Top" => "Atas",
+        "Two-stage higher-order model: first-stage construct scores become indicators of a second-stage model built from the form or loaded from a ModelSpec JSON file." => {
+            "Model orde tinggi dua tahap: skor konstruk tahap pertama menjadi indikator model tahap kedua yang dibangun dari formulir atau dimuat dari berkas ModelSpec JSON."
+        }
+        "Two-stage interaction term with simple slopes." => {
+            "Suku interaksi dua tahap dengan kemiringan sederhana."
+        }
+        "Two-tailed test" => "Uji dua sisi",
+        "Type a name for the higher-order construct" => "Ketik nama untuk konstruk orde tinggi",
+        "Type a name for the new construct first." => {
+            "Ketik nama untuk konstruk baru terlebih dahulu."
+        }
+        "Undo (Ctrl+Z)" => "Urungkan (Ctrl+Z)",
+        "Use raw covariance matrix (unstandardised)" => {
+            "Gunakan matriks kovarians mentah (tidak terstandardisasi)"
+        }
+        "Use theoretical min and max" => "Gunakan min dan maks teoretis",
+        "Uses the project weighting scheme and convergence settings." => {
+            "Menggunakan skema pembobotan dan pengaturan konvergensi proyek."
+        }
+        "Utilities & comparison" => "Utilitas & perbandingan",
+        "Weight R² by group size" => "Bobot R² berdasarkan ukuran grup",
+        "Weight column" => "Kolom bobot",
+        "Weighted PLS" => "PLS berbobot",
+        "Writes" => "Menulis",
+        "Zoom in (+)" => "Perbesar (+)",
+        "Zoom out (-)" => "Perkecil (-)",
+        "path to second_stage_model.json" => "jalur ke second_stage_model.json",
+        "path to the other project.json" => "jalur ke project.json lainnya",
+        "Settings" => "Pengaturan",
+        "Appearance" => "Tampilan",
+        "Motion" => "Gerakan",
+        "Sound" => "Suara",
+        "Editor & data" => "Editor & data",
+        "Shortcuts" => "Pintasan",
+        "About" => "Tentang",
+        "About & updates" => "Tentang & pembaruan",
+        "Theme, zoom, text size and contrast. Everything applies instantly." => {
+            "Tema, zoom, ukuran teks, dan kontras. Semuanya langsung diterapkan."
+        }
+        "Animation level, intensity and speed. Keep motion light or turn it off." => {
+            "Tingkat animasi, intensitas, dan kecepatan. Jaga gerakan tetap ringan atau matikan."
+        }
+        "Optional UI clips for taps, success, notifications and errors." => {
+            "Klip UI opsional untuk ketukan, sukses, notifikasi, dan galat."
+        }
+        "Interface language and how untranslated text falls back." => {
+            "Bahasa antarmuka dan cara teks yang belum diterjemahkan kembali ke bawaan."
+        }
+        "Canvas guides and data table defaults." => "Panduan kanvas dan bawaan tabel data.",
+        "Window memory, autosave, startup and recent projects." => {
+            "Ingatan jendela, simpan otomatis, awal mulai, dan proyek terbaru."
+        }
+        "Every shortcut in one place." => "Semua pintasan di satu tempat.",
+        "Version, updates, links and local-only diagnostics." => {
+            "Versi, pembaruan, tautan, dan diagnostik lokal saja."
+        }
+        "Changes save automatically" => "Perubahan tersimpan otomatis",
+        "Close settings" => "Tutup pengaturan",
+        "Choose a colour palette with its sample swatches. Applies instantly." => {
+            "Pilih palet warna dengan contoh warnanya. Langsung diterapkan."
+        }
+        "Matte theme with a procedural grain painted in code." => {
+            "Tema matte dengan tekstur butir prosedural yang digambar lewat kode."
+        }
+        "Dark palette tuned for long analysis sessions." => {
+            "Palet gelap yang nyaman untuk sesi analisis panjang."
+        }
+        "Light palette with clear contrast for long sessions." => {
+            "Palet terang dengan kontras jelas untuk sesi panjang."
+        }
+        "Zoom & text" => "Zoom & teks",
+        "Follows the Windows display scale on each monitor automatically. Interface zoom multiplies it." => {
+            "Mengikuti skala tampilan Windows di setiap monitor secara otomatis. Zoom antarmuka mengalikannya."
+        }
+        "Display scale" => "Skala tampilan",
+        "Effective scale" => "Skala efektif",
+        "Interface zoom" => "Zoom antarmuka",
+        "Text size" => "Ukuran teks",
+        "Reset zoom" => "Atur ulang zoom",
+        "Reset text size" => "Atur ulang ukuran teks",
+        "Contrast" => "Kontras",
+        "Strengthens borders, text and shadows for every theme." => {
+            "Memperkuat batas, teks, dan bayangan pada setiap tema."
+        }
+        "Animation level" => "Tingkat animasi",
+        "Controls motion across the app. Dialogs animate both opening and closing at every level except Off." => {
+            "Mengatur gerakan di seluruh aplikasi. Dialog beranimasi saat terbuka dan tertutup pada semua tingkat kecuali Mati."
+        }
+        "Off" => "Mati",
+        "Minimal" => "Minimal",
+        "Balanced" => "Seimbang",
+        "Dynamic" => "Dinamis",
+        "Exaggerated" => "Maksimal",
+        "No motion at all. Also honours reduce-motion preferences." => {
+            "Tanpa gerakan sama sekali. Menghormati preferensi kurangi gerakan."
+        }
+        "Quick 50-100 ms fades only; no sliding, scaling or theme sweep." => {
+            "Hanya pudar cepat 50–100 md; tanpa geser, skala, atau sapuan tema."
+        }
+        "The default: short fades and slides for buttons, views and dialogs, opening and closing." => {
+            "Bawaan: pudar dan geser singkat untuk tombol, tampilan, dan dialog, saat terbuka maupun tertutup."
+        }
+        "Springier feedback, slightly longer transitions and more pronounced dialog motion." => {
+            "Umpan balik lebih pegas, transisi sedikit lebih lama, dan gerakan dialog lebih tegas."
+        }
+        "Everything in Dynamic plus stronger feedback and the flipping-tile theme transition." => {
+            "Semua di Dinamis ditambah umpan balik lebih kuat dan transisi tema ubin terbalik."
+        }
+        "Intensity & speed" => "Intensitas & kecepatan",
+        "Fine-tune how far things move and how fast transitions play." => {
+            "Atur seberapa jauh elemen bergerak dan seberapa cepat transisi berjalan."
+        }
+        "Intensity" => "Intensitas",
+        "Speed" => "Kecepatan",
+        "Reset motion" => "Atur ulang gerakan",
+        "Flip-tile theme transition is active." => "Transisi tema ubin terbalik aktif.",
+        "Animation level details" => "Rincian tingkat animasi",
+        "Off by default. Plays short bundled UI clips for taps, success, notifications and errors." => {
+            "Mati secara bawaan. Memutar klip UI singkat bawaan untuk ketukan, sukses, notifikasi, dan galat."
+        }
+        "Enable sound notifications" => "Aktifkan notifikasi suara",
+        "Preview sounds" => "Pratinjau suara",
+        "Plays even while notifications are off so you can audition each clip." => {
+            "Tetap berbunyi meski notifikasi mati agar Anda dapat mencoba setiap klip."
+        }
+        "Play" => "Putar",
+        "Tap" => "Ketuk",
+        "Success" => "Sukses",
+        "Notify" => "Notifikasi",
+        "Error" => "Galat",
+        "Button, chip and navigation clicks" => "Klik tombol, chip, dan navigasi",
+        "Saved, copied or completed action" => "Aksi tersimpan, tersalin, atau selesai",
+        "Neutral information and hints" => "Informasi netral dan petunjuk",
+        "Validation or action failed" => "Validasi atau aksi gagal",
+        "Clips: Kenney Interface Sounds (CC0 1.0), bundled in the app. No attribution required." => {
+            "Klip: Kenney Interface Sounds (CC0 1.0), disertakan di aplikasi. Tanpa atribusi."
+        }
+        "Interface language" => "Bahasa antarmuka",
+        "Applies immediately. Technical terms and some long descriptions fall back to English." => {
+            "Langsung diterapkan. Istilah teknis dan sebagian deskripsi panjang kembali ke bahasa Inggris."
+        }
+        "Statistical notation (PLS-SEM, AVE, HTMT, R², p) stays in standard form in every language." => {
+            "Notasi statistik (PLS-SEM, AVE, HTMT, R², p) tetap dalam bentuk standar di semua bahasa."
+        }
+        "Model canvas" => "Kanvas model",
+        "Layout aids for the free-form path model editor." => {
+            "Alat bantu tata letak untuk editor model jalur bebas."
+        }
+        "Snap constructs to the 30 px grid" => "Tempelkan konstruk ke kisi 30 px",
+        "Show the canvas dot grid" => "Tampilkan kisi titik kanvas",
+        "Data table" => "Tabel data",
+        "Rows shown per page in the Data view. Filtering, sorting and summaries follow this setting." => {
+            "Baris per halaman di tampilan Data. Penyaringan, pengurutan, dan ringkasan mengikuti pengaturan ini."
+        }
+        "rows per page" => "baris per halaman",
+        "Window" => "Jendela",
+        "Remembers size, position and maximized state. Restored positions are checked against connected monitors." => {
+            "Mengingat ukuran, posisi, dan status maksimalkan. Posisi yang dipulihkan diperiksa terhadap monitor yang terhubung."
+        }
+        "Restore window size and position on launch" => {
+            "Pulihkan ukuran dan posisi jendela saat diluncurkan"
+        }
+        "Startup & saving" => "Mulai & menyimpan",
+        "Autosave writes model changes to an already-saved project after a short pause." => {
+            "Simpan otomatis menulis perubahan model ke proyek yang sudah tersimpan setelah jeda singkat."
+        }
+        "Autosave changes to saved projects" => "Simpan otomatis perubahan pada proyek tersimpan",
+        "Reopen the most recent project on launch" => {
+            "Buka kembali proyek terbaru saat diluncurkan"
+        }
+        "Shown on the Overview screen and used by the reopen option." => {
+            "Ditampilkan di layar Ikhtisar dan dipakai opsi buka kembali."
+        }
+        "recent projects saved" => "proyek terbaru tersimpan",
+        "Clear recent projects" => "Hapus proyek terbaru",
+        "Press F1 anywhere to open this reference as a dialog." => {
+            "Tekan F1 di mana saja untuk membuka referensi ini sebagai dialog."
+        }
+        "Work faster on the canvas and across the workspace." => {
+            "Bekerja lebih cepat di kanvas dan seluruh ruang kerja."
+        }
+        "General" => "Umum",
+        "Open Settings" => "Buka Pengaturan",
+        "Switch views" => "Ganti tampilan",
+        "Interface zoom in / out / reset" => "Zoom antarmuka perbesar / perkecil / atur ulang",
+        "Toggle fullscreen" => "Alihkan layar penuh",
+        "Show or hide keyboard shortcuts" => "Tampilkan atau sembunyikan pintasan papan ketik",
+        "Cancel action or close dialog" => "Batalkan aksi atau tutup dialog",
+        "Run PLS algorithm" => "Jalankan algoritma PLS",
+        "Undo" => "Urungkan",
+        "Redo" => "Ulangi",
+        "Copy / paste selected constructs" => "Salin / tempel konstruk terpilih",
+        "Select all constructs" => "Pilih semua konstruk",
+        "Delete selected construct(s) or path" => "Hapus konstruk atau jalur terpilih",
+        "Rename selected construct" => "Ubah nama konstruk terpilih",
+        "Canvas zoom in / out / fit" => "Zoom kanvas perbesar / perkecil / pas",
+        "Fit canvas" => "Paskan kanvas",
+        "Zoom canvas at pointer" => "Zoom kanvas di posisi penunjuk",
+        "Pan canvas" => "Geser kanvas",
+        "Box select constructs" => "Pilih konstruk dengan kotak",
+        "Add construct at pointer" => "Tambah konstruk di posisi penunjuk",
+        "Nudge selected constructs" => "Geser konstruk terpilih sedikit",
+        "Save project" => "Simpan proyek",
+        "Save project as" => "Simpan proyek sebagai",
+        "Clean-room PLS-SEM desktop workspace · MIT OR Apache-2.0" => {
+            "Ruang kerja PLS-SEM clean-room · MIT OR Apache-2.0"
+        }
+        "Updates" => "Pembaruan",
+        "Checks the public GitHub Releases page. No account, identifiers or telemetry are sent." => {
+            "Memeriksa halaman GitHub Releases publik. Tidak ada akun, pengenal, atau telemetri yang dikirim."
+        }
+        "Check for updates automatically" => "Periksa pembaruan secara otomatis",
+        "Not checked yet." => "Belum diperiksa.",
+        "Checking GitHub Releases…" => "Memeriksa GitHub Releases…",
+        "You are up to date on" => "Anda menggunakan versi terbaru",
+        "Update available:" => "Pembaruan tersedia:",
+        "— you have" => "— Anda memiliki",
+        "Open release page" => "Buka halaman rilis",
+        "Update check failed:" => "Pemeriksaan pembaruan gagal:",
+        "Check now" => "Periksa sekarang",
+        "Last checked:" => "Terakhir diperiksa:",
+        "GitHub repository" => "Repositori GitHub",
+        "Report an issue" => "Laporkan masalah",
+        "Diagnostics" => "Diagnostik",
+        "Local log and environment summary for troubleshooting. Nothing leaves this PC unless you copy it." => {
+            "Log lokal dan ringkasan lingkungan untuk pemecahan masalah. Tidak ada yang keluar dari PC ini kecuali Anda menyalinnya."
+        }
+        "Environment" => "Lingkungan",
+        "OS" => "OS",
+        "Zoom" => "Zoom",
+        "Config file" => "Berkas konfigurasi",
+        "Log file" => "Berkas log",
+        "Copy diagnostics" => "Salin diagnostik",
+        "Open log file" => "Buka berkas log",
+        "Open config folder" => "Buka folder konfigurasi",
+        "Recent log" => "Log terbaru",
+        "UI sounds: Kenney Interface Sounds, CC0 1.0. License: MIT OR Apache-2.0." => {
+            "Suara UI: Kenney Interface Sounds, CC0 1.0. Lisensi: MIT OR Apache-2.0."
+        }
+        "Confirm reset" => "Konfirmasi atur ulang",
+        "Reset all settings" => "Atur ulang semua pengaturan",
+        "Click again within 4 s to confirm." => "Klik lagi dalam 4 dtk untuk konfirmasi.",
+        "Settings reset to defaults." => "Pengaturan dikembalikan ke bawaan.",
+        "Recent projects cleared." => "Proyek terbaru dihapus.",
+        "Diagnostics copied to the clipboard." => "Diagnostik disalin ke papan klip.",
+        "Capture the current Model canvas as a clean image." => {
+            "Ambil kanvas Model saat ini sebagai gambar bersih."
+        }
+        "Plain white background without the canvas dot grid." => {
+            "Latar belakang putih polos tanpa kisi titik kanvas."
+        }
+        "File changed on disk" => "Berkas berubah di disk",
+        "was changed by another program since it was opened." => {
+            "diubah oleh program lain sejak dibuka."
+        }
+        "Choose whether to overwrite the external changes, reload the file from disk, or cancel saving." => {
+            "Pilih apakah akan menimpa perubahan eksternal, memuat ulang berkas dari disk, atau membatalkan penyimpanan."
+        }
+        "Overwrite disk" => "Timpa di disk",
+        "Reload from disk" => "Muat ulang dari disk",
+        "Cancel" => "Batal",
+        "Reloaded project from disk." => "Proyek dimuat ulang dari disk.",
+        "Save cancelled. The file on disk was not changed." => {
+            "Penyimpanan dibatalkan. Berkas di disk tidak berubah."
+        }
+        "This project" => "Proyek ini",
+        "has unsaved changes. Save before closing?" => {
+            "memiliki perubahan yang belum tersimpan. Simpan sebelum menutup?"
+        }
+        "If you discard, the last saved version on disk is kept." => {
+            "Jika dibuang, versi terakhir yang tersimpan di disk dipertahankan."
+        }
+        "Save & close" => "Simpan & tutup",
+        "Discard & close" => "Buang & tutup",
+        "Drop to open" => "Jatuhkan untuk membuka",
+        "project.json, CSV, TXT, Excel or SPSS data file" => {
+            "berkas project.json, CSV, TXT, Excel, atau SPSS"
+        }
+        "Dismiss message" => "Tutup pesan",
+        "Run the PLS-SEM algorithm (Ctrl+Enter)" => "Jalankan algoritma PLS-SEM (Ctrl+Enter)",
+        "Save project (Ctrl+S)" => "Simpan proyek (Ctrl+S)",
+        "Open project (Ctrl+O)" => "Buka proyek (Ctrl+O)",
+        "Open Settings (Ctrl+,)" => "Buka Pengaturan (Ctrl+,)",
+        "Keyboard shortcuts (F1)" => "Pintasan papan ketik (F1)",
+        "Open Settings → About & updates" => "Buka Pengaturan → Tentang & pembaruan",
+        "Open a project.json to load data, model and saved results." => {
+            "Buka project.json untuk memuat data, model, dan hasil tersimpan."
+        }
+        "Dark" => "Gelap",
+        "Light" => "Terang",
+        "None" => "Tidak ada",
+        "No rows match the current filter." => "Tidak ada baris yang cocok dengan filter saat ini.",
+        "No saved analyses yet. Run PLS or any analysis first." => {
+            "Belum ada analisis tersimpan. Jalankan PLS atau analisis lain terlebih dahulu."
+        }
+        "Constructs on the canvas and their structural relationships." => {
+            "Konstruk di kanvas dan hubungan strukturalnya."
+        }
+        "No structural paths yet. Open Model to connect constructs." => {
+            "Belum ada jalur struktural. Buka Model untuk menghubungkan konstruk."
+        }
+        "FROM" => "DARI",
+        "TO" => "KE",
+        "PATH" => "JALUR",
+        "Jump back into any result that was saved for this project." => {
+            "Kembali ke hasil apa pun yang tersimpan untuk proyek ini."
+        }
+        "Nothing saved yet. Run PLS or open the analysis launcher." => {
+            "Belum ada yang tersimpan. Jalankan PLS atau buka peluncur analisis."
+        }
+        "Interface zoom (Ctrl+= / Ctrl+- / Ctrl+0)" => "Zoom antarmuka (Ctrl+= / Ctrl+- / Ctrl+0)",
         _ => en,
     }
 }

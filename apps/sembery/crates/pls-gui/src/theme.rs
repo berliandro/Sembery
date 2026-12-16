@@ -71,14 +71,6 @@ impl ThemeSet {
         )
     }
 
-    pub fn next(self) -> Self {
-        let index = Self::ALL
-            .iter()
-            .position(|theme| *theme == self)
-            .unwrap_or(0);
-        Self::ALL[(index + 1) % Self::ALL.len()]
-    }
-
     pub fn palette(self, high_contrast: bool) -> Palette {
         let palette = match self {
             ThemeSet::Classic => Palette::classic(),

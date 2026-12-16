@@ -1,28 +1,34 @@
 # Releasing the Sembery app
 
-The application workspace (`apps/sembery/`) is set up to ship prebuilt Windows binaries through GitHub Releases. Nothing has been pushed or released yet; these are the steps once the owner has chosen the GitHub repository.
+The application workspace (`apps/sembery/`) ships prebuilt Windows binaries through GitHub Releases. v1.0.0, v1.1.0 and v1.2.0 have been released through the tag-triggered workflow. Current workspace version: 1.2.0 (`apps/sembery/Cargo.toml`, `[workspace.package] version`; the crates inherit it), with release notes in `apps/sembery/CHANGELOG.md`.
 
 ## What is already in place
 
 - `apps/sembery/LICENSE-MIT` and `apps/sembery/LICENSE-APACHE` (dual licence, matching `license = "MIT OR Apache-2.0"` in the Cargo manifests).
 - `.github/workflows/ci.yml`: `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked` on `windows-latest`.
-- `.github/workflows/release.yml`: triggered by a `v*` tag. It builds `cargo build --release --locked -p pls-cli -p pls-gui`, zips `sembery.exe`, `sembery-gui.exe`, the README and licences, writes `SHA256SUMS.txt` and publishes a GitHub Release with generated notes.
+- `.github/workflows/release.yml`: triggered by a `v*` tag. It builds `cargo build --release --locked -p pls-cli -p pls-gui` and packages `sembery-<tag>-windows-x86_64.zip` containing:
+  - `sembery.exe` and `sembery-gui.exe`
+  - `README.md`, `CHANGELOG.md`, `LICENSE-MIT`, `LICENSE-APACHE`
+  - `SOUND-CREDITS.md` (the GUI sound credits, copied from `crates/pls-gui/assets/sounds/CREDITS.md`)
+  - `examples/corporate_reputation/`
 
-## Cutting a release
+  It also writes `SHA256SUMS.txt` and publishes a GitHub Release with generated notes.
+
+## Cutting a release (v1.2.0)
 
 1. Make sure CI is green on the commit you want to release.
-2. Update the version in `apps/sembery/Cargo.toml` (`[workspace.package] version`) if needed; the crates inherit it.
+2. Confirm the version in `apps/sembery/Cargo.toml` (`[workspace.package] version`) is `1.2.0` and `apps/sembery/CHANGELOG.md` has the 1.2.0 notes.
 3. Commit, then tag and push the tag:
 
    ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag v1.2.0
+   git push origin v1.2.0
    ```
 
-4. Watch the **Release** workflow. The release page gets `sembery-v0.1.0-windows-x86_64.zip` and `SHA256SUMS.txt`.
-5. Download the zip yourself, check the SHA-256 hash, and run both executables from a clean folder before telling the friend.
+4. Watch the **Release** workflow. The release page gets `sembery-v1.2.0-windows-x86_64.zip` and `SHA256SUMS.txt`.
+5. Verify the release before announcing it: download the zip to a clean folder and check its SHA-256 against `SHA256SUMS.txt` (for example `Get-FileHash -Algorithm SHA256 sembery-v1.2.0-windows-x86_64.zip` in PowerShell; compare the lower-case hash). Confirm the zip contains both executables, `CHANGELOG.md`, `SOUND-CREDITS.md`, `README.md`, both licences and the example. Run `sembery.exe --help`, `sembery-gui.exe --version` and `sembery-gui.exe --help`, then launch the GUI on the bundled example and check version 1.2.0 in Settings > About & updates and that no console window appears.
 
-The workflow file has not run on GitHub yet (there is no remote for this workspace at the time of writing), so treat the first tag as a dry run.
+Workflow status: the release workflow has run successfully for v1.0.0, v1.1.0 and v1.2.0. Since v1.2.0 the workflow also packages `CHANGELOG.md` and `SOUND-CREDITS.md` in the zip.
 
 ## GitHub limits and visibility caveats (verified 2026-12-16)
 
@@ -30,4 +36,5 @@ The workflow file has not run on GitHub yet (there is no remote for this workspa
 - Anyone with **read access** to a repository can view its releases; only people with **write access** can manage them ([About releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)). Releases of a **private** repository are therefore visible only to people with access to that repository.
 - Creating a release from a workflow needs `permissions: contents: write` ([GitHub Docs: Workflow syntax, permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)).
 - GitHub blocks files of **100 MiB or more** in a normal git push; release assets are the place for large binaries, not the repository ([GitHub Docs: About large files on GitHub](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)).
-- The main workspace repository stays private because it also contains operations notes and encrypted client data. To give the friend (or the public) downloadable binaries, either publish the app from a separate **public** app repository (for example `sembery-app`, or a restored public `Sembery` repo once the website's place is decided) or make this workspace public only after stripping `operations/`, `data/` and internal docs. That choice belongs to the owner; see the proposal.
+- The main workspace repository stays private because it also contains operations notes and encrypted client data. Releases published from a private repository are only downloadable by people with read access; to give a wider audience downloadable binaries, publish the app from a separate **public** app repository (for example `sembery-app`, or a restored public `Sembery` repo once the website's place is decided) or make this workspace public only after stripping `operations/`, `data/` and internal docs. That choice belongs to the owner; see the proposal.
+- The in-app update check reads `https://api.github.com/repos/berliandro/Sembery/releases/latest`, so new releases must be published there (or the URL in `apps/sembery/crates/pls-gui/src/update.rs` updated) for the check to see them.

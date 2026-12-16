@@ -151,7 +151,7 @@ impl AnalysisKind {
         AnalysisKind::HigherOrder,
     ];
 
-    pub fn label(self) -> &'static str {
+    fn label_en(self) -> &'static str {
         match self {
             AnalysisKind::Pls => "PLS-SEM algorithm",
             AnalysisKind::Bootstrap => "Bootstrapping",
@@ -186,6 +186,10 @@ impl AnalysisKind {
             AnalysisKind::CvpCompare => "CVPAT model comparison",
             AnalysisKind::HigherOrder => "Higher-order (two-stage)",
         }
+    }
+
+    pub fn label(self) -> &'static str {
+        crate::i18n::tr(self.label_en())
     }
 
     pub fn group(self) -> &'static str {
@@ -224,7 +228,7 @@ impl AnalysisKind {
         }
     }
 
-    pub fn description(self) -> &'static str {
+    fn description_en(self) -> &'static str {
         match self {
             AnalysisKind::Pls => {
                 "Estimate construct scores, weights, loadings, reliability and path coefficients."
@@ -301,6 +305,10 @@ impl AnalysisKind {
         }
     }
 
+    pub fn description(self) -> &'static str {
+        crate::i18n::tr(self.description_en())
+    }
+
     /// Parses a short slug or a label (\`higher-order\`, \`cbsem\`, labels with
     /// spaces replaced by hyphens) into an analysis kind.
     pub fn from_slug(slug: &str) -> Option<Self> {
@@ -313,7 +321,7 @@ impl AnalysisKind {
             _ => Self::ALL
                 .iter()
                 .copied()
-                .find(|kind| kind.label().to_lowercase().replace(' ', "-") == normalized),
+                .find(|kind| kind.label_en().to_lowercase().replace(' ', "-") == normalized),
         }
     }
 
@@ -524,7 +532,7 @@ fn validate_constructs(model: &ResolvedModel, names: &[String], what: &str) -> R
 
 fn load_other_project(path: &str) -> Result<Project, String> {
     if path.trim().is_empty() {
-        return Err("Choose the second project file (project.json)".into());
+        return Err(crate::i18n::tr("Choose the second project file (project.json)").into());
     }
     let text = std::fs::read_to_string(path.trim())
         .map_err(|error| format!("Could not read second project: {error}"))?;
@@ -629,7 +637,7 @@ pub fn run_analysis(
         }
         AnalysisKind::Mga => {
             let group_column = if form.group_column.is_empty() {
-                return Err("Choose a group column".into());
+                return Err(crate::i18n::tr("Choose a group column").into());
             } else {
                 form.group_column.clone()
             };
@@ -668,7 +676,7 @@ pub fn run_analysis(
         }
         AnalysisKind::Micom => {
             let group_column = if form.group_column.is_empty() {
-                return Err("Choose a group column".into());
+                return Err(crate::i18n::tr("Choose a group column").into());
             } else {
                 form.group_column.clone()
             };
@@ -744,7 +752,9 @@ pub fn run_analysis(
                     .iter()
                     .find(|candidate| candidate.segments == selection.best_bic_segments)
                     .cloned()
-                    .ok_or_else(|| "Selected FIMIX model is missing".to_string())?;
+                    .ok_or_else(|| {
+                        crate::i18n::tr("Selected FIMIX model is missing").to_string()
+                    })?;
                 push(&mut outputs, "fimix_selection.json", &selection)?;
                 push(&mut outputs, "fimix.json", &best)?;
             } else {
@@ -787,7 +797,7 @@ pub fn run_analysis(
         }
         AnalysisKind::Weighted => {
             let weight_column = if form.weight_column.is_empty() {
-                return Err("Choose a weight column".into());
+                return Err(crate::i18n::tr("Choose a weight column").into());
             } else {
                 form.weight_column.clone()
             };
@@ -852,7 +862,7 @@ pub fn run_analysis(
         }
         AnalysisKind::CbsemMga => {
             let group_column = if form.group_column.is_empty() {
-                return Err("Choose a group column".into());
+                return Err(crate::i18n::tr("Choose a group column").into());
             } else {
                 form.group_column.clone()
             };
@@ -874,7 +884,7 @@ pub fn run_analysis(
         }
         AnalysisKind::CbsemInvariance => {
             let group_column = if form.group_column.is_empty() {
-                return Err("Choose a group column".into());
+                return Err(crate::i18n::tr("Choose a group column").into());
             } else {
                 form.group_column.clone()
             };
@@ -918,7 +928,7 @@ pub fn run_analysis(
         AnalysisKind::Regression => {
             validate_columns(dataset, &form.predictors, "predictor")?;
             if form.outcome.is_empty() {
-                return Err("Choose an outcome column".into());
+                return Err(crate::i18n::tr("Choose an outcome column").into());
             }
             let result = linear_regression(dataset, &form.outcome, &form.predictors)
                 .map_err(|e| e.to_string())?;
@@ -950,7 +960,7 @@ pub fn run_analysis(
         }
         AnalysisKind::Process => {
             if form.outcome.is_empty() {
-                return Err("Choose an outcome column".into());
+                return Err(crate::i18n::tr("Choose an outcome column").into());
             }
             validate_columns(dataset, &form.predictors, "predictor")?;
             validate_columns(dataset, &form.mediators, "mediator")?;
@@ -993,7 +1003,7 @@ pub fn run_analysis(
         AnalysisKind::CopulaRegression => {
             validate_columns(dataset, &form.predictors, "predictor")?;
             if form.outcome.is_empty() {
-                return Err("Choose an outcome column".into());
+                return Err(crate::i18n::tr("Choose an outcome column").into());
             }
             let result = gaussian_copula_regression(
                 dataset,
@@ -1026,7 +1036,9 @@ pub fn run_analysis(
             let second_spec: ModelSpec = if form.higher_order_use_file {
                 let path = form.higher_order_spec_file.trim();
                 if path.is_empty() {
-                    return Err("Choose the second-stage ModelSpec JSON file".into());
+                    return Err(
+                        crate::i18n::tr("Choose the second-stage ModelSpec JSON file").into(),
+                    );
                 }
                 let text = std::fs::read_to_string(path)
                     .map_err(|error| format!("Could not read second-stage model spec: {error}"))?;
@@ -1035,7 +1047,9 @@ pub fn run_analysis(
             } else {
                 let name = form.higher_order_name.trim();
                 if name.is_empty() {
-                    return Err("Type a name for the higher-order construct".into());
+                    return Err(
+                        crate::i18n::tr("Type a name for the higher-order construct").into(),
+                    );
                 }
                 validate_constructs(
                     &model,
@@ -1043,25 +1057,28 @@ pub fn run_analysis(
                     "higher-order indicator",
                 )?;
                 if form.higher_order_indicators.iter().any(|item| item == name) {
-                    return Err(
-                        "The higher-order construct name must differ from its indicators".into(),
-                    );
+                    return Err(crate::i18n::tr(
+                        "The higher-order construct name must differ from its indicators",
+                    )
+                    .into());
                 }
                 if form.higher_order_outcome.is_empty() {
-                    return Err("Choose an outcome construct".into());
+                    return Err(crate::i18n::tr("Choose an outcome construct").into());
                 }
                 index_of(&model, &form.higher_order_outcome)?;
                 if form
                     .higher_order_indicators
                     .contains(&form.higher_order_outcome)
                 {
-                    return Err("The outcome construct cannot also be an indicator of the higher-order construct".into());
+                    return Err(
+                        crate::i18n::tr("The outcome construct cannot also be an indicator of the higher-order construct").into(),
+                    );
                 }
                 if form.higher_order_outcome == name {
-                    return Err(
-                        "The higher-order construct name must differ from the outcome construct"
-                            .into(),
-                    );
+                    return Err(crate::i18n::tr(
+                        "The higher-order construct name must differ from the outcome construct",
+                    )
+                    .into());
                 }
                 ModelSpec {
                     name: format!("{} - higher-order second stage", project.model.name),

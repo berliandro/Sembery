@@ -39,8 +39,10 @@ impl SemberyApp {
                 ui,
                 p,
                 Icon::Model,
-                "No model loaded",
-                "Open a project to draw its constructs, indicators and structural paths.",
+                crate::i18n::tr("No model loaded"),
+                crate::i18n::tr(
+                    "Open a project to draw its constructs, indicators and structural paths.",
+                ),
             );
             return;
         }
@@ -119,7 +121,7 @@ impl SemberyApp {
                             ui,
                             p,
                             Icon::Paste,
-                            "Paste construct (Ctrl+V)",
+                            crate::i18n::tr("Paste construct (Ctrl+V)"),
                             can_paste,
                         )
                         .clicked()
@@ -136,17 +138,31 @@ impl SemberyApp {
                         {
                             auto_layout = true;
                         }
-                        if icon_button_enabled(ui, p, Icon::Undo, "Undo (Ctrl+Z)", can_undo)
-                            .clicked()
+                        if icon_button_enabled(
+                            ui,
+                            p,
+                            Icon::Undo,
+                            crate::i18n::tr("Undo (Ctrl+Z)"),
+                            can_undo,
+                        )
+                        .clicked()
                         {
                             undo_clicked = true;
                         }
-                        if icon_button_enabled(ui, p, Icon::Redo, "Redo (Ctrl+Y)", can_redo)
-                            .clicked()
+                        if icon_button_enabled(
+                            ui,
+                            p,
+                            Icon::Redo,
+                            crate::i18n::tr("Redo (Ctrl+Y)"),
+                            can_redo,
+                        )
+                        .clicked()
                         {
                             redo_clicked = true;
                         }
-                        if icon_button(ui, p, Icon::ZoomOut, "Zoom out (-)").clicked() {
+                        if icon_button(ui, p, Icon::ZoomOut, crate::i18n::tr("Zoom out (-)"))
+                            .clicked()
+                        {
                             zoom_out = true;
                         }
                         ui.label(
@@ -154,22 +170,28 @@ impl SemberyApp {
                                 .size(12.0)
                                 .color(p.on_surface_variant),
                         );
-                        if icon_button(ui, p, Icon::ZoomIn, "Zoom in (+)").clicked() {
+                        if icon_button(ui, p, Icon::ZoomIn, crate::i18n::tr("Zoom in (+)"))
+                            .clicked()
+                        {
                             zoom_in = true;
                         }
-                        if icon_button(ui, p, Icon::Fit, "Fit canvas (F)").clicked() {
+                        if icon_button(ui, p, Icon::Fit, crate::i18n::tr("Fit canvas (F)"))
+                            .clicked()
+                        {
                             fit_view = true;
                         }
                         if widgets::chip(ui, p, crate::i18n::tr("Indicators"), show_indicators)
-                            .on_hover_text("Show or hide indicator labels on the canvas")
+                            .on_hover_text(crate::i18n::tr(
+                                "Show or hide indicator labels on the canvas",
+                            ))
                             .clicked()
                         {
                             toggle_indicators = true;
                         }
                         if widgets::chip(ui, p, crate::i18n::tr("Auto recalc"), auto_recalc)
-                            .on_hover_text(
+                            .on_hover_text(crate::i18n::tr(
                                 "Recalculate the PLS model automatically after model edits",
-                            )
+                            ))
                             .clicked()
                         {
                             toggle_auto_recalc = true;
@@ -178,9 +200,9 @@ impl SemberyApp {
                             graph_dialog_clicked = true;
                         }
                         if widgets::chip(ui, p, crate::i18n::tr("Snap"), snap_to_grid)
-                            .on_hover_text(
+                            .on_hover_text(crate::i18n::tr(
                                 "Snap dragged constructs to the 30px grid (toggle in Preferences)",
-                            )
+                            ))
                             .clicked()
                         {
                             toggle_snap = true;
@@ -190,7 +212,8 @@ impl SemberyApp {
                                 Some(source) => {
                                     format!("Click the target construct for {source} (Esc cancels)")
                                 }
-                                None => "Click the source construct (Esc cancels)".to_string(),
+                                None => crate::i18n::tr("Click the source construct (Esc cancels)")
+                                    .to_string(),
                             };
                             ui.label(RichText::new(hint).size(12.0).color(p.secondary));
                         }
@@ -228,7 +251,9 @@ impl SemberyApp {
                                     .min_size(Vec2::new(0.0, 24.0)),
                                 );
                                 if response
-                                    .on_hover_text("Click to select the affected element")
+                                    .on_hover_text(crate::i18n::tr(
+                                        "Click to select the affected element",
+                                    ))
                                     .clicked()
                                 {
                                     problem_select =
@@ -367,9 +392,9 @@ impl SemberyApp {
                         .color(p.on_surface),
                 );
                 ui.label(
-                    RichText::new(
+                    RichText::new(crate::i18n::tr(
                         "Drag any selected construct to move the group, or use the actions below.",
-                    )
+                    ))
                     .size(12.5)
                     .color(p.on_surface_variant),
                 );
@@ -380,27 +405,29 @@ impl SemberyApp {
                     }
                 });
                 ui.add_space(8.0);
-                field_label(ui, p, "Align selected elements");
+                field_label(ui, p, crate::i18n::tr("Align selected elements"));
                 ui.horizontal_wrapped(|ui| {
-                    if outlined_button(ui, p, "Left").clicked() {
+                    if outlined_button(ui, p, crate::i18n::tr("Left")).clicked() {
                         align = Some("left");
                     }
-                    if outlined_button(ui, p, "Right").clicked() {
+                    if outlined_button(ui, p, crate::i18n::tr("Right")).clicked() {
                         align = Some("right");
                     }
-                    if outlined_button(ui, p, "Top").clicked() {
+                    if outlined_button(ui, p, crate::i18n::tr("Top")).clicked() {
                         align = Some("top");
                     }
-                    if outlined_button(ui, p, "Bottom").clicked() {
+                    if outlined_button(ui, p, crate::i18n::tr("Bottom")).clicked() {
                         align = Some("bottom");
                     }
                 });
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
-                    if tonal_button_icon(ui, p, Icon::Copy, "Copy").clicked() {
+                    if tonal_button_icon(ui, p, Icon::Copy, crate::i18n::tr("Copy")).clicked() {
                         copy = true;
                     }
-                    if danger_button(ui, p, Some(Icon::Trash), "Delete selected").clicked() {
+                    if danger_button(ui, p, Some(Icon::Trash), crate::i18n::tr("Delete selected"))
+                        .clicked()
+                    {
                         delete = true;
                     }
                 });
@@ -480,7 +507,7 @@ impl SemberyApp {
                         .color(p.on_surface),
                 );
                 ui.label(
-                    RichText::new("Path coefficients are estimated by the PLS algorithm. Select a construct on the canvas to edit its indicators or measurement mode.")
+                    RichText::new(crate::i18n::tr("Path coefficients are estimated by the PLS algorithm. Select a construct on the canvas to edit its indicators or measurement mode."))
                         .size(12.5)
                         .color(p.on_surface_variant),
                 );
@@ -509,7 +536,7 @@ impl SemberyApp {
                 let response = ui.add(
                     egui::TextEdit::singleline(&mut self.rename_buffer)
                         .desired_width(ui.available_width())
-                        .hint_text("Construct name"),
+                        .hint_text(crate::i18n::tr("Construct name")),
                 );
                 if self.rename_focus {
                     response.request_focus();
@@ -531,17 +558,17 @@ impl SemberyApp {
                 });
                 ui.label(
                     RichText::new(match mode {
-                        Mode::A => "Indicators reflect the construct; weights come from their covariances with the inner proxy.",
-                        Mode::B => "Indicators form the construct; weights come from a multiple regression on the inner proxy.",
+                        Mode::A => crate::i18n::tr("Indicators reflect the construct; weights come from their covariances with the inner proxy."),
+                        Mode::B => crate::i18n::tr("Indicators form the construct; weights come from a multiple regression on the inner proxy."),
                     })
                     .size(11.5)
                     .color(p.on_surface_variant),
                 );
                 ui.add_space(8.0);
-                field_label(ui, p, &format!("Indicators ({indicator_count})"));
+                field_label(ui, p, &format!("{} ({indicator_count})", crate::i18n::tr("Indicators")));
                 if indicators.is_empty() {
                     ui.label(
-                        RichText::new("No indicators yet. Add at least one column below.")
+                        RichText::new(crate::i18n::tr("No indicators yet. Add at least one column below."))
                             .size(12.5)
                             .color(p.on_surface_variant),
                     );
@@ -550,7 +577,7 @@ impl SemberyApp {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(indicator).size(13.0).color(p.on_surface));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if indicator_count > 1 && icon_button(ui, p, Icon::Close, "Remove indicator").clicked() {
+                            if indicator_count > 1 && icon_button(ui, p, Icon::Close, crate::i18n::tr("Remove indicator")).clicked() {
                                 action = Some(InspectorAction::RemoveIndicator(indicator.clone()));
                             }
                         });
@@ -562,7 +589,11 @@ impl SemberyApp {
                     .width(ui.available_width())
                     .show_ui(ui, |ui| {
                         if available_columns.is_empty() {
-                            ui.label(RichText::new("All columns are already used.").size(12.0).color(p.on_surface_variant));
+                            ui.label(
+                                RichText::new(crate::i18n::tr("All columns are already used."))
+                                    .size(12.0)
+                                    .color(p.on_surface_variant),
+                            );
                         }
                         for column in &available_columns {
                             if ui.selectable_label(false, column).clicked() {
@@ -579,7 +610,7 @@ impl SemberyApp {
                         let metric = &result.metrics[index];
                         egui::Grid::new("inspector_quality").spacing([14.0, 4.0]).show(ui, |ui| {
                             for (label, value) in [
-                                ("Cronbach alpha", metric.alpha),
+                                (crate::i18n::tr("Cronbach alpha"), metric.alpha),
                                 ("rho_A", metric.rho_a),
                                 ("rho_C", metric.rho_c),
                                 ("AVE", metric.ave),
@@ -604,12 +635,14 @@ impl SemberyApp {
                 ui.set_width(ui.available_width());
                 ui.label(RichText::new(crate::i18n::tr("Model builder")).size(15.0).strong().color(p.on_surface));
                 ui.label(
-                    RichText::new("Select a construct or a path on the canvas to edit it. New constructs start empty; add indicators afterwards.")
+                    RichText::new(crate::i18n::tr(
+                        "Select a construct or a path on the canvas to edit it. New constructs start empty; add indicators afterwards."
+                    ))
                         .size(12.5)
                         .color(p.on_surface_variant),
                 );
                 ui.add_space(6.0);
-                field_label(ui, p, "New construct");
+                field_label(ui, p, crate::i18n::tr("New construct"));
                 let response = ui.add(
                     egui::TextEdit::singleline(&mut self.new_construct_name)
                         .desired_width(ui.available_width())
@@ -620,14 +653,14 @@ impl SemberyApp {
                 }
                 let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
                 ui.add_space(4.0);
-                let add_clicked = tonal_button_icon(ui, p, Icon::Plus, "Add construct").clicked();
+                let add_clicked = tonal_button_icon(ui, p, Icon::Plus, crate::i18n::tr("Add construct")).clicked();
                 if add_clicked || (enter && response.has_focus()) {
                     action = Some(InspectorAction::AddConstruct);
                 }
                 ui.add_space(10.0);
                 ui.separator();
                 ui.add_space(4.0);
-                field_label(ui, p, "Model at a glance");
+                field_label(ui, p, crate::i18n::tr("Model at a glance"));
                 ui.label(
                     RichText::new(format!(
                         "{} constructs · {} indicators · {} paths",
@@ -639,7 +672,7 @@ impl SemberyApp {
                     .color(p.on_surface_variant),
                 );
                 ui.label(
-                    RichText::new("Drag constructs to rearrange them; positions are saved with the project.")
+                    RichText::new(crate::i18n::tr("Drag constructs to rearrange them; positions are saved with the project."))
                         .size(11.5)
                         .color(p.on_surface_variant),
                 );
@@ -704,7 +737,10 @@ impl SemberyApp {
                 let new_name = new_name.trim().to_string();
                 let old_name = self.selected_construct.clone().unwrap_or_default();
                 if new_name.is_empty() {
-                    self.status = Some((Tone::Error, "Construct name cannot be empty.".into()));
+                    self.status = Some((
+                        Tone::Error,
+                        crate::i18n::tr("Construct name cannot be empty.").into(),
+                    ));
                     self.rename_buffer = old_name;
                     return;
                 }
@@ -792,7 +828,7 @@ impl SemberyApp {
                 if construct.indicators.len() <= 1 {
                     self.status = Some((
                         Tone::Error,
-                        "A construct needs at least one indicator.".into(),
+                        crate::i18n::tr("A construct needs at least one indicator.").into(),
                     ));
                     return;
                 }
@@ -898,7 +934,7 @@ impl SemberyApp {
                 if name.is_empty() {
                     self.status = Some((
                         Tone::Error,
-                        "Type a name for the new construct first.".into(),
+                        crate::i18n::tr("Type a name for the new construct first.").into(),
                     ));
                     return;
                 }
@@ -947,8 +983,10 @@ impl SemberyApp {
                 ui,
                 p,
                 Icon::Results,
-                "No project loaded",
-                "Open a project to view its saved results, or run an analysis to create them.",
+                crate::i18n::tr("No project loaded"),
+                crate::i18n::tr(
+                    "Open a project to view its saved results, or run an analysis to create them.",
+                ),
             );
             return;
         }
@@ -959,14 +997,19 @@ impl SemberyApp {
                 ui,
                 p,
                 Icon::Results,
-                "No results yet",
-                "Run the PLS algorithm to estimate the model, or open the analysis launcher for the full SmartPLS family.",
+                crate::i18n::tr("No results yet"),
+                crate::i18n::tr(
+                    "Run the PLS algorithm to estimate the model, or open the analysis launcher for the full SmartPLS family.",
+                ),
             );
             ui.add_space(12.0);
             ui.vertical_centered(|ui| {
                 ui.horizontal(|ui| {
-                    run_clicked = primary_button_icon(ui, p, Icon::Play, "Run PLS").clicked();
-                    launcher_clicked = outlined_button(ui, p, "Open analysis launcher").clicked();
+                    run_clicked =
+                        primary_button_icon(ui, p, Icon::Play, crate::i18n::tr("Run PLS"))
+                            .clicked();
+                    launcher_clicked =
+                        outlined_button(ui, p, crate::i18n::tr("Open analysis launcher")).clicked();
                 });
             });
             if run_clicked {
@@ -998,7 +1041,7 @@ impl SemberyApp {
         };
         let title = humanize(&self.results_file);
         let heading = if self.results_file == "results.json" {
-            "PLS-SEM results".to_string()
+            crate::i18n::tr("PLS-SEM results").to_string()
         } else {
             title.clone()
         };
@@ -1027,7 +1070,9 @@ impl SemberyApp {
                         if outlined_button(ui, p, crate::i18n::tr("Export report")).clicked() {
                             export_clicked = true;
                         }
-                        if tonal_button_icon(ui, p, Icon::Play, "Run PLS").clicked() {
+                        if tonal_button_icon(ui, p, Icon::Play, crate::i18n::tr("Run PLS"))
+                            .clicked()
+                        {
                             run_clicked = true;
                         }
                     });
@@ -1088,8 +1133,8 @@ impl SemberyApp {
                 ui,
                 p,
                 Icon::Chart,
-                "No project loaded",
-                "Open a project to run PLS-SEM analyses.",
+                crate::i18n::tr("No project loaded"),
+                crate::i18n::tr("Open a project to run PLS-SEM analyses."),
             );
             return;
         }
@@ -1117,7 +1162,7 @@ impl SemberyApp {
                 ui.set_width(ui.available_width());
                 ui.label(RichText::new(crate::i18n::tr("Analysis launcher")).size(17.0).strong().color(p.on_surface));
                 ui.label(
-                    RichText::new("Pick an analysis, fill in its parameters and run it. Results are saved beside the project and open in Results.")
+                    RichText::new(crate::i18n::tr("Pick an analysis, fill in its parameters and run it. Results are saved beside the project and open in Results."))
                         .size(13.0)
                         .color(p.on_surface_variant),
                 );
@@ -1130,7 +1175,12 @@ impl SemberyApp {
                     "Utilities & comparison",
                 ];
                 for group in groups {
-                    ui.label(RichText::new(group).size(11.0).strong().color(p.on_surface_variant));
+                    ui.label(
+                        RichText::new(crate::i18n::tr(group))
+                            .size(11.0)
+                            .strong()
+                            .color(p.on_surface_variant),
+                    );
                     ui.horizontal_wrapped(|ui| {
                         for kind in AnalysisKind::ALL.iter().filter(|kind| kind.group() == group) {
                             if widgets::chip(ui, p, kind.label(), self.form.kind == *kind).clicked() {
@@ -1162,7 +1212,7 @@ impl SemberyApp {
                         run_clicked = true;
                     }
                     ui.label(
-                        RichText::new(format!("Writes {}", self.form.kind.output_file()))
+                        RichText::new(format!("{} {}", crate::i18n::tr("Writes"), self.form.kind.output_file()))
                             .size(12.0)
                             .color(p.on_surface_variant),
                     );
@@ -1183,9 +1233,11 @@ impl SemberyApp {
         match form.kind {
             AnalysisKind::Pls => {
                 ui.label(
-                    RichText::new("Uses the project weighting scheme and convergence settings.")
-                        .size(13.0)
-                        .color(p.on_surface_variant),
+                    RichText::new(crate::i18n::tr(
+                        "Uses the project weighting scheme and convergence settings.",
+                    ))
+                    .size(13.0)
+                    .color(p.on_surface_variant),
                 );
             }
             AnalysisKind::Bootstrap => {
@@ -1220,31 +1272,31 @@ impl SemberyApp {
                             ui,
                             p,
                             "ipma_target",
-                            "Target construct",
+                            crate::i18n::tr("Target construct"),
                             &mut form.target,
                             constructs,
                             |s| s.clone(),
                         );
                     });
                     field_group(ui, |ui| {
-                        field_label(ui, p, "Performance scale");
+                        field_label(ui, p, crate::i18n::tr("Performance scale"));
                         ui.checkbox(
                             &mut form.use_scale,
-                            RichText::new("Use theoretical min and max")
+                            RichText::new(crate::i18n::tr("Use theoretical min and max"))
                                 .size(13.0)
                                 .color(p.on_surface),
                         );
                     });
                     if form.use_scale {
                         field_group(ui, |ui| {
-                            field_label(ui, p, "Scale minimum");
+                            field_label(ui, p, crate::i18n::tr("Scale minimum"));
                             ui.add(
                                 egui::TextEdit::singleline(&mut form.scale_min)
                                     .desired_width(110.0),
                             );
                         });
                         field_group(ui, |ui| {
-                            field_label(ui, p, "Scale maximum");
+                            field_label(ui, p, crate::i18n::tr("Scale maximum"));
                             ui.add(
                                 egui::TextEdit::singleline(&mut form.scale_max)
                                     .desired_width(110.0),
@@ -1260,7 +1312,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "mga_group",
-                            "Group column",
+                            crate::i18n::tr("Group column"),
                             &mut form.group_column,
                             columns,
                             |s| s.clone(),
@@ -1274,7 +1326,7 @@ impl SemberyApp {
                 ui.add_space(4.0);
                 ui.checkbox(
                     &mut form.run_bootstrap,
-                    RichText::new("Also run bootstrap MGA")
+                    RichText::new(crate::i18n::tr("Also run bootstrap MGA"))
                         .size(13.0)
                         .color(p.on_surface),
                 );
@@ -1294,7 +1346,7 @@ impl SemberyApp {
             AnalysisKind::Plsc => {
                 ui.checkbox(
                     &mut form.run_bootstrap,
-                    RichText::new("Also run PLSc bootstrap")
+                    RichText::new(crate::i18n::tr("Also run PLSc bootstrap"))
                         .size(13.0)
                         .color(p.on_surface),
                 );
@@ -1319,7 +1371,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "micom_group",
-                            "Group column",
+                            crate::i18n::tr("Group column"),
                             &mut form.group_column,
                             columns,
                             |s| s.clone(),
@@ -1336,7 +1388,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "mod_from",
-                            "Predictor",
+                            crate::i18n::tr("Predictor"),
                             &mut form.from,
                             constructs,
                             |s| s.clone(),
@@ -1347,7 +1399,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "mod_moderator",
-                            "Moderator",
+                            crate::i18n::tr("Moderator"),
                             &mut form.moderator,
                             constructs,
                             |s| s.clone(),
@@ -1358,7 +1410,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "mod_to",
-                            "Outcome",
+                            crate::i18n::tr("Outcome"),
                             &mut form.to,
                             constructs,
                             |s| s.clone(),
@@ -1373,7 +1425,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "med_from",
-                            "From construct",
+                            crate::i18n::tr("From construct"),
                             &mut form.from,
                             constructs,
                             |s| s.clone(),
@@ -1384,7 +1436,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "med_to",
-                            "To construct",
+                            crate::i18n::tr("To construct"),
                             &mut form.to,
                             constructs,
                             |s| s.clone(),
@@ -1447,9 +1499,11 @@ impl SemberyApp {
                 ui.add_space(4.0);
                 ui.checkbox(
                     &mut form.select_segments,
-                    RichText::new("Estimate 1..segments and select by BIC/AIC")
-                        .size(13.0)
-                        .color(p.on_surface),
+                    RichText::new(crate::i18n::tr(
+                        "Estimate 1..segments and select by BIC/AIC",
+                    ))
+                    .size(13.0)
+                    .color(p.on_surface),
                 );
             }
             AnalysisKind::Pos => {
@@ -1462,7 +1516,7 @@ impl SemberyApp {
                 ui.add_space(4.0);
                 ui.checkbox(
                     &mut form.weighted,
-                    RichText::new("Weight R² by group size")
+                    RichText::new(crate::i18n::tr("Weight R² by group size"))
                         .size(13.0)
                         .color(p.on_surface),
                 );
@@ -1474,7 +1528,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "wpls_column",
-                            "Weight column",
+                            crate::i18n::tr("Weight column"),
                             &mut form.weight_column,
                             columns,
                             |s| s.clone(),
@@ -1485,7 +1539,7 @@ impl SemberyApp {
             AnalysisKind::Ordpls | AnalysisKind::Gsca => {
                 ui.checkbox(
                     &mut form.run_bootstrap,
-                    RichText::new("Also run bootstrap")
+                    RichText::new(crate::i18n::tr("Also run bootstrap"))
                         .size(13.0)
                         .color(p.on_surface),
                 );
@@ -1506,14 +1560,20 @@ impl SemberyApp {
             AnalysisKind::Cbsem | AnalysisKind::Cfa => {
                 ui.checkbox(
                     &mut form.raw,
-                    RichText::new("Use raw covariance matrix (unstandardised)")
-                        .size(13.0)
-                        .color(p.on_surface),
+                    RichText::new(crate::i18n::tr(
+                        "Use raw covariance matrix (unstandardised)",
+                    ))
+                    .size(13.0)
+                    .color(p.on_surface),
                 );
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
                     field_group(ui, |ui| {
-                        field_label(ui, p, "Cross-loadings (indicator=construct)");
+                        field_label(
+                            ui,
+                            p,
+                            crate::i18n::tr("Cross-loadings (indicator=construct)"),
+                        );
                         ui.add(
                             egui::TextEdit::singleline(&mut form.cbsem_cross_loadings)
                                 .desired_width(290.0)
@@ -1521,7 +1581,7 @@ impl SemberyApp {
                         );
                     });
                     field_group(ui, |ui| {
-                        field_label(ui, p, "Correlated residuals (a=b)");
+                        field_label(ui, p, crate::i18n::tr("Correlated residuals (a=b)"));
                         ui.add(
                             egui::TextEdit::singleline(&mut form.cbsem_correlated_residuals)
                                 .desired_width(260.0)
@@ -1531,7 +1591,7 @@ impl SemberyApp {
                 });
                 ui.label(
                     RichText::new(
-                        "Comma-separated pairs. Leave empty for a standard CFA/CB-SEM measurement model.",
+                        crate::i18n::tr("Comma-separated pairs. Leave empty for a standard CFA/CB-SEM measurement model."),
                     )
                     .size(11.5)
                     .color(p.on_surface_variant),
@@ -1539,7 +1599,7 @@ impl SemberyApp {
                 ui.add_space(4.0);
                 ui.checkbox(
                     &mut form.run_bootstrap,
-                    RichText::new("Also run CB-SEM bootstrap")
+                    RichText::new(crate::i18n::tr("Also run CB-SEM bootstrap"))
                         .size(13.0)
                         .color(p.on_surface),
                 );
@@ -1564,7 +1624,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "cbmga_group",
-                            "Group column",
+                            crate::i18n::tr("Group column"),
                             &mut form.group_column,
                             columns,
                             |s| s.clone(),
@@ -1590,7 +1650,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "cbinv_group",
-                            "Group column",
+                            crate::i18n::tr("Group column"),
                             &mut form.group_column,
                             columns,
                             |s| s.clone(),
@@ -1602,22 +1662,24 @@ impl SemberyApp {
                 ui.add_space(4.0);
                 ui.checkbox(
                     &mut form.strict,
-                    RichText::new("Include strict invariance (equal error variances)")
-                        .size(13.0)
-                        .color(p.on_surface),
+                    RichText::new(crate::i18n::tr(
+                        "Include strict invariance (equal error variances)",
+                    ))
+                    .size(13.0)
+                    .color(p.on_surface),
                 );
             }
             AnalysisKind::CbsemCompare | AnalysisKind::CvpCompare => {
-                field_label(ui, p, "Second project");
+                field_label(ui, p, crate::i18n::tr("Second project"));
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut form.other_project)
                             .desired_width(460.0)
-                            .hint_text("path to the other project.json"),
+                            .hint_text(crate::i18n::tr("path to the other project.json")),
                     );
-                    if outlined_button(ui, p, "Choose file...").clicked() {
+                    if outlined_button(ui, p, crate::i18n::tr("Choose file...")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
-                            .add_filter("Sembery project", &["json"])
+                            .add_filter(crate::i18n::tr("Sembery project"), &["json"])
                             .pick_file()
                         {
                             form.other_project = path.display().to_string();
@@ -1640,7 +1702,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "reg_outcome",
-                            "Outcome",
+                            crate::i18n::tr("Outcome"),
                             &mut form.outcome,
                             columns,
                             |s| s.clone(),
@@ -1652,7 +1714,7 @@ impl SemberyApp {
                 ui.add_space(4.0);
                 ui.checkbox(
                     &mut form.run_bootstrap,
-                    RichText::new("Also run regression bootstrap")
+                    RichText::new(crate::i18n::tr("Also run regression bootstrap"))
                         .size(13.0)
                         .color(p.on_surface),
                 );
@@ -1677,7 +1739,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "log_outcome",
-                            "Binary outcome",
+                            crate::i18n::tr("Binary outcome"),
                             &mut form.outcome,
                             columns,
                             |s| s.clone(),
@@ -1694,7 +1756,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "process_outcome",
-                            "Outcome",
+                            crate::i18n::tr("Outcome"),
                             &mut form.outcome,
                             columns,
                             |s| s.clone(),
@@ -1709,13 +1771,13 @@ impl SemberyApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.checkbox(
                         &mut form.standardized,
-                        RichText::new("Standardise variables")
+                        RichText::new(crate::i18n::tr("Standardise variables"))
                             .size(13.0)
                             .color(p.on_surface),
                     );
                     ui.checkbox(
                         &mut form.no_controls,
-                        RichText::new("Ignore control variables")
+                        RichText::new(crate::i18n::tr("Ignore control variables"))
                             .size(13.0)
                             .color(p.on_surface),
                     );
@@ -1737,7 +1799,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "nca_cause",
-                            "Cause column",
+                            crate::i18n::tr("Cause column"),
                             &mut form.cause,
                             columns,
                             |s| s.clone(),
@@ -1748,7 +1810,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "nca_outcome",
-                            "Outcome column",
+                            crate::i18n::tr("Outcome column"),
                             &mut form.outcome,
                             columns,
                             |s| s.clone(),
@@ -1759,7 +1821,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "nca_ceiling",
-                            "Ceiling line",
+                            crate::i18n::tr("Ceiling line"),
                             &mut form.ceiling,
                             &[NcaCeiling::CeFdh, NcaCeiling::CrFdh, NcaCeiling::CrLp],
                             |value| value.label().to_string(),
@@ -1776,7 +1838,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "cop_outcome",
-                            "Outcome",
+                            crate::i18n::tr("Outcome"),
                             &mut form.outcome,
                             columns,
                             |s| s.clone(),
@@ -1813,7 +1875,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "cop_from",
-                            "Endogenous predictor",
+                            crate::i18n::tr("Endogenous predictor"),
                             &mut form.from,
                             constructs,
                             |s| s.clone(),
@@ -1824,7 +1886,7 @@ impl SemberyApp {
                             ui,
                             p,
                             "cop_to",
-                            "Target construct",
+                            crate::i18n::tr("Target construct"),
                             &mut form.to,
                             constructs,
                             |s| s.clone(),
@@ -1856,20 +1918,22 @@ impl SemberyApp {
             AnalysisKind::HigherOrder => {
                 ui.checkbox(
                     &mut form.higher_order_use_file,
-                    RichText::new("Load second-stage ModelSpec from a JSON file")
-                        .size(13.0)
-                        .color(p.on_surface),
+                    RichText::new(crate::i18n::tr(
+                        "Load second-stage ModelSpec from a JSON file",
+                    ))
+                    .size(13.0)
+                    .color(p.on_surface),
                 );
                 ui.add_space(4.0);
                 if form.higher_order_use_file {
-                    field_label(ui, p, "Second-stage ModelSpec JSON");
+                    field_label(ui, p, crate::i18n::tr("Second-stage ModelSpec JSON"));
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::TextEdit::singleline(&mut form.higher_order_spec_file)
                                 .desired_width(460.0)
-                                .hint_text("path to second_stage_model.json"),
+                                .hint_text(crate::i18n::tr("path to second_stage_model.json")),
                         );
-                        if outlined_button(ui, p, "Choose file...").clicked() {
+                        if outlined_button(ui, p, crate::i18n::tr("Choose file...")).clicked() {
                             if let Some(path) = rfd::FileDialog::new()
                                 .add_filter("ModelSpec JSON", &["json"])
                                 .pick_file()
@@ -1879,14 +1943,14 @@ impl SemberyApp {
                         }
                     });
                     ui.label(
-                        RichText::new("The file lists constructs and paths; first-stage construct names are used as indicators.")
+                        RichText::new(crate::i18n::tr("The file lists constructs and paths; first-stage construct names are used as indicators."))
                             .size(12.0)
                             .color(p.on_surface_variant),
                     );
                 } else {
                     ui.horizontal_wrapped(|ui| {
                         field_group(ui, |ui| {
-                            field_label(ui, p, "Higher-order construct name");
+                            field_label(ui, p, crate::i18n::tr("Higher-order construct name"));
                             ui.add(
                                 egui::TextEdit::singleline(&mut form.higher_order_name)
                                     .desired_width(200.0)
@@ -1898,7 +1962,7 @@ impl SemberyApp {
                                 ui,
                                 p,
                                 "ho_outcome",
-                                "Outcome construct",
+                                crate::i18n::tr("Outcome construct"),
                                 &mut form.higher_order_outcome,
                                 constructs,
                                 |s| s.clone(),
@@ -1914,7 +1978,7 @@ impl SemberyApp {
                         &mut form.higher_order_indicators,
                     );
                     ui.label(
-                        RichText::new("Second stage: one higher-order construct (reflective) predicting a single-indicator outcome construct.")
+                        RichText::new(crate::i18n::tr("Second stage: one higher-order construct (reflective) predicting a single-indicator outcome construct."))
                             .size(12.0)
                             .color(p.on_surface_variant),
                     );
@@ -1936,7 +2000,7 @@ impl SemberyApp {
                 ui.add_space(4.0);
                 ui.checkbox(
                     &mut form.two_tailed,
-                    RichText::new("Two-tailed test")
+                    RichText::new(crate::i18n::tr("Two-tailed test"))
                         .size(13.0)
                         .color(p.on_surface),
                 );
@@ -1952,34 +2016,41 @@ fn field_group(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     });
 }
 
-fn number_field(ui: &mut Ui, p: &Palette, label: &str, value: &mut usize, min: usize, max: usize) {
+fn number_field(
+    ui: &mut Ui,
+    p: &Palette,
+    label: &'static str,
+    value: &mut usize,
+    min: usize,
+    max: usize,
+) {
     ui.vertical(|ui| {
         ui.set_width(140.0);
-        field_label(ui, p, label);
+        field_label(ui, p, crate::i18n::tr(label));
         ui.add(egui::DragValue::new(value).range(min..=max).speed(1.0));
     });
 }
 
-fn number_field_u64(ui: &mut Ui, p: &Palette, label: &str, value: &mut u64) {
+fn number_field_u64(ui: &mut Ui, p: &Palette, label: &'static str, value: &mut u64) {
     ui.vertical(|ui| {
         ui.set_width(140.0);
-        field_label(ui, p, label);
+        field_label(ui, p, crate::i18n::tr(label));
         ui.add(egui::DragValue::new(value).speed(1.0));
     });
 }
 
-fn float_field(ui: &mut Ui, p: &Palette, label: &str, value: &mut f64, min: f64, max: f64) {
+fn float_field(ui: &mut Ui, p: &Palette, label: &'static str, value: &mut f64, min: f64, max: f64) {
     ui.vertical(|ui| {
         ui.set_width(160.0);
-        field_label(ui, p, label);
+        field_label(ui, p, crate::i18n::tr(label));
         ui.add(egui::DragValue::new(value).range(min..=max).speed(0.005));
     });
 }
 
-fn text_field(ui: &mut Ui, p: &Palette, label: &str, value: &mut String) {
+fn text_field(ui: &mut Ui, p: &Palette, label: &'static str, value: &mut String) {
     ui.vertical(|ui| {
         ui.set_width(120.0);
-        field_label(ui, p, label);
+        field_label(ui, p, crate::i18n::tr(label));
         ui.add(egui::TextEdit::singleline(value).desired_width(100.0));
     });
 }
@@ -1987,12 +2058,12 @@ fn text_field(ui: &mut Ui, p: &Palette, label: &str, value: &mut String) {
 fn toggle_list(
     ui: &mut Ui,
     p: &Palette,
-    label: &str,
+    label: &'static str,
     options: &[String],
     selected: &mut Vec<String>,
 ) {
     ui.vertical(|ui| {
-        field_label(ui, p, label);
+        field_label(ui, p, crate::i18n::tr(label));
         ui.horizontal_wrapped(|ui| {
             for option in options {
                 let active = selected.contains(option);

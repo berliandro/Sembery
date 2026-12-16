@@ -23,7 +23,15 @@ approximations remain.
   EN/ID localization (`i18n.rs`), bundled CC0 UI sounds (`sounds.rs` + `assets/sounds/`), 8 theme sets
   with procedural matte grain (`theme.rs`, `widgets.rs`), graph PNG/SVG export
   dialog, data filter/hide-columns and data groups, and a file-change check on
-  save/autosave.
+  save/autosave. v1.2.0 additions: DPI-correct interface zoom (75%–175% on top of
+  the Windows display scale via `ctx.set_zoom_factor`), categorized modal Settings
+  (`main.rs`, `widgets.rs`), motion system and Exaggerated flip-tile theme
+  transition (`motion.rs`), window geometry persistence with monitor validation
+  (`prefs.rs`, `main.rs`), diagnostics/rotating log/crash flag (`diagnostics.rs`),
+  GitHub Releases update check via system `curl` (`update.rs`), procedural app
+  icon (`icon.rs`), expanded localization (492 keys), AccessKit labels/keyboard
+  operation, unsaved-changes close prompt and `--version`/`--help` + new
+  verification flags.
 
 ## Algorithm mapping
 
@@ -90,14 +98,59 @@ approximations remain.
   total; see `assets/sounds/CREDITS.md`). Pure-Rust `lewton` decodes each clip
   once into a 16-bit mono WAV buffer at first use; Windows winmm `PlaySoundW`
   plays it asynchronously (tap on widget clicks, status sounds on success/notify/
-  error). Off by default (Preferences toggle); non-Windows no-op; no runtime fetch.
+  error). Off by default (Settings > Sound toggle); non-Windows no-op; no runtime fetch.
 - Localization: `i18n.rs` global `tr` lookup, `Lang::{En, Id}` (default English),
-  Indonesian dictionary with English fallback. Coverage is shell/chrome, data and
-  model toolbar/inspector, report chrome, preferences, graph dialog and shortcuts;
-  long analysis help/descriptions and some status/error strings remain English.
+  492 dictionary entries with English fallback. Coverage includes shell/chrome,
+  settings/dialogs/shortcuts/overview/data/report chrome, Model view/toolbar/
+  inspector, Results, Analysis launcher/form labels/descriptions and validation
+  errors (`views.rs`, `analysis.rs`, `main.rs`); English fallback remains for
+  dynamic `format!`/error strings, result file display names and `pls_io` report
+  section titles/notes; technical statistical notation stays standard.
 - Preferences persistence: `%APPDATA%/Sembery/preferences.json` (temp fallback)
-  storing theme, language, animations, sounds, ui_scale, font_scale, high_contrast,
-  snap_to_grid and show_grid; window via top-bar sliders icon or Ctrl+,.
+  written atomically (temp + rename, copy fallback); corrupt files are backed up
+  to `preferences.corrupt.json` and logged; UTF-8 BOM is stripped; values are
+  sanitized and legacy files migrate (old absolute `ui_scale` resets to 1.0;
+  boolean `animations = false` maps to `AnimationLevel::Off`). Stores theme,
+  language, animation level + intensity/speed, sounds, relative `ui_scale`
+  (0.75–1.75), `font_scale` (0.8–1.4), high contrast, snap/grid, rows per page,
+  autosave, reopen-last, restore-window, initial update-check state, window size
+  (OS logical px at 100% zoom), position and maximized state. Edited in the modal
+  Settings window (top-bar Settings button or Ctrl+,) with instant apply and
+  auto-save.
+- Display scaling and zoom: v1.2 calls `ctx.set_zoom_factor(prefs.ui_scale)`
+  instead of `set_pixels_per_point`; egui computes
+  `pixels_per_point = zoom_factor * native_pixels_per_point`, so interface zoom
+  is an explicit multiplier on the Windows per-monitor scale (winit 0.30.13
+  Per-Monitor V2). Zoom is 75%–175% in 5% steps with Ctrl+= / Ctrl+- / Ctrl+0
+  (10% steps) and a status-bar "UI N%" readout; screenshot dimensions are
+  physical pixels (2160x1380 at 150% = 1440x920 logical points).
+- Window geometry: saved after frame 5 for non-screenshot sessions (debounced
+  0.8 s, and on exit) as OS logical size/position at 100% zoom. Restore validates
+  the saved position on Windows through inline `extern "system"` FFI to
+  `EnumDisplayMonitors`/`GetMonitorInfoW`/`GetDpiForSystem` (no new crate) and
+  requires at least 120×72 logical DIP-equivalent px overlap with a monitor work
+  area, otherwise the window is centered; non-Windows returns true. Minimum inner
+  size 980×660, monitor-size clamp, dirty window title, and an animated
+  unsaved-changes close prompt (Save & close / Discard & close / Cancel).
+- Diagnostics: `diagnostics.rs` appends UTC-stamped lines to
+  `%APPDATA%/Sembery/logs/sembery.log`, rotating to `sembery.log.1` above
+  512 KiB. A panic hook writes `crash.flag`; the next launch removes it and shows
+  an error banner pointing to Settings > About & updates. Settings shows the
+  recent log tail, Copy diagnostics (header + last 40 lines), Open log file and
+  Open config folder (`explorer /select`, `open`, `xdg-open`).
+- Update check: `update.rs` runs system `curl` on a background thread (no new
+  crate) with `CREATE_NO_WINDOW` on Windows against
+  `https://api.github.com/repos/berliandro/Sembery/releases/latest`
+  (`Accept: application/vnd.github+json`, `-A Sembery-UpdateCheck`,
+  `--connect-timeout 5`, `--max-time 10`), parses
+  `tag_name`/`html_url`/`published_at` and compares numeric semver (prerelease
+  suffix ignored). Auto-check at startup at most every 24 h when enabled (default
+  true, disabled in screenshot automation), manual Check now, silent auto
+  failures, no telemetry. Requires network access and `curl` on PATH.
+- Procedural app icon: `icon.rs` draws a 256×256 RGBA icon with 3× supersampling
+  (rounded indigo→teal tile and three-node path glyph) once at startup for
+  `ViewportBuilder::with_icon`; no raster files. Release builds use
+  `windows_subsystem = "windows"`.
 - Graph capture: PNG copy/save crops the current canvas view
   (`canvas_view.last_rect * pixels_per_point`) from `request_screenshot`;
   async outcome is picked up by `tick_capture` to update the status banner.
@@ -105,11 +158,10 @@ approximations remain.
 - File-change check: stamp (modified secs + length) recorded at load/save/autosave;
   conflicts open Overwrite disk / Reload from disk / Cancel.
 
-## Dependencies added in this pass
+## Dependencies
 
-- `calamine 0.40` (Excel/ODS import), `ambers 0.6` + `arrow-array 57` (SPSS .sav/.zsav import).
-- `rust_xlsxwriter 0.106` (Excel report export), `zip 9` (Word .docx export).
-- `rfd 0.15.4` (native file dialogs), `image 0.25` png feature (GUI screenshot verification and graph PNG save). `lewton 0.10` + `ogg 0.8` (pure-Rust Vorbis decode for the bundled CC0 sound clips); sound playback uses the Windows system winmm API directly. The procedural matte texture adds no assets or crates.
+- Added in v1.0.0/v1.1.0: `calamine 0.40` (Excel/ODS import), `ambers 0.6` + `arrow-array 57` (SPSS .sav/.zsav import), `rust_xlsxwriter 0.106` (Excel report export), `zip 9` (Word .docx export), `rfd 0.15.4` (native file dialogs), `image 0.25` png feature (GUI screenshot verification and graph PNG save), `lewton 0.10` + `ogg 0.8` (pure-Rust Vorbis decode for the bundled CC0 sound clips; `ogg` arrives transitively via `lewton`); sound playback uses the Windows system winmm API directly. The procedural matte texture adds no assets or crates.
+- v1.2.0: no new crates. Window-position validation calls Win32 `EnumDisplayMonitors`, `GetMonitorInfoW` and `GetDpiForSystem` through inline `extern "system"` FFI; the update check invokes system `curl`; the app icon is generated procedurally. `lewton`/`ogg` remain from v1.1 for the unchanged bundled sounds.
 
 ## Reproducing checks
 
@@ -122,6 +174,8 @@ cargo test --workspace
 cargo run -p pls-cli -- run --project examples/corporate_reputation/project.json
 cargo run -p pls-cli -- report --project examples/corporate_reputation/project.json --format all
 cargo run -p pls-gui -- --project examples/corporate_reputation/project.json
-# GUI verification flags: --theme classic|ash-grey|matte-carbon|nightfall|meteorite|aurora|sage|colorblind-dark, --lang en|id
-# pls-gui unit tests: canvas 2 (SVG export, zoom clamp), validation 2, sounds 1 (WAV header); pls-core 62, pls-io 15, pls-cli reference 1
+# GUI flags: --theme classic|ash-grey|matte-carbon|nightfall|meteorite|aurora|sage|colorblind-dark, --lang en|id,
+#   --ui-scale <0.75-1.75>, --animation-level off|minimal|balanced|dynamic|exaggerated, --settings <category>,
+#   --version, --help; verification/dev: --graph-export, --theme-menu-open, --flip-preview <theme>:<progress>, --shortcuts
+# pls-gui unit tests: 18 (canvas 2: SVG export, zoom clamp; validation 2; sounds 1; motion 4; prefs 3; diagnostics 2; update 2; icon 1; main geometry 1); pls-core 62, pls-io 15, pls-cli reference 1
 ```
