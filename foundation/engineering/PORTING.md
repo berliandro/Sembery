@@ -53,7 +53,57 @@ approximations remain.
   project), localization expanded to 548 keys, the per-user Inno Setup script
   `apps/sembery/installer/sembery.iss`, release workflow zip + installer +
   `SHA256SUMS.txt` with pinned Inno Setup 7.1.1 and optional PFX signing hook,
-  and `docs/CODE_SIGNING.md` (SmartScreen/signing guidance).
+  and `docs/CODE_SIGNING.md` (SmartScreen/signing guidance). v1.5.0 additions:
+  Phase 1 invite-gated distribution — `update.rs` parses only the encrypted
+  pack (`sembery-pack-*-windows-x86_64.enc`) and `keyring.json` release
+  assets (plain zip/SHA256SUMS ignored), fetches the live keyring, requires
+  version/pack match, loads the DPAPI-protected invite key, verifies the
+  Ed25519 keyring signature and unwraps the per-version pack key, downloads
+  the `.enc` pack via system `curl`, verifies SHA-256 against the signed
+  keyring, decrypts via `pls-dist` and safely extracts into staging before
+  the unchanged swap/relaunch helper; the installer `installer/sembery.iss`
+  is gated (contains only `sembery-gate.exe`, Activation wizard page runs
+  `check`/`unlock`, decrypts the pack into `{app}`, saves the invite key,
+  supports `/KEYFILE=`/`/KEY=`); details in
+  [`docs/INVITE_DISTRIBUTION.md`](../../docs/INVITE_DISTRIBUTION.md).
+- **pls-dist** (library): invite-gated distribution primitives for Phase 1.
+  Master secret (32 random bytes, outside the repo and in GitHub Actions
+  secret `SEMBERY_PACK_MASTER`) derives via HKDF-SHA256 (salt `sembery-v1`)
+  an Ed25519 keyring signing key (`keyring-signing-ed25519`; public key
+  embedded from `distribution/keyring_public.key`) and a 32-byte per-version
+  pack key (`pack-v1:<version>`). Invite keys are 20 random bytes (160 bits)
+  encoded as Crockford base32 in 8 groups of 4 with `SMBR-` prefix
+  (normalization accepts lowercase/spaces/hyphens and maps I/L→1, O→0);
+  X25519 secret = HKDF-SHA256(seed, salt `sembery-invite-v1`, info
+  `x25519-secret`), recipient id = first 16 hex chars of SHA-256(public key).
+  Keyring entries `{id, ephemeral_public_key, nonce, wrapped_key}` use a
+  random ephemeral X25519 ECDH → HKDF(salt=recipient_public, info
+  `pack-key-wrap-v1|<version>|<id>`) → ChaCha20-Poly1305 (AAD
+  `sembery-pack-key-v1|<version>|<id>`); the keyring `{format, version,
+  pack_asset, pack_sha256, entries, signature}` is signed with Ed25519 over
+  canonical JSON of the unsigned fields (pack SHA-256 is covered by the
+  signature); packs are `SEMBERY-PACK-V1` + 12-byte nonce +
+  ChaCha20-Poly1305 ciphertext (AAD `sembery-pack-v1|<version>`). Includes
+  safe zip extraction (`enclosed_name` + `Normal` components only, 350 MB
+  cap) and Windows DPAPI (`CryptProtectData`, current-user, UI forbidden)
+  invite-key storage at `%APPDATA%\Sembery\invite.dat` (plain fallback
+  non-Windows). 6 unit tests (including DPAPI/secret protection roundtrip).
+- **sembery-gate** (binary `sembery-gate.exe`): installer helper + maintainer
+  key tool. Installer commands `check` (exit 0 valid, 1 invalid/revoked, 2
+  network/other) and `unlock` (fetch keyring, verify/unwrap, download `.enc`
+  via system curl, verify SHA-256 vs signed keyring, decrypt, extract to
+  target, require both exes, save DPAPI invite key; env overrides
+  `SEMBERY_KEYRING_URL`/`SEMBERY_RELEASE_BASE` default to
+  `https://github.com/berliandro/Sembery/releases/latest/download/keyring.json`
+  and `.../releases/latest/download`). Maintainer commands `issue --label`,
+  `revoke --label`, `keyring --version ... --pack-asset ... --pack-sha256 ...
+  --recipients ... --out ... [--master-file]` (verifies master matches
+  embedded public key) and `pack --version ... --input-zip ... --out ...
+  [--master-file]`. Committed public files: `distribution/keyring_public.key`
+  and `distribution/recipients.json` (initial recipients patrick, jeremy,
+  guest-1); private master and invite ledger live outside the repo
+  (`C:\Users\nberl\.sembery-distribution\master.key`,
+  `invite-keys.json`).
 
 ## Algorithm mapping
 
@@ -139,7 +189,7 @@ approximations remain.
   548 dictionary entries with English fallback (492 in v1.2.0; 526 in v1.3.0
   with the Sounds per event section title/description and 32 sound option
   labels; v1.4.0 adds 22 entries for Auto-update, interval labels, updater
-  states/buttons and the save guard). Coverage includes shell/chrome,
+  states/buttons and the save guard; unchanged in v1.5.0). Coverage includes shell/chrome,
   settings/dialogs/shortcuts/overview/data/report chrome, Model view/toolbar/
   inspector, Results, Analysis launcher/form labels/descriptions and validation
   errors (`views.rs`, `analysis.rs`, `main.rs`); English fallback remains for
@@ -161,7 +211,8 @@ approximations remain.
   `sanitize_update_interval`; const `UPDATE_INTERVALS`), window size
   (OS logical px at 100% zoom), position and maximized state. Edited in the modal
   Settings window (top-bar Settings button or Ctrl+,) with instant apply and
-  auto-save.
+  auto-save. The DPAPI-protected invite key is stored separately by `pls-dist`
+  at `%APPDATA%\Sembery\invite.dat` (not in `preferences.json`).
 - Display scaling and zoom: v1.2 calls `ctx.set_zoom_factor(prefs.ui_scale)`
   instead of `set_pixels_per_point`; egui computes
   `pixels_per_point = zoom_factor * native_pixels_per_point`, so interface zoom
@@ -227,38 +278,50 @@ approximations remain.
   an error banner pointing to Settings > About & updates. Settings shows the
   recent log tail, Copy diagnostics (header + last 40 lines), Open log file and
   Open config folder (`explorer /select`, `open`, `xdg-open`).
-- Update check and in-app updater: `update.rs` runs system `curl` on a
-  background thread (no new external crate) with `CREATE_NO_WINDOW` on Windows
-  against `https://api.github.com/repos/berliandro/Sembery/releases/latest`
+- Update check and in-app updater (v1.5.0 gated): `update.rs` runs system
+  `curl` on a background thread with `CREATE_NO_WINDOW` on Windows against
+  `https://api.github.com/repos/berliandro/Sembery/releases/latest`
   (`Accept: application/vnd.github+json`, `-A Sembery-UpdateCheck`,
   `--connect-timeout 5`, `--max-time 10`), parses
   `tag_name`/`html_url`/`published_at` plus the `assets` array into
-  `UpdateInfo { version, url, published_at, asset_name, zip_url, sums_url }`
-  (Windows zip matched by `sembery-` prefix and `-windows-x86_64.zip` suffix,
-  and `SHA256SUMS.txt`), and compares numeric semver (prerelease suffix
-  ignored). `UpdateState` covers Idle, Checking, UpToDate,
-  Available(UpdateInfo), Downloading(version), Verifying(version),
-  Ready(UpdateInfo, staged_dir), Applying(version), Failed(error); `is_busy()`
-  covers Checking/Downloading/Verifying/Applying. Auto-update (`auto_update`,
-  default on; replaces v1.3 `check_updates`) checks at startup and while running
-  when `last_update_check` is missing or older than `update_interval_hours`
+  `UpdateInfo { version, url, published_at, pack_asset, pack_url,
+  keyring_url }`: it selects the encrypted pack (`sembery-pack-*-windows-x86_64.enc`)
+  and `keyring.json` asset URLs; plain zip and `SHA256SUMS.txt` assets are
+  ignored. Compares numeric semver (prerelease suffix ignored). `UpdateState`
+  covers Idle, Checking, UpToDate, Available(UpdateInfo),
+  Downloading(version), Verifying(version), Ready(UpdateInfo, staged_dir),
+  Applying(version), Failed(error); `is_busy()` covers
+  Checking/Downloading/Verifying/Applying. Auto-update (`auto_update`, default
+  on; replaces v1.3 `check_updates`) checks at startup and while running when
+  `last_update_check` is missing or older than `update_interval_hours`
   (1/6/12/24/72/168 h, default 24; disabled in screenshot automation);
   last-checked is persisted on UpToDate, Available and check-Failed; manual
   Check now is disabled while busy or Ready; failures are silent in the
-  background but shown in Settings; no telemetry. `stage_async` downloads
-  `SHA256SUMS.txt` and the zip with system `curl.exe`, verifies pure-Rust
-  SHA-256 (`sha256_hex`/`sha256_file`) case-insensitively against the asset's
-  sums line (mismatch rejected and archive deleted), and extracts safely with
-  the workspace `zip` crate into
+  background but shown in Settings; no telemetry. `stage_gated_into` (called by
+  `stage_async`) downloads `keyring.json` with system `curl.exe`, parses it,
+  requires `keyring.version == release version` and matching `pack_asset`,
+  loads the saved DPAPI invite key (`pls_dist::load_invite_key`; a missing key
+  tells the user to install with the invite-gated installer), verifies the
+  Ed25519 keyring signature and unwraps the per-version pack key (invalid or
+  revoked keys map to "This copy is not authorized for updates: ..."),
+  downloads the `.enc` pack to the staging folder, verifies its SHA-256
+  (`sha256_hex`/`sha256_file`) case-insensitively against the signed keyring's
+  `pack_sha256` (mismatch aborts and cleans staging), decrypts with
+  `pls_dist::decrypt_pack`, safely extracts with the workspace `zip` crate into
   `%LOCALAPPDATA%\Sembery\updates\v<version>\app` (rejects unsafe paths via
   `enclosed_name` + only `Normal` components, 350 MB cap, requires both
-  `sembery.exe` and `sembery-gui.exe`, deletes `update.zip`, cleans up on
-  failure). Auto-update ON stages automatically but waits for the user's click
-  on **Restart & update** or the top-bar **Restart for vX** chip; auto-update
-  OFF runs download/verify/stage from **Update & restart** and applies when
-  Ready. `apply_update_and_restart` auto-saves a dirty saved project, blocks
-  restart with "Save the project before restarting to update." when an unsaved
-  new project cannot be saved or a save conflicts, probes the install dir for
+  `sembery.exe` and `sembery-gui.exe`, deletes `update.enc`, cleans up on
+  failure). The old plain zip/SHA256SUMS staging helpers and their tests were
+  removed; update tests are now 5 (`version_comparison`,
+  `release_json_parsing`, `sha256_matches_known_vectors`,
+  `gated_stage_requires_valid_invite_and_verifies_checksum`,
+  `staged_files_replace_target_and_leave_no_temp_files`). Auto-update ON
+  stages automatically but waits for the user's click on **Restart & update**
+  or the top-bar **Restart for vX** chip; auto-update OFF runs
+  download/verify/stage from **Update & restart** and applies when Ready.
+  `apply_update_and_restart` auto-saves a dirty saved project, blocks restart
+  with "Save the project before restarting to update." when an unsaved new
+  project cannot be saved or a save conflicts, probes the install dir for
   writability (read-only error suggests the per-user installer), copies the
   running exe to `updates\sembery-updater.exe` and spawns it with `--apply-update
   --staged <dir> --target <dir> --pid <pid> --version <v> [--project <path>]`;
@@ -270,27 +333,73 @@ approximations remain.
   keeps unrelated user files, removes backup and staged dirs and relaunches
   `sembery-gui.exe` with optional `--project` (failure shows native
   `MessageBoxW` on Windows and exits 1). Requires network access, `curl.exe`
-  on PATH and a Release with the named zip asset and `SHA256SUMS.txt`;
-  self-update starts from v1.4.0 onward.
-- Installer and release assets: `apps/sembery/installer/sembery.iss` (Inno Setup
-  7.1.1, compatible with 6.3+) installs per-user to
+  on PATH and a Release carrying the encrypted pack asset and `keyring.json`;
+  self-update works from v1.5.0 onward; v1.4.0 and older cannot parse gated
+  assets and need one manual gated install. Revocation blocks new installs and
+  future in-app updates via the live keyring, but already-installed copies are
+  not remotely disabled (no phone-home). Source remains public under
+  `MIT OR Apache-2.0` (Phase 1 gates ready-to-run artifacts, not source
+  builds); dev/source builds without a saved invite key cannot auto-update and
+  show a clear message.
+- Installer and release assets (v1.5.0 gated): `apps/sembery/installer/sembery.iss`
+  (Inno Setup 7.1.1, compatible with 6.3+) installs per-user to
   `{localappdata}\Programs\Sembery` with `PrivilegesRequired=lowest` (no
   admin/UAC), `ArchitecturesAllowed=x64compatible`,
   `InstallIn64BitMode=x64compatible`, `MinVersion=10.0`, lzma2/max solid,
   OutputBaseFilename `sembery-v{#AppVersion}-windows-x86_64-setup`, Start Menu
   group + uninstall shortcuts, optional desktop shortcut (unchecked default),
-  uninstall entry + app icon, and both exes, README, CHANGELOG, licences,
-  `SOUND-CREDITS.md` and the full example project; no file associations.
-  `.github/workflows/release.yml` builds the zip, downloads and SHA-256-verifies
-  the pinned Inno Setup 7.1.1 installer from the official jrsoftware GitHub
-  release, compiles the installer with `/DAppVersion=<tag without v>`, writes
-  `SHA256SUMS.txt` with lower-case hashes for both the zip and the setup exe,
-  and optionally signs both exes and the setup exe with Windows SDK `signtool`
-  (SHA-256 digest, DigiCert RFC 3161 timestamp) when `WINDOWS_PFX_BASE64` /
-  `WINDOWS_PFX_PASSWORD` secrets exist. Unsigned releases show SmartScreen/MOTW
-  prompts until signed and/or reputation builds; see `docs/CODE_SIGNING.md`
-  (current status, secrets setup, EV no longer bypasses SmartScreen since 2024,
-  Store/Azure Artifact Signing/SignPath/OV options).
+  uninstall entry + app icon, and `[UninstallDelete]` for `{app}`; no file
+  associations. The installer contains **no app binaries**: `[Files]` has only
+  `sembery-gate.exe` (`dontcopy`) and the Pascal wizard. `InitializeWizard`
+  extracts the temporary helper and adds an Activation wizard page
+  (`CreateInputQueryPage` after SelectDir, password field "Invite key:").
+  `NextButtonClick` writes the key to a temp file and runs `sembery-gate check`
+  hidden; failure shows a message box and blocks Next. `CurStepChanged(ssInstall)`
+  runs `sembery-gate unlock` hidden to fetch the signed keyring, download and
+  verify the encrypted pack, decrypt it into `{app}` and save the DPAPI invite
+  key for updates; failure aborts install. Silent automation supports
+  `/KEYFILE=<path>` and `/KEY=<invite-key>`. Locally tested with file-URL
+  env overrides: valid key installs decrypted files + `invite.dat` and
+  uninstalls cleanly; bad key exits 1 and leaves no install dir. Pack asset is
+  roughly 10 MB; the installer contains no app payload.
+  `.github/workflows/release.yml` requires the `SEMBERY_PACK_MASTER` secret
+  (job fails if missing), builds `pls-cli`, `pls-gui` and `sembery-gate`,
+  optionally signs all three exes and later the setup exe with Windows SDK
+  `signtool` (SHA-256 digest, DigiCert RFC 3161 timestamp) when
+  `WINDOWS_PFX_BASE64` / `WINDOWS_PFX_PASSWORD` exist (unsigned-notice step
+  otherwise), packages the payload zip in `dist/` (never published), runs
+  `sembery-gate pack` with `SEMBERY_PACK_MASTER`, hashes the `.enc`, runs
+  `sembery-gate keyring` with `distribution/recipients.json` and the hash,
+  deletes `payload.zip`, downloads and SHA-256-verifies the pinned Inno Setup
+  7.1.1 installer from the official jrsoftware GitHub release, compiles the
+  gated installer with `/DAppVersion=<tag without v>`, and writes
+  `SHA256SUMS.txt` for the setup exe, encrypted pack and `keyring.json`; the
+  workflow publishes only `**/*-setup.exe`, `sembery-pack-*.enc`,
+  `keyring.json` and `SHA256SUMS.txt`. No plain zip or plain exe is published;
+  historical v1.0.0–v1.4.0 plain release assets were removed from GitHub
+  Releases and privately backed up outside the repo. Unsigned releases show
+  SmartScreen/MOTW prompts on the setup exe until signed and/or reputation
+  builds; the pack `.enc` is data protected by the Ed25519-signed keyring +
+  ChaCha20-Poly1305 + SHA-256 checksums rather than Authenticode. See
+  `docs/CODE_SIGNING.md` (current status, secrets setup, EV no longer bypasses
+  SmartScreen since 2024, Store/Azure Artifact Signing/SignPath/OV options)
+  and `docs/INVITE_DISTRIBUTION.md` (architecture, threat model, issue/revoke,
+  keyring rotation, release procedure, master backup/rotation, local tests).
+- Invite-gated distribution files and keys (v1.5.0): committed public files
+  are `apps/sembery/distribution/keyring_public.key` (Ed25519 verifying key)
+  and `apps/sembery/distribution/recipients.json` (labels, ids, X25519 public
+  keys only; initial recipients patrick `ba4446fd8f8d34be`, jeremy
+  `04d906295c857edf`, guest-1 `eb8267e0721155f5`). The private master secret
+  lives outside the repo at `C:\Users\nberl\.sembery-distribution\master.key`
+  and in the GitHub Actions secret `SEMBERY_PACK_MASTER`; the private invite
+  key ledger lives outside the repo at
+  `C:\Users\nberl\.sembery-distribution\invite-keys.json`. Losing the master
+  prevents building new keyrings/packs; leaking it requires generating a new
+  master, updating the embedded public key (`distribution/keyring_public.key`
+  and its `include_str!` in `pls-dist`), publishing a new release and
+  reissuing all invite keys. Local gate tests use `SEMBERY_KEYRING_URL` and
+  `SEMBERY_RELEASE_BASE` `file://` overrides; silent installer test uses
+  `/KEYFILE=<path> /DIR=<temp>` (do not print keys).
 - Procedural app icon: `icon.rs` draws a 256×256 RGBA icon with 3× supersampling
   (rounded indigo→teal tile and three-node path glyph) once at startup for
   `ViewportBuilder::with_icon`; no raster files. Release builds use
@@ -308,6 +417,7 @@ approximations remain.
 - v1.2.0: no new crates. Window-position validation calls Win32 `EnumDisplayMonitors`, `GetMonitorInfoW` and `GetDpiForSystem` through inline `extern "system"` FFI; the update check invokes system `curl`; the app icon is generated procedurally. `lewton`/`ogg` remain from v1.1 for the bundled sounds.
 - v1.3.0: no new crates. `lewton`/`ogg` remain the only sound dependencies (32 bundled CC0 clips decoded with the same pure-Rust path and Windows winmm playback); the sound dropdown and detached-island zoom slider are procedural egui widgets in `widgets.rs`; no other new assets or crates.
 - v1.4.0: no new external crates. `pls-gui` now also depends on the workspace `zip = "9"` for safe update extraction — already present in the workspace and lockfile for Word `.docx` export (Cargo.lock updated for the dependency edge only). SHA-256 is pure Rust; downloads use system `curl.exe`; the updater helper uses Windows kernel32 FFI for PID wait and `MessageBoxW`; the installer is an Inno Setup script (`installer/sembery.iss`) compiled in CI, not a Rust dependency.
+- v1.5.0: new workspace dependencies for `pls-dist` (and `sembery-gate`/`pls-gui` via `pls-dist`): `x25519-dalek 2.0` (`static_secrets`), `ed25519-dalek 2.1`, `chacha20poly1305 0.10`, `hkdf 0.12`, `sha2 0.10`, `base64 0.22`, plus the existing workspace `zip 9` used for safe zip extraction in `pls-dist`; `pls-gui` adds a path dependency on `pls-dist`. DPAPI storage uses Windows `CryptProtectData` FFI in `pls-dist` (plain fallback non-Windows). Downloads still use system `curl`; the gated installer is Inno Setup + Pascal wizard script, not a Rust dependency.
 
 ## Reproducing checks
 
@@ -325,7 +435,8 @@ cargo run -p pls-gui -- --project examples/corporate_reputation/project.json
 #   --version, --help; verification/dev: --graph-export, --theme-menu-open, --sound-menu-open,
 #   --flip-preview <theme>:<progress>, --shortcuts
 # internal helper entry (not a public flag): --apply-update --staged <dir> --target <dir> --pid <pid> --version <v> [--project <path>]
-# pls-gui unit tests: 28 (canvas 2: SVG export, zoom clamp; diagnostics 2; icon 1; motion 4; prefs 5: incl. legacy check_updates migration; sounds 2: option counts + 32 clip decode; main geometry 1; update 7: version comparison, release JSON with assets, SHA-256 vectors, sums parser, verified extraction/bad hash rejection, local file-URL download/stage, staged-file swap; validation 2; widgets zoom 2: detach/pin/reglue + label-press rejection); pls-core 62, pls-io 15, pls-cli reference 1
-# Screenshots: apps/sembery/screenshots/ (v1.4.0 final set, 33 files: same 33 names as v1.3.0 refreshed incl. settings_about.png with Auto-update checkbox/interval dropdown/Check now, theme_flip.png non-blocking wave band, settings_sound.png per-event rows, settings_sound_menu.png None + 8 options, preferences.png zoom slider at rest; no screenshot of the transient island drag)
-# Localization: 548 entries; installer: apps/sembery/installer/sembery.iss (Inno Setup 7.1.1); signing guidance: docs/CODE_SIGNING.md
+# gate tool: cargo run -p sembery-gate -- --help  (check, unlock, issue, revoke, keyring, pack)
+# pls-gui unit tests: 26 (canvas 2: SVG export, zoom clamp; diagnostics 2; icon 1; motion 4; prefs 5: incl. legacy check_updates migration; sounds 2: option counts + 32 clip decode; main geometry 1; update 5: version comparison, release JSON with gated assets + old zip ignored, SHA-256 vectors, gated staging with valid invite/revoked beta rejected/corrupted pack checksum rejected, staged-file swap; validation 2; widgets zoom 2: detach/pin/reglue + label-press rejection); pls-core 62, pls-io 15, pls-cli reference 1, pls-dist 6 (invite key roundtrip/normalization; keyring active-recipient wrapping with tamper/revoke/stranger rejection; pack roundtrip + wrong key/version/corruption; safe zip extraction; SHA-256 vectors; DPAPI/secret protection roundtrip)
+# Screenshots: apps/sembery/screenshots/ (33 files unchanged from v1.4.0: same names as v1.3.0 incl. settings_about.png with Auto-update checkbox/interval dropdown/Check now, theme_flip.png non-blocking wave band, settings_sound.png per-event rows, settings_sound_menu.png None + 8 options, preferences.png zoom slider at rest; no screenshot of the transient island drag; no UI visual changes in v1.5.0)
+# Localization: 548 entries (unchanged in v1.5.0); installer: apps/sembery/installer/sembery.iss (Inno Setup 7.1.1, gated); signing guidance: docs/CODE_SIGNING.md; invite-gated distribution: docs/INVITE_DISTRIBUTION.md
 ```

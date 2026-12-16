@@ -26,9 +26,9 @@ pub struct UpdateInfo {
     pub version: String,
     pub url: String,
     pub published_at: Option<String>,
-    pub asset_name: Option<String>,
-    pub zip_url: Option<String>,
-    pub sums_url: Option<String>,
+    pub pack_asset: Option<String>,
+    pub pack_url: Option<String>,
+    pub keyring_url: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -111,22 +111,22 @@ pub fn parse_release_json(body: &str) -> Result<UpdateInfo, String> {
         .get("published_at")
         .and_then(|entry| entry.as_str())
         .map(ToString::to_string);
-    let (asset_name, zip_url) = find_asset_url(&value, |name| {
-        name.starts_with("sembery-")
-            && name.ends_with("-windows-x86_64.zip")
-            && name.len() > "sembery--windows-x86_64.zip".len()
+    let (pack_asset, pack_url) = find_asset_url(&value, |name| {
+        name.starts_with("sembery-pack-")
+            && name.ends_with(".enc")
+            && pls_dist::safe_asset_name(name)
     })
     .map(|(name, url)| (Some(name), Some(url)))
     .unwrap_or((None, None));
-    let sums_url = find_asset_url(&value, |name| name.eq_ignore_ascii_case("SHA256SUMS.txt"))
+    let keyring_url = find_asset_url(&value, |name| name.eq_ignore_ascii_case("keyring.json"))
         .map(|(_, url)| url);
     Ok(UpdateInfo {
         version,
         url,
         published_at,
-        asset_name,
-        zip_url,
-        sums_url,
+        pack_asset,
+        pack_url,
+        keyring_url,
     })
 }
 
@@ -345,101 +345,6 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(sha256_hex(&data))
 }
 
-/// Parses a `SHA256SUMS.txt` style file and returns the lower-case hash for `file_name`.
-pub fn parse_sums_for(text: &str, file_name: &str) -> Option<String> {
-    for line in text.lines() {
-        let mut parts = line.split_whitespace();
-        let Some(hash) = parts.next() else {
-            continue;
-        };
-        if hash.len() != 64 || !hash.chars().all(|ch| ch.is_ascii_hexdigit()) {
-            continue;
-        }
-        let Some(name) = parts.next() else {
-            continue;
-        };
-        let name = name.trim_start_matches('*');
-        if name.eq_ignore_ascii_case(file_name) {
-            return Some(hash.to_ascii_lowercase());
-        }
-    }
-    None
-}
-
-fn extract_zip(zip_path: &Path, destination: &Path) -> Result<(), String> {
-    let file =
-        File::open(zip_path).map_err(|error| format!("Could not open update archive: {error}"))?;
-    let mut archive = zip::ZipArchive::new(file)
-        .map_err(|error| format!("Update archive is not a valid zip file: {error}"))?;
-    let mut total_written: u64 = 0;
-    for index in 0..archive.len() {
-        let mut entry = archive
-            .by_index(index)
-            .map_err(|error| format!("Could not read zip entry: {error}"))?;
-        let Some(enclosed) = entry.enclosed_name() else {
-            return Err("Update archive contains an unsafe path.".into());
-        };
-        let relative: PathBuf = enclosed.to_path_buf();
-        if relative.as_os_str().is_empty()
-            || relative
-                .components()
-                .any(|component| !matches!(component, Component::Normal(_)))
-        {
-            return Err("Update archive contains an unsafe path.".into());
-        }
-        let output_path = destination.join(&relative);
-        if entry.is_dir() {
-            fs::create_dir_all(&output_path)
-                .map_err(|error| format!("Could not create update folder: {error}"))?;
-            continue;
-        }
-        total_written = total_written.saturating_add(entry.size());
-        if total_written > 350 * 1024 * 1024 {
-            return Err("Update archive is larger than expected.".into());
-        }
-        if let Some(parent) = output_path.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|error| format!("Could not create update folder: {error}"))?;
-        }
-        let mut output = File::create(&output_path)
-            .map_err(|error| format!("Could not write extracted file: {error}"))?;
-        std::io::copy(&mut entry, &mut output)
-            .map_err(|error| format!("Could not extract update file: {error}"))?;
-    }
-    Ok(())
-}
-
-fn verify_and_extract_into(
-    zip_path: &Path,
-    sums_text: &str,
-    asset_name: &str,
-    staging_dir: &Path,
-) -> Result<PathBuf, String> {
-    let expected = parse_sums_for(sums_text, asset_name)
-        .ok_or_else(|| format!("SHA256SUMS.txt does not list {asset_name}."))?;
-    let actual = sha256_file(zip_path)?;
-    if !actual.eq_ignore_ascii_case(&expected) {
-        let _ = fs::remove_file(zip_path);
-        return Err(format!(
-            "SHA-256 checksum mismatch for {asset_name} (expected {expected}, got {actual}). Update aborted."
-        ));
-    }
-    let app_dir = staging_dir.join("app");
-    if app_dir.exists() {
-        fs::remove_dir_all(&app_dir)
-            .map_err(|error| format!("Could not reset update folder: {error}"))?;
-    }
-    fs::create_dir_all(&app_dir)
-        .map_err(|error| format!("Could not create update folder: {error}"))?;
-    extract_zip(zip_path, &app_dir)?;
-    for required in ["sembery-gui.exe", "sembery.exe"] {
-        if !app_dir.join(required).is_file() {
-            return Err(format!("Update archive is missing {required}."));
-        }
-    }
-    Ok(app_dir)
-}
-
 fn stage_update(
     info: &UpdateInfo,
     progress: &mut dyn FnMut(UpdateState),
@@ -452,39 +357,99 @@ fn stage_update_into(
     root: &Path,
     progress: &mut dyn FnMut(UpdateState),
 ) -> Result<PathBuf, String> {
-    let Some(asset_name) = info.asset_name.clone() else {
-        return Err("The latest release does not include the Windows zip asset.".into());
+    stage_gated_into(info, root, progress, None, None)
+}
+
+fn stage_gated_into(
+    info: &UpdateInfo,
+    root: &Path,
+    progress: &mut dyn FnMut(UpdateState),
+    verifying_override: Option<&pls_dist::VerifyingKey>,
+    invite_override: Option<&str>,
+) -> Result<PathBuf, String> {
+    let Some(pack_asset) = info.pack_asset.clone() else {
+        return Err("The latest release does not include the encrypted app pack.".into());
     };
-    let Some(zip_url) = info.zip_url.clone() else {
-        return Err("The latest release does not include a Windows zip download URL.".into());
+    let Some(pack_url) = info.pack_url.clone() else {
+        return Err("The latest release does not include an app pack download URL.".into());
     };
-    let Some(sums_url) = info.sums_url.clone() else {
-        return Err("The latest release does not include SHA256SUMS.txt.".into());
+    let Some(keyring_url) = info.keyring_url.clone() else {
+        return Err("The latest release does not include keyring.json.".into());
     };
     let staging_dir = root.join(format!("v{}", safe_version(&info.version)));
-    if staging_dir.exists() {
-        fs::remove_dir_all(&staging_dir)
-            .map_err(|error| format!("Could not clean old update files: {error}"))?;
-    }
-    fs::create_dir_all(&staging_dir)
-        .map_err(|error| format!("Could not create update folder: {error}"))?;
-    progress(UpdateState::Downloading(info.version.clone()));
-    let sums_text = curl_stdout(&sums_url, 20)
-        .map_err(|error| format!("Could not download SHA256SUMS.txt: {error}"))?;
-    let zip_path = staging_dir.join("update.zip");
-    curl_to_file(&zip_url, &zip_path, 300)
-        .map_err(|error| format!("Could not download the update: {error}"))?;
-    progress(UpdateState::Verifying(info.version.clone()));
-    let result = verify_and_extract_into(&zip_path, &sums_text, &asset_name, &staging_dir);
-    let _ = fs::remove_file(&zip_path);
+    let result = (|| -> Result<PathBuf, String> {
+        let keyring_text = curl_stdout(&keyring_url, 20)
+            .map_err(|error| format!("Could not download the activation keyring: {error}"))?;
+        let keyring: pls_dist::Keyring = serde_json::from_str(&keyring_text)
+            .map_err(|_| "The activation keyring is not valid.".to_string())?;
+        if keyring.version != info.version || keyring.pack_asset != pack_asset {
+            return Err(
+                "The activation keyring does not match this release. Run Check now again.".into(),
+            );
+        }
+        let invite = match invite_override {
+            Some(key) => key.to_string(),
+            None => pls_dist::load_invite_key().ok_or_else(|| {
+                "No invite key is saved on this PC. Install Sembery with the invite-gated installer and your key."
+                    .to_string()
+            })?,
+        };
+        let unlocked = match verifying_override {
+            Some(verifying) => pls_dist::unwrap_pack_key_with(&invite, &keyring, verifying),
+            None => pls_dist::unwrap_pack_key(&invite, &keyring),
+        }
+        .map_err(|error| {
+            if error.contains("not valid") {
+                format!("This copy is not authorized for updates: {error}")
+            } else {
+                error
+            }
+        })?;
+        if staging_dir.exists() {
+            fs::remove_dir_all(&staging_dir)
+                .map_err(|error| format!("Could not clean old update files: {error}"))?;
+        }
+        fs::create_dir_all(&staging_dir)
+            .map_err(|error| format!("Could not create update folder: {error}"))?;
+        progress(UpdateState::Downloading(info.version.clone()));
+        let pack_path = staging_dir.join("update.enc");
+        curl_to_file(&pack_url, &pack_path, 300)
+            .map_err(|error| format!("Could not download the update: {error}"))?;
+        progress(UpdateState::Verifying(info.version.clone()));
+        let actual_hash = sha256_file(&pack_path)?;
+        if !actual_hash.eq_ignore_ascii_case(&keyring.pack_sha256) {
+            return Err(
+                "SHA-256 checksum mismatch for the encrypted app pack. Update aborted.".into(),
+            );
+        }
+        let encrypted = fs::read(&pack_path)
+            .map_err(|error| format!("Could not read the downloaded app pack: {error}"))?;
+        let _ = fs::remove_file(&pack_path);
+        let zip_bytes = pls_dist::decrypt_pack(&unlocked.pack_key, &keyring.version, &encrypted)?;
+        let app_dir = staging_dir.join("app");
+        if app_dir.exists() {
+            fs::remove_dir_all(&app_dir)
+                .map_err(|error| format!("Could not reset update folder: {error}"))?;
+        }
+        fs::create_dir_all(&app_dir)
+            .map_err(|error| format!("Could not create update folder: {error}"))?;
+        pls_dist::extract_zip_bytes(&zip_bytes, &app_dir)?;
+        for required in ["sembery-gui.exe", "sembery.exe"] {
+            if !app_dir.join(required).is_file() {
+                return Err(format!("Update archive is missing {required}."));
+            }
+        }
+        Ok(app_dir)
+    })();
     match result {
         Ok(app_dir) => {
             crate::diagnostics::log(
                 "update",
                 &format!(
-                    "staged v{} at {} (SHA-256 verified against {asset_name})",
+                    "staged v{} at {} (SHA-256 verified, invite-gated pack {})",
                     info.version,
-                    app_dir.display()
+                    app_dir.display(),
+                    pack_asset
                 ),
             );
             Ok(app_dir)
@@ -887,31 +852,38 @@ mod tests {
     #[test]
     fn release_json_parsing() {
         let body = r#"{
-            "tag_name": "v1.4.0",
-            "html_url": "https://github.com/berliandro/Sembery/releases/tag/v1.4.0",
+            "tag_name": "v1.5.0",
+            "html_url": "https://github.com/berliandro/Sembery/releases/tag/v1.5.0",
             "published_at": "2026-12-20T00:00:00Z",
             "assets": [
-                {"name": "sembery-v1.4.0-windows-x86_64.zip", "browser_download_url": "https://example.test/sembery.zip"},
-                {"name": "SHA256SUMS.txt", "browser_download_url": "https://example.test/SHA256SUMS.txt"},
-                {"name": "sembery-v1.4.0-windows-x86_64-setup.exe", "browser_download_url": "https://example.test/setup.exe"}
+                {"name": "sembery-v1.5.0-windows-x86_64-setup.exe", "browser_download_url": "https://example.test/setup.exe"},
+                {"name": "sembery-pack-v1.5.0-windows-x86_64.enc", "browser_download_url": "https://example.test/pack.enc"},
+                {"name": "keyring.json", "browser_download_url": "https://example.test/keyring.json"},
+                {"name": "SHA256SUMS.txt", "browser_download_url": "https://example.test/SHA256SUMS.txt"}
             ]
         }"#;
         let info = parse_release_json(body).unwrap();
-        assert_eq!(info.version, "1.4.0");
-        assert!(info.url.ends_with("v1.4.0"));
+        assert_eq!(info.version, "1.5.0");
+        assert!(info.url.ends_with("v1.5.0"));
         assert_eq!(info.published_at.as_deref(), Some("2026-12-20T00:00:00Z"));
         assert_eq!(
-            info.asset_name.as_deref(),
-            Some("sembery-v1.4.0-windows-x86_64.zip")
+            info.pack_asset.as_deref(),
+            Some("sembery-pack-v1.5.0-windows-x86_64.enc")
         );
         assert_eq!(
-            info.zip_url.as_deref(),
-            Some("https://example.test/sembery.zip")
+            info.pack_url.as_deref(),
+            Some("https://example.test/pack.enc")
         );
         assert_eq!(
-            info.sums_url.as_deref(),
-            Some("https://example.test/SHA256SUMS.txt")
+            info.keyring_url.as_deref(),
+            Some("https://example.test/keyring.json")
         );
+        // The old plain zip asset is no longer selected for gated releases.
+        let old = r#"{"tag_name":"v1.4.0","assets":[{"name":"sembery-v1.4.0-windows-x86_64.zip","browser_download_url":"https://example.test/x.zip"}]}"#;
+        let info = parse_release_json(old).unwrap();
+        assert!(info.pack_asset.is_none());
+        assert!(info.pack_url.is_none());
+        assert!(info.keyring_url.is_none());
         assert!(parse_release_json("{}").is_err());
         assert!(parse_release_json("not json").is_err());
     }
@@ -933,67 +905,13 @@ mod tests {
     }
 
     #[test]
-    fn sums_parser_reads_expected_asset() {
-        let sums = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  sembery-v1.4.0-windows-x86_64.zip\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *SHA256SUMS.txt\n";
-        assert_eq!(
-            parse_sums_for(sums, "sembery-v1.4.0-windows-x86_64.zip").as_deref(),
-            Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
-        );
-        assert_eq!(parse_sums_for(sums, "missing.zip"), None);
-    }
-
-    #[test]
-    fn verified_zip_is_extracted_and_bad_hash_is_rejected() {
-        let root = temp_test_dir("verify");
-        let zip_path = root.join("update.zip");
+    fn gated_stage_requires_valid_invite_and_verifies_checksum() {
+        let root = temp_test_dir("gated");
+        let version = "9.9.9";
+        let asset = "sembery-pack-v9.9.9-windows-x86_64.enc";
+        let mut zip_bytes = Vec::new();
         {
-            let file = File::create(&zip_path).unwrap();
-            let mut writer = zip::ZipWriter::new(file);
-            let options = zip::write::SimpleFileOptions::default()
-                .compression_method(zip::CompressionMethod::Deflated);
-            writer.start_file("sembery.exe", options).unwrap();
-            writer.write_all(b"cli-binary").unwrap();
-            writer.start_file("sembery-gui.exe", options).unwrap();
-            writer.write_all(b"gui-binary").unwrap();
-            writer
-                .start_file("examples/corporate_reputation/project.json", options)
-                .unwrap();
-            writer.write_all(b"{}").unwrap();
-            writer.finish().unwrap();
-        }
-        let hash = sha256_file(&zip_path).unwrap();
-        let asset = "sembery-v9.9.9-windows-x86_64.zip";
-        let sums = format!("{hash}  {asset}\n");
-        let staging = root.join("staging");
-        fs::create_dir_all(&staging).unwrap();
-        let app_dir =
-            verify_and_extract_into(&zip_path, &sums, asset, &staging).expect("valid zip");
-        assert_eq!(
-            fs::read(app_dir.join("sembery-gui.exe")).unwrap(),
-            b"gui-binary"
-        );
-        assert_eq!(
-            fs::read(app_dir.join("examples/corporate_reputation/project.json")).unwrap(),
-            b"{}"
-        );
-        // Now corrupt the sums; the archive must be rejected and deleted.
-        let bad_sums = format!("{}  {asset}\n", "0".repeat(64));
-        let zip_copy = root.join("bad.zip");
-        fs::copy(&zip_path, &zip_copy).unwrap();
-        let error = verify_and_extract_into(&zip_copy, &bad_sums, asset, &staging)
-            .expect_err("bad hash must fail");
-        assert!(error.contains("checksum mismatch"));
-        assert!(!zip_copy.exists());
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn stage_update_downloads_verifies_and_extracts_from_local_urls() {
-        let root = temp_test_dir("stage");
-        let zip_path = root.join("sembery-v9.9.9-windows-x86_64.zip");
-        {
-            let file = File::create(&zip_path).unwrap();
-            let mut writer = zip::ZipWriter::new(file);
+            let mut writer = zip::ZipWriter::new(std::io::Cursor::new(&mut zip_bytes));
             let options = zip::write::SimpleFileOptions::default()
                 .compression_method(zip::CompressionMethod::Deflated);
             writer.start_file("sembery.exe", options).unwrap();
@@ -1002,29 +920,98 @@ mod tests {
             writer.write_all(b"gui").unwrap();
             writer.finish().unwrap();
         }
-        let hash = sha256_file(&zip_path).unwrap();
-        let asset = "sembery-v9.9.9-windows-x86_64.zip";
-        let sums_path = root.join("SHA256SUMS.txt");
-        fs::write(&sums_path, format!("{hash}  {asset}\n")).unwrap();
+        let (recipient_a, invite_a) = pls_dist::create_recipient("alpha").unwrap();
+        let (recipient_b, invite_b) = pls_dist::create_recipient("beta").unwrap();
+        let mut recipients = pls_dist::RecipientList::default();
+        recipients.add(recipient_a).unwrap();
+        recipients.add(recipient_b).unwrap();
+        let signing = pls_dist::SigningKey::from_bytes(&[7u8; 32]);
+        let verifying = signing.verifying_key();
+        let pack_key = [42u8; 32];
+        let encrypted = pls_dist::encrypt_pack(&pack_key, version, &zip_bytes).unwrap();
+        let pack_path = root.join(asset);
+        fs::write(&pack_path, &encrypted).unwrap();
+        let pack_sha = sha256_hex(&encrypted);
+        let keyring = pls_dist::build_keyring_with_keys(
+            &signing,
+            &pack_key,
+            version,
+            asset,
+            &pack_sha,
+            &recipients,
+        )
+        .unwrap();
+        let keyring_path = root.join("keyring.json");
+        fs::write(
+            &keyring_path,
+            serde_json::to_string_pretty(&keyring).unwrap(),
+        )
+        .unwrap();
         let file_url =
             |path: &Path| format!("file:///{}", path.display().to_string().replace('\\', "/"));
         let info = UpdateInfo {
-            version: "9.9.9".into(),
+            version: version.into(),
             url: "https://example.test/release".into(),
             published_at: None,
-            asset_name: Some(asset.into()),
-            zip_url: Some(file_url(&zip_path)),
-            sums_url: Some(file_url(&sums_path)),
+            pack_asset: Some(asset.into()),
+            pack_url: Some(file_url(&pack_path)),
+            keyring_url: Some(file_url(&keyring_path)),
         };
-        let updates_root = root.join("updates");
         let mut states = Vec::new();
         let mut progress = |state: UpdateState| states.push(state);
-        let app_dir = stage_update_into(&info, &updates_root, &mut progress).expect("staged");
+        let updates_root = root.join("updates");
+        let app_dir = stage_gated_into(
+            &info,
+            &updates_root,
+            &mut progress,
+            Some(&verifying),
+            Some(&invite_a),
+        )
+        .expect("valid invite should stage");
         assert!(matches!(states.first(), Some(UpdateState::Downloading(_))));
         assert!(matches!(states.last(), Some(UpdateState::Verifying(_))));
         assert_eq!(fs::read(app_dir.join("sembery-gui.exe")).unwrap(), b"gui");
         assert_eq!(fs::read(app_dir.join("sembery.exe")).unwrap(), b"cli");
-        assert!(!updates_root.join("v9.9.9").join("update.zip").exists());
+
+        // Revoking beta removes its keyring envelope; beta can no longer stage.
+        recipients.remove("beta").unwrap();
+        let revoked = pls_dist::build_keyring_with_keys(
+            &signing,
+            &pack_key,
+            version,
+            asset,
+            &pack_sha,
+            &recipients,
+        )
+        .unwrap();
+        fs::write(
+            &keyring_path,
+            serde_json::to_string_pretty(&revoked).unwrap(),
+        )
+        .unwrap();
+        let error = stage_gated_into(
+            &info,
+            &root.join("updates-beta"),
+            &mut |_| {},
+            Some(&verifying),
+            Some(&invite_b),
+        )
+        .expect_err("revoked invite must fail");
+        assert!(error.contains("not authorized"));
+
+        // Corrupting the encrypted pack fails the SHA-256 check before decryption.
+        let mut corrupted = encrypted.clone();
+        corrupted[20] ^= 0xff;
+        fs::write(&pack_path, &corrupted).unwrap();
+        let error = stage_gated_into(
+            &info,
+            &root.join("updates-corrupt"),
+            &mut |_| {},
+            Some(&verifying),
+            Some(&invite_a),
+        )
+        .expect_err("bad pack hash must fail");
+        assert!(error.contains("checksum mismatch"));
         let _ = fs::remove_dir_all(&root);
     }
 

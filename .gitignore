@@ -44,3 +44,7 @@ desktop.ini
 
 # --- Local packaging outputs ---
 apps/sembery/dist/
+
+# --- Distribution secrets / local private keys ---
+.sembery-distribution/
+apps/sembery/distribution/*.private.json

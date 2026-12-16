@@ -10,10 +10,11 @@ permissions:
 
 jobs:
   windows:
-    name: Windows release binaries and per-user installer
+    name: Windows invite-gated release
     runs-on: windows-latest
     env:
       HAS_WINDOWS_SIGNING_CERT: ${{ secrets.WINDOWS_PFX_BASE64 != '' }}
+      HAS_PACK_MASTER: ${{ secrets.SEMBERY_PACK_MASTER != '' }}
     defaults:
       run:
         working-directory: apps/sembery
@@ -25,8 +26,11 @@ jobs:
           toolchain: stable
           cache: true
           cache-workspaces: "apps/sembery -> target"
+      - name: Require distribution master secret
+        if: env.HAS_PACK_MASTER != 'true'
+        run: throw "SEMBERY_PACK_MASTER repository secret is required to encrypt the app pack and sign the keyring."
       - name: Build release binaries
-        run: cargo build --release --locked -p pls-cli -p pls-gui
+        run: cargo build --release --locked -p pls-cli -p pls-gui -p sembery-gate
       - name: Sign executables (optional; needs WINDOWS_PFX_BASE64 secret)
         if: env.HAS_WINDOWS_SIGNING_CERT == 'true'
         env:
@@ -38,7 +42,7 @@ jobs:
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
             Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $signtool) { throw "signtool.exe was not found in the Windows SDK" }
-          foreach ($file in @("target/release/sembery.exe", "target/release/sembery-gui.exe")) {
+          foreach ($file in @("target/release/sembery.exe", "target/release/sembery-gui.exe", "target/release/sembery-gate.exe")) {
             & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td SHA256 $file
             if ($LASTEXITCODE -ne 0) { throw "signtool failed for $file" }
           }
@@ -46,11 +50,11 @@ jobs:
       - name: Signing skipped notice
         if: env.HAS_WINDOWS_SIGNING_CERT != 'true'
         run: Write-Host "::notice::WINDOWS_PFX_BASE64 is not configured; publishing unsigned binaries. See docs/CODE_SIGNING.md for SmartScreen guidance."
-      - name: Package Windows zip
+      - name: Package app payload (not published in clear)
         run: |
           $dist = "dist"
           New-Item -ItemType Directory -Force -Path $dist | Out-Null
-          $stage = Join-Path $dist "sembery-${{ github.ref_name }}-windows-x86_64"
+          $stage = Join-Path $dist "payload"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "target/release/sembery.exe" $stage
           Copy-Item "target/release/sembery-gui.exe" $stage
@@ -58,8 +62,21 @@ jobs:
           Copy-Item "crates/pls-gui/assets/sounds/CREDITS.md" (Join-Path $stage "SOUND-CREDITS.md")
           New-Item -ItemType Directory -Force -Path (Join-Path $stage "examples") | Out-Null
           Copy-Item "examples/corporate_reputation" (Join-Path $stage "examples/corporate_reputation") -Recurse
-          $zip = Join-Path $dist "sembery-${{ github.ref_name }}-windows-x86_64.zip"
-          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath (Join-Path $dist "payload.zip") -Force
+          Remove-Item $stage -Recurse -Force
+      - name: Encrypt app pack and sign invitation keyring
+        env:
+          SEMBERY_PACK_MASTER: ${{ secrets.SEMBERY_PACK_MASTER }}
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $asset = "sembery-pack-v$version-windows-x86_64.enc"
+          & "target/release/sembery-gate.exe" pack --version $version --input-zip "dist/payload.zip" --out "dist/$asset"
+          if ($LASTEXITCODE -ne 0) { throw "Encrypting the app pack failed ($LASTEXITCODE)" }
+          $hash = (Get-FileHash -Algorithm SHA256 "dist/$asset").Hash.ToLower()
+          & "target/release/sembery-gate.exe" keyring --version $version --pack-asset $asset --pack-sha256 $hash --recipients "distribution/recipients.json" --out "dist/keyring.json"
+          if ($LASTEXITCODE -ne 0) { throw "Building the invitation keyring failed ($LASTEXITCODE)" }
+          Remove-Item "dist/payload.zip" -Force
+          Get-ChildItem "dist" | Select-Object Name, Length
       - name: Install Inno Setup 7.1.1 (pinned and checksum-verified)
         run: |
           $url = "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe"
@@ -72,7 +89,7 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP "inno7"
           $p = Start-Process -FilePath $exe -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=$dir") -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "Inno Setup install failed ($($p.ExitCode))" }
-      - name: Build per-user installer (no admin / no UAC)
+      - name: Build invite-gated per-user installer (no admin / no UAC)
         run: |
           $version = "${{ github.ref_name }}".TrimStart("v")
           $iscc = Join-Path $env:RUNNER_TEMP "inno7\ISCC.exe"
@@ -93,12 +110,17 @@ jobs:
           & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td SHA256 $setup
           if ($LASTEXITCODE -ne 0) { throw "signtool failed for the installer" }
           Remove-Item $pfx -Force
-      - name: Generate checksums for zip and installer
+      - name: Generate checksums for installer, encrypted pack and keyring
         run: |
           $dist = "dist"
           $files = Get-ChildItem $dist -File |
-            Where-Object { $_.Name -match '^sembery-v.*-windows-x86_64(-setup)?\.(zip|exe)$' } |
+            Where-Object {
+              $_.Name -match '^sembery-v.*-windows-x86_64-setup\.exe$' -or
+              $_.Name -match '^sembery-pack-v.*-windows-x86_64\.enc$' -or
+              $_.Name -eq 'keyring.json'
+            } |
             Sort-Object Name
+          if ($files.Count -lt 3) { throw "Expected setup exe, encrypted pack and keyring.json in dist" }
           $lines = foreach ($file in $files) {
             $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLower()
             "$hash  $($file.Name)"
@@ -109,8 +131,9 @@ jobs:
         uses: softprops/action-gh-release@v3.0.6
         with:
           files: |
-            apps/sembery/dist/sembery-*.zip
             apps/sembery/dist/sembery-*-setup.exe
+            apps/sembery/dist/sembery-pack-*.enc
+            apps/sembery/dist/keyring.json
             apps/sembery/dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
           generate_release_notes: true

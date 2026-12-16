@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "recipients": [
+    {
+      "id": "eb8267e0721155f5",
+      "label": "guest-1",
+      "public_key": "q+sib3pDOcMoGS5cOeVKR8T/Tyr7MwVn3hKKFYsM8Sc="
+    },
+    {
+      "id": "04d906295c857edf",
+      "label": "jeremy",
+      "public_key": "uxRlJpEJ9bCwKdIhEKJJ7DeQmGnjHH72gkq7y5stN0Y="
+    },
+    {
+      "id": "ba4446fd8f8d34be",
+      "label": "patrick",
+      "public_key": "iyCOXc2mTbUEb416XfY4+5y16+AWQt/rpri8l1FGuWY="
+    }
+  ]
+}
