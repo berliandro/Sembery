@@ -2,6 +2,30 @@
 
 All notable changes to Sembery are recorded here. Versions match the workspace version in `Cargo.toml` and the GitHub Release tag.
 
+## 1.8.0 – 2026-12-16
+
+### Click, modifier and interaction coverage across all tabs
+- Researched established interaction conventions (Figma, VS Code, Blender, Apple HIG/macOS, Excel/Google Sheets; Adobe-style modal tool modes deliberately not copied) and documented the full **interaction map** in [`docs/INTERACTIONS.md`](../../docs/INTERACTIONS.md): action -> behaviour -> tabs/where it applies.
+- **Model canvas**:
+  - Left-drag on empty canvas now pans the view directly (alongside middle-drag and Space+drag); Shift+drag box-selects constructs and Ctrl+Shift+drag adds to the selection; cursor changes between grab/grabbing, crosshair (box select/connect), pointing hand (paths) and copy (Alt).
+  - Shift+click / Ctrl+click toggle multi-selection; Ctrl+Shift+click selects the connected component; Alt+drag shows ghost copies and duplicates the selected construct(s) on release; Ctrl+D duplicates; click empty cancels path mode or clears selection; double-click empty adds a construct, double-click node renames.
+  - Right-click selects an unselected target while preserving multi-selection, and Shift+Right-click extends selection first; node context menus are selection-aware (rename, copy selection, connect from here, select connected, switch mode, duplicate, delete selection); path menus reverse/delete; canvas menu adds construct, paste (only when clipboard has constructs), select all, auto layout, fit view.
+  - Updated two-line canvas hint and node/path tooltips with mouse/modifier hints; added `BeginConnect`/`CancelConnect`/`SelectConnected`/`DuplicateConstructs` actions and `unique_construct_name`.
+- **Data tab**:
+  - Custom painted table with clickable headers (click sorts ascending/descending, Shift+click toggles column summary, right-click menu: sort asc/desc, summarize, hide when safe, copy column name).
+  - Row selection: click selects, Shift+click selects a range from the anchor, Ctrl+click toggles non-adjacent rows, Ctrl+Shift+click adds a range, Ctrl+A selects all shown rows, Esc clears; selected toolbar with count, **Copy selected**, **Clear selection**, and a discoverability hint line.
+  - Double-click a cell copies its value; right-click selects (or preserves selection) and offers Copy cell, Copy row, Copy selected rows, Filter by value, Summarize column, Hide column (only when more than one column is visible), Clear selection; Shift+Right-click extends the selection then opens the menu. Ctrl+C copies selected rows as TSV.
+- **Overview / shell**:
+  - Sembery logo is now a home button returning to Overview (tooltip, pointer cursor, focus/accessible button); nav items and project card have tooltips and click purposes (card opens Overview or the Open dialog); top-bar Save supports Shift+click = Save as; welcome recent projects have a context menu (Open, Show in folder, Remove from recent; unavailable actions hidden).
+  - Clickable stat tiles navigate to their tabs (Observations/Columns -> Data, Constructs/Paths -> Model, Saved analyses -> Results); Model structure construct chips and path rows open the selected element in Model; saved-analysis chips open Results.
+  - Status bar readouts are interactive: Zoom % fits canvas, UI % opens Appearance (Shift+click resets to 100%), F1 shortcuts opens the shortcuts dialog.
+- **Results / Report / Analysis**:
+  - Shared `render_table` now sorts by clicking headers (ascending/descending with indicators), copies a cell on double-click, and offers Copy cell / Copy row context menus.
+  - Report "Included results" chips open the result in Results; Results and Report hint lines explain sorting/copying; Analysis kind chips show their descriptions on hover and Run analysis mentions Ctrl+Enter; Ctrl+Enter runs the current analysis in Analysis.
+- **Discoverability & safety**: updated F1/Settings shortcut reference with new *Clicks & modifiers* and *Tables* groups; tooltips on every new affordance; right-click commands also exist in visible UI; unavailable context-menu items are hidden; destructive actions stay labeled/undoable; typing suppresses shortcuts as before.
+- Clipboard and shortcut handling: `Ctrl+C`/`Ctrl+V` now listen for egui's `Event::Copy`/`Event::Paste` as well as key presses, so copying selected Data rows and constructs works outside text fields while text fields keep native copy/paste; shortcut suppression now checks `text_edit_focused()` rather than any focused widget, so shortcuts keep working after clicking rows, headers or buttons.
+- Tests added: `row_selection_single_toggle_and_shift_range`, `duplicate_construct_names_stay_unique` (`pls-gui` 34 tests). Localization dictionary 552 entries (new strings fall back to English), all 33 screenshots refreshed at 2160x1380 with an isolated APPDATA against the clean example. Version 1.8.0.
+
 ## 1.7.0 – 2026-12-16
 
 ### Theme transition: no early new-theme flash

@@ -14,7 +14,7 @@ mod validation;
 mod views;
 mod widgets;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -28,8 +28,8 @@ use analysis::{
 };
 use canvas::{CanvasAction, LOGICAL_HEIGHT, LOGICAL_WIDTH};
 use eframe::egui::{
-    self, Align, Align2, CornerRadius, Frame, Id, LayerId, Layout, Margin, Order, Rect, RichText,
-    ScrollArea, Sense, Stroke, Ui, Vec2,
+    self, Align, Align2, CornerRadius, CursorIcon, FontId, Frame, Id, LayerId, Layout, Margin,
+    Order, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
 };
 use motion::AnimationLevel;
 use pls_core::Dataset;
@@ -43,9 +43,9 @@ use sounds::SoundEvent;
 use theme::{Palette, ThemeSet};
 use update::UpdateState;
 use widgets::{
-    Icon, Tone, badge, banner, empty_state, field_label, icon_button, nav_item, outlined_button,
-    paint_icon, primary_button_icon, render_table, soft_card, stat_tile, tonal_button,
-    tonal_button_icon,
+    Icon, Tone, badge, banner, empty_state, field_label, icon_button, mix, nav_item,
+    outlined_button, paint_icon, primary_button_icon, render_table, soft_card, stat_tile,
+    tonal_button, tonal_button_icon,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -310,6 +310,9 @@ pub(crate) struct SemberyApp {
     pub(crate) data_page: usize,
     pub(crate) data_rows_per_page: usize,
     pub(crate) data_filter: String,
+    pub(crate) data_selected_rows: BTreeSet<usize>,
+    pub(crate) data_row_anchor: Option<usize>,
+    data_context_column: Option<usize>,
     pub(crate) hidden_columns: Vec<String>,
     pub(crate) data_group_count: usize,
     pub(crate) data_group_source: String,
@@ -358,6 +361,90 @@ pub(crate) struct SemberyApp {
     screenshot_done: Arc<AtomicBool>,
     frame_count: u32,
     exit_after_screenshot: bool,
+}
+
+fn unique_construct_name(constructs: &[ConstructSpec], base: &str) -> String {
+    let mut candidate = base.to_string();
+    let mut suffix = 2usize;
+    while constructs
+        .iter()
+        .any(|construct| construct.name == candidate)
+    {
+        candidate = format!("{base}_{suffix}");
+        suffix += 1;
+    }
+    candidate
+}
+
+#[derive(Clone, Debug)]
+enum DataRowAction {
+    Copied(String),
+    FilterBy(String),
+    SummarizeColumn(usize),
+    HideColumn(usize),
+    ClearSelection,
+}
+
+#[derive(Clone, Debug)]
+enum DataHeaderAction {
+    SortAsc(usize),
+    SortDesc(usize),
+    Summarize(usize),
+    Hide(usize),
+    CopyName(usize),
+}
+
+fn apply_row_selection(
+    selection: &mut BTreeSet<usize>,
+    anchor: &mut Option<usize>,
+    displayed: &[usize],
+    clicked: usize,
+    shift: bool,
+    ctrl: bool,
+) {
+    if shift {
+        if let Some(anchor_row) = *anchor {
+            if let (Some(anchor_pos), Some(clicked_pos)) = (
+                displayed.iter().position(|row| *row == anchor_row),
+                displayed.iter().position(|row| *row == clicked),
+            ) {
+                let (lo, hi) = if anchor_pos <= clicked_pos {
+                    (anchor_pos, clicked_pos)
+                } else {
+                    (clicked_pos, anchor_pos)
+                };
+                if !ctrl {
+                    selection.clear();
+                }
+                for &row in &displayed[lo..=hi] {
+                    selection.insert(row);
+                }
+                return;
+            }
+        }
+        selection.clear();
+        selection.insert(clicked);
+        *anchor = Some(clicked);
+        return;
+    }
+    if ctrl {
+        if !selection.remove(&clicked) {
+            selection.insert(clicked);
+        }
+        *anchor = Some(clicked);
+    } else {
+        selection.clear();
+        selection.insert(clicked);
+        *anchor = Some(clicked);
+    }
+}
+
+fn data_row_copy_text(dataset: &Dataset, visible_columns: &[usize], row: usize) -> String {
+    visible_columns
+        .iter()
+        .map(|&column| format_cell(dataset.rows[row][column]))
+        .collect::<Vec<_>>()
+        .join("\t")
 }
 
 fn parse_arg(args: &[String], flag: &str) -> Option<String> {
@@ -567,6 +654,9 @@ impl SemberyApp {
             data_page: 0,
             data_rows_per_page: ready,
             data_filter: String::new(),
+            data_selected_rows: BTreeSet::new(),
+            data_row_anchor: None,
+            data_context_column: None,
             hidden_columns: Vec::new(),
             data_group_count: 2,
             data_group_source: String::new(),
@@ -1197,6 +1287,9 @@ impl SemberyApp {
                 self.data_summary_column.clear();
                 self.data_sort_column.clear();
                 self.data_filter.clear();
+                self.data_selected_rows.clear();
+                self.data_row_anchor = None;
+                self.data_context_column = None;
                 self.hidden_columns.clear();
                 self.generated_group_column = None;
                 self.graph_dialog_open = false;
@@ -1374,6 +1467,10 @@ impl SemberyApp {
                 self.canvas_view.fit();
                 self.data_summary_column.clear();
                 self.data_sort_column.clear();
+                self.data_filter.clear();
+                self.data_selected_rows.clear();
+                self.data_row_anchor = None;
+                self.data_context_column = None;
                 self.form = AnalysisForm::default();
                 self.form_error = None;
                 self.report_message = None;
@@ -1591,17 +1688,7 @@ impl SemberyApp {
         let mut pasted = Vec::new();
         for (index, source) in clipboard.into_iter().enumerate() {
             let base = source.name.clone();
-            let mut candidate = base.clone();
-            let mut suffix = 2usize;
-            while project
-                .model
-                .constructs
-                .iter()
-                .any(|construct| construct.name == candidate)
-            {
-                candidate = format!("{base}_{suffix}");
-                suffix += 1;
-            }
+            let candidate = unique_construct_name(&project.model.constructs, &base);
             let offset = index as f32 * 26.0;
             let position = if let Some([x, y]) = at {
                 [x + offset, y + offset]
@@ -2008,7 +2095,7 @@ impl SemberyApp {
         }
     }
 
-    pub(crate) fn handle_canvas_actions(&mut self, actions: Vec<CanvasAction>, additive: bool) {
+    pub(crate) fn handle_canvas_actions(&mut self, actions: Vec<CanvasAction>) {
         for action in actions {
             match action {
                 CanvasAction::ClearSelection => {
@@ -2017,7 +2104,7 @@ impl SemberyApp {
                     self.selected_path = None;
                     self.rename_focus = false;
                 }
-                CanvasAction::SelectConstruct(name) => {
+                CanvasAction::SelectConstruct(name, additive) => {
                     if additive {
                         if let Some(position) =
                             self.selected_set.iter().position(|item| item == &name)
@@ -2039,6 +2126,50 @@ impl SemberyApp {
                     }
                     self.selected_path = None;
                     self.form_error = None;
+                }
+                CanvasAction::SelectConnected(name) => {
+                    let Some(project) = self.project.as_ref() else {
+                        continue;
+                    };
+                    let mut connected: Vec<String> = vec![name.clone()];
+                    let mut stack = vec![name];
+                    while let Some(current) = stack.pop() {
+                        for path in &project.model.paths {
+                            let neighbor = if path.from == current {
+                                Some(&path.to)
+                            } else if path.to == current {
+                                Some(&path.from)
+                            } else {
+                                None
+                            };
+                            if let Some(neighbor) = neighbor {
+                                if !connected.iter().any(|item| item == neighbor) {
+                                    connected.push(neighbor.clone());
+                                    stack.push(neighbor.clone());
+                                }
+                            }
+                        }
+                    }
+                    let ordered: Vec<String> = project
+                        .model
+                        .constructs
+                        .iter()
+                        .filter(|construct| connected.contains(&construct.name))
+                        .map(|construct| construct.name.clone())
+                        .collect();
+                    self.selected_set = ordered.clone();
+                    self.selected_construct = ordered.first().cloned();
+                    self.rename_buffer = self.selected_construct.clone().unwrap_or_default();
+                    self.selected_path = None;
+                    self.rename_focus = false;
+                    self.status = Some((
+                        Tone::Info,
+                        format!(
+                            "Selected {} connected construct{}.",
+                            ordered.len(),
+                            if ordered.len() == 1 { "" } else { "s" }
+                        ),
+                    ));
                 }
                 CanvasAction::SelectPath(index) => {
                     self.selected_path = Some(index);
@@ -2068,22 +2199,33 @@ impl SemberyApp {
                 CanvasAction::BeginDrag => {
                     self.push_undo();
                 }
-                CanvasAction::BoxSelect(names) => {
-                    self.selected_set = names.clone();
-                    self.selected_construct = names.first().cloned();
+                CanvasAction::BoxSelect { names, additive } => {
+                    if additive {
+                        for name in names {
+                            if !self.selected_set.iter().any(|item| item == &name) {
+                                self.selected_set.push(name);
+                            }
+                        }
+                        if self.selected_construct.is_none() {
+                            self.selected_construct = self.selected_set.last().cloned();
+                        }
+                    } else {
+                        self.selected_set = names;
+                        self.selected_construct = self.selected_set.first().cloned();
+                    }
                     self.rename_buffer = self.selected_construct.clone().unwrap_or_default();
                     self.selected_path = None;
                     self.rename_focus = false;
-                    if names.len() > 1 {
-                        self.status =
-                            Some((Tone::Info, format!("Selected {} constructs.", names.len())));
+                    if self.selected_set.len() > 1 {
+                        self.status = Some((
+                            Tone::Info,
+                            format!("Selected {} constructs.", self.selected_set.len()),
+                        ));
                     }
                 }
                 CanvasAction::RenameRequest(name) => {
                     self.selected_construct = Some(name.clone());
-                    if !self.selected_set.contains(&name) {
-                        self.selected_set = vec![name.clone()];
-                    }
+                    self.selected_set = vec![name.clone()];
                     self.selected_path = None;
                     self.rename_buffer = name;
                     self.rename_focus = true;
@@ -2130,6 +2272,9 @@ impl SemberyApp {
                     self.selected_path = None;
                     self.delete_selection();
                 }
+                CanvasAction::DeleteSelection => {
+                    self.delete_selection();
+                }
                 CanvasAction::DeletePath(index) => {
                     if self
                         .project
@@ -2169,6 +2314,12 @@ impl SemberyApp {
                     self.selected_set = vec![name];
                     self.copy_selected();
                 }
+                CanvasAction::CopySelection => {
+                    self.copy_selected();
+                }
+                CanvasAction::DuplicateConstructs { names, delta } => {
+                    self.duplicate_constructs(&names, delta);
+                }
                 CanvasAction::AutoLayout => {
                     self.push_undo();
                     if let Some(project) = self.project.as_mut() {
@@ -2188,6 +2339,19 @@ impl SemberyApp {
                 }
                 CanvasAction::PasteAt(position) => {
                     self.paste_clipboard(Some(position));
+                }
+                CanvasAction::BeginConnect(name) => {
+                    self.add_path_mode = true;
+                    self.connect_from = Some(name);
+                    self.selected_path = None;
+                    self.status = Some((
+                        Tone::Info,
+                        "Path mode: click the target construct (Esc cancels).".into(),
+                    ));
+                }
+                CanvasAction::CancelConnect => {
+                    self.add_path_mode = false;
+                    self.connect_from = None;
                 }
                 CanvasAction::ConnectPick(name) => {
                     if !self.add_path_mode {
@@ -2268,6 +2432,77 @@ impl SemberyApp {
                 }
             }
         }
+    }
+
+    pub(crate) fn duplicate_selection(&mut self) {
+        let names: Vec<String> = if !self.selected_set.is_empty() {
+            self.selected_set.clone()
+        } else {
+            self.selected_construct.clone().into_iter().collect()
+        };
+        if names.is_empty() {
+            self.status = Some((Tone::Info, "Select a construct to duplicate.".into()));
+            return;
+        }
+        self.duplicate_constructs(&names, [26.0, 26.0]);
+    }
+
+    fn duplicate_constructs(&mut self, names: &[String], delta: [f32; 2]) {
+        let existing: Vec<ConstructSpec> = self
+            .project
+            .as_ref()
+            .map(|project| project.model.constructs.clone())
+            .unwrap_or_default();
+        let sources: Vec<ConstructSpec> = names
+            .iter()
+            .filter_map(|name| {
+                existing
+                    .iter()
+                    .find(|construct| &construct.name == name)
+                    .cloned()
+            })
+            .collect();
+        if sources.is_empty() {
+            return;
+        }
+        self.push_undo();
+        let Some(project) = self.project.as_mut() else {
+            return;
+        };
+        let layout_snapshot = project.layout.clone();
+        let mut created = Vec::new();
+        for source in sources {
+            let base = layout_snapshot
+                .get(&source.name)
+                .copied()
+                .unwrap_or([LOGICAL_WIDTH / 2.0, LOGICAL_HEIGHT / 2.0]);
+            let position = [
+                (base[0] + delta[0]).clamp(85.0, LOGICAL_WIDTH - 85.0),
+                (base[1] + delta[1]).clamp(55.0, LOGICAL_HEIGHT - 55.0),
+            ];
+            let candidate = unique_construct_name(&project.model.constructs, &source.name);
+            let mut clone = source;
+            clone.name = candidate.clone();
+            project.model.constructs.push(clone);
+            project.layout.insert(candidate.clone(), position);
+            created.push(candidate);
+        }
+        if let Some(first) = created.first() {
+            self.selected_construct = Some(first.clone());
+            self.rename_buffer = first.clone();
+        }
+        self.selected_set = created.clone();
+        self.selected_path = None;
+        self.rename_focus = false;
+        self.mark_dirty();
+        self.status = Some((
+            Tone::Success,
+            format!(
+                "Duplicated {} construct{}.",
+                created.len(),
+                if created.len() == 1 { "" } else { "s" }
+            ),
+        ));
     }
 
     pub(crate) fn export_model_svg(&mut self) {
@@ -4050,7 +4285,7 @@ impl SemberyApp {
     }
 
     fn nav_rail(&mut self, ui: &mut Ui, p: &Palette) {
-        ui.horizontal(|ui| {
+        let brand = ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
             ui.painter()
                 .rect_filled(rect, CornerRadius::same(12), p.primary);
@@ -4072,6 +4307,28 @@ impl SemberyApp {
                 );
             });
         });
+        let brand_response = ui
+            .interact(
+                brand.response.rect,
+                ui.make_persistent_id("brand_home"),
+                Sense::click(),
+            )
+            .on_hover_text(tr("Go to Overview (home) · Ctrl+1"));
+        if brand_response.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            ui.painter().rect_stroke(
+                brand.response.rect,
+                CornerRadius::same(12),
+                Stroke::new(1.0, p.outline_variant),
+                StrokeKind::Inside,
+            );
+        }
+        brand_response
+            .widget_info(|| WidgetInfo::labeled(Role::Button, true, "Sembery — Overview"));
+        if brand_response.clicked() {
+            self.view = View::Overview;
+            sounds::play_tap();
+        }
         ui.add_space(18.0);
         ui.label(
             RichText::new(tr("Workspace"))
@@ -4081,20 +4338,23 @@ impl SemberyApp {
         );
         ui.add_space(4.0);
         let mut clicked: Option<View> = None;
-        for (view, icon) in [
-            (View::Overview, Icon::Overview),
-            (View::Data, Icon::Data),
-            (View::Model, Icon::Model),
-            (View::Results, Icon::Results),
-            (View::Analysis, Icon::Chart),
-            (View::Report, Icon::Report),
+        for (view, icon, shortcut) in [
+            (View::Overview, Icon::Overview, "Ctrl+1"),
+            (View::Data, Icon::Data, "Ctrl+2"),
+            (View::Model, Icon::Model, "Ctrl+3"),
+            (View::Results, Icon::Results, "Ctrl+4"),
+            (View::Analysis, Icon::Chart, "Ctrl+5"),
+            (View::Report, Icon::Report, "Ctrl+6"),
         ] {
             let selected = self.view == view;
             let label = match view {
                 View::Analysis => "Analysis".to_string(),
                 _ => view.title().to_string(),
             };
-            if nav_item(ui, p, icon, &label, selected).clicked() {
+            if nav_item(ui, p, icon, &label, selected)
+                .on_hover_text(format!("{} ({shortcut})", label))
+                .clicked()
+            {
                 clicked = Some(view);
             }
         }
@@ -4104,11 +4364,14 @@ impl SemberyApp {
         ui.add_space(10.0);
         ui.separator();
         ui.add_space(4.0);
-        if nav_item(ui, p, Icon::Gear, tr("Settings"), self.prefs_open).clicked() {
+        if nav_item(ui, p, Icon::Gear, tr("Settings"), self.prefs_open)
+            .on_hover_text(tr("Settings (Ctrl+,)"))
+            .clicked()
+        {
             self.open_settings(self.settings_category);
         }
         ui.add_space(10.0);
-        soft_card(p).show(ui, |ui| {
+        let card = soft_card(p).show(ui, |ui| {
             ui.spacing_mut().item_spacing = Vec2::new(8.0, 4.0);
             ui.vertical(|ui| {
                 ui.set_width(ui.available_width());
@@ -4155,6 +4418,46 @@ impl SemberyApp {
                 }
             });
         });
+        let has_project = self.project.is_some();
+        let card_response = ui
+            .interact(
+                card.response.rect,
+                ui.make_persistent_id("nav_project_card"),
+                Sense::click(),
+            )
+            .on_hover_text(if has_project {
+                tr("Open Overview")
+            } else {
+                tr("Open a project")
+            });
+        if card_response.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            ui.painter().rect_stroke(
+                card.response.rect,
+                CornerRadius::same(16),
+                Stroke::new(1.2, p.primary),
+                StrokeKind::Inside,
+            );
+        }
+        card_response.widget_info(|| {
+            WidgetInfo::labeled(
+                Role::Button,
+                true,
+                if has_project {
+                    "Open Overview"
+                } else {
+                    "Open a project"
+                },
+            )
+        });
+        if card_response.clicked() {
+            if has_project {
+                self.view = View::Overview;
+            } else {
+                self.open_dialog();
+            }
+            sounds::play_tap();
+        }
     }
 
     fn top_bar(&mut self, ui: &mut Ui, p: &Palette) {
@@ -4163,6 +4466,7 @@ impl SemberyApp {
         let ready = self.is_ready();
         let mut run_clicked = false;
         let mut save_clicked = false;
+        let mut save_as_clicked = false;
         let mut open_clicked = false;
         let mut help_clicked = false;
         let mut settings_clicked = false;
@@ -4197,10 +4501,16 @@ impl SemberyApp {
                 }
                 if ready
                     && outlined_button(ui, p, tr("Save"))
-                        .on_hover_text(tr("Save project (Ctrl+S)"))
+                        .on_hover_text(tr(
+                            "Save project (Ctrl+S) · Shift+click: Save as (Ctrl+Shift+S)",
+                        ))
                         .clicked()
                 {
-                    save_clicked = true;
+                    if ui.input(|input| input.modifiers.shift) {
+                        save_as_clicked = true;
+                    } else {
+                        save_clicked = true;
+                    }
                 }
                 if outlined_button(ui, p, tr("Open"))
                     .on_hover_text(tr("Open project (Ctrl+O)"))
@@ -4238,6 +4548,9 @@ impl SemberyApp {
         if save_clicked {
             self.save_project(false);
         }
+        if save_as_clicked {
+            self.save_project(true);
+        }
         if open_clicked {
             self.open_dialog();
         }
@@ -4265,8 +4578,10 @@ impl SemberyApp {
             ui.add_space(20.0);
             let mut open_clicked = false;
             let mut import_clicked = false;
-            let mut open_recent: Option<String> = None;
             let recent = self.recent.clone();
+            let mut open_recent: Option<String> = None;
+            let mut remove_recent: Option<String> = None;
+            let mut reveal_recent: Option<String> = None;
             ScrollArea::vertical().id_salt("welcome_scroll").show(ui, |ui| {
                 widgets::card(p).show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -4301,7 +4616,7 @@ impl SemberyApp {
                     });
                     ui.add_space(4.0);
                     ui.label(
-                        RichText::new(tr("Tip: drop a project.json or data file (CSV, Excel, SPSS) anywhere on this window. Ctrl+O opens a project."))
+                        RichText::new(tr("Tip: drop a project.json or data file (CSV, Excel, SPSS) anywhere in this window. Ctrl+O opens a project."))
                             .size(12.0)
                             .color(p.on_surface_variant),
                     );
@@ -4337,9 +4652,34 @@ impl SemberyApp {
                                     .corner_radius(CornerRadius::same(10))
                                     .min_size(Vec2::new(0.0, 30.0)),
                                 );
+                                let response = response.on_hover_text(if exists {
+                                    tr("Click: open project · Right-click: more actions")
+                                } else {
+                                    tr("File not found · Right-click to remove from recents")
+                                });
+                                if response.hovered() {
+                                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                                }
                                 if response.clicked() && exists {
                                     open_recent = Some(entry.clone());
                                 }
+                                let entry_owned = entry.clone();
+                                let entry_menu = entry.clone();
+                                let exists_menu = exists;
+                                response.context_menu(|ui| {
+                                    if exists_menu && ui.button("Open project").clicked() {
+                                        open_recent = Some(entry_menu.clone());
+                                        ui.close();
+                                    }
+                                    if exists_menu && ui.button("Show in folder").clicked() {
+                                        reveal_recent = Some(entry_menu.clone());
+                                        ui.close();
+                                    }
+                                    if ui.button("Remove from recent list").clicked() {
+                                        remove_recent = Some(entry_owned.clone());
+                                        ui.close();
+                                    }
+                                });
                             });
                         }
                     }
@@ -4351,6 +4691,14 @@ impl SemberyApp {
             }
             if import_clicked {
                 self.import_data_dialog();
+            }
+            if let Some(path) = remove_recent {
+                self.recent.retain(|item| item != &path);
+                self.persist_recent();
+                self.status = Some((Tone::Info, "Removed project from recent list.".into()));
+            }
+            if let Some(path) = reveal_recent {
+                diagnostics::reveal_path(Path::new(&path));
             }
             if let Some(path) = open_recent {
                 self.load_project(PathBuf::from(path));
@@ -4397,6 +4745,8 @@ impl SemberyApp {
         let mut open_result: Option<String> = None;
         let mut open_clicked = false;
         let mut import_clicked = false;
+        let mut open_view: Option<View> = None;
+        let mut summary_click: Option<ModelSummaryClick> = None;
         ScrollArea::vertical().id_salt("overview_scroll").show(ui, |ui| {
             widgets::card(p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -4440,16 +4790,77 @@ impl SemberyApp {
             });
             ui.add_space(14.0);
             ui.horizontal_wrapped(|ui| {
-                stat_tile(ui, p, Icon::Data, tr("Observations"), &n.to_string(), "rows in the dataset");
-                stat_tile(ui, p, Icon::Sliders, tr("Columns"), &columns.to_string(), "observed variables");
-                stat_tile(ui, p, Icon::Model, tr("Constructs"), &constructs.to_string(), "composites in the model");
-                stat_tile(ui, p, Icon::Connect, tr("Paths"), &paths.to_string(), "structural relationships");
-                stat_tile(ui, p, Icon::Results, tr("Saved analyses"), &saved.to_string(), "result files on disk");
+                if stat_tile(
+                    ui,
+                    p,
+                    Icon::Data,
+                    tr("Observations"),
+                    &n.to_string(),
+                    "rows in the dataset",
+                )
+                .on_hover_text(tr("Open Data"))
+                .clicked()
+                {
+                    open_view = Some(View::Data);
+                }
+                if stat_tile(
+                    ui,
+                    p,
+                    Icon::Sliders,
+                    tr("Columns"),
+                    &columns.to_string(),
+                    "observed variables",
+                )
+                .on_hover_text(tr("Open Data"))
+                .clicked()
+                {
+                    open_view = Some(View::Data);
+                }
+                if stat_tile(
+                    ui,
+                    p,
+                    Icon::Model,
+                    tr("Constructs"),
+                    &constructs.to_string(),
+                    "composites in the model",
+                )
+                .on_hover_text(tr("Open Model"))
+                .clicked()
+                {
+                    open_view = Some(View::Model);
+                }
+                if stat_tile(
+                    ui,
+                    p,
+                    Icon::Connect,
+                    tr("Paths"),
+                    &paths.to_string(),
+                    "structural relationships",
+                )
+                .on_hover_text(tr("Open Model"))
+                .clicked()
+                {
+                    open_view = Some(View::Model);
+                }
+                if stat_tile(
+                    ui,
+                    p,
+                    Icon::Results,
+                    tr("Saved analyses"),
+                    &saved.to_string(),
+                    "result files on disk",
+                )
+                .on_hover_text(tr("Open Results"))
+                .clicked()
+                {
+                    open_view = Some(View::Results);
+                }
             });
             ui.add_space(20.0);
             if ui.available_width() > 980.0 {
                 ui.columns(2, |columns| {
-                    model_summary_card(&mut columns[0], p, &construct_names, &path_rows);
+                    summary_click =
+                        model_summary_card(&mut columns[0], p, &construct_names, &path_rows);
                     quick_actions_card(
                         &mut columns[1],
                         p,
@@ -4460,9 +4871,16 @@ impl SemberyApp {
                     );
                 });
             } else {
-                model_summary_card(ui, p, &construct_names, &path_rows);
+                summary_click = model_summary_card(ui, p, &construct_names, &path_rows);
                 ui.add_space(14.0);
-                quick_actions_card(ui, p, &saved_files, &mut run_clicked, &mut launcher_clicked, &mut open_result);
+                quick_actions_card(
+                    ui,
+                    p,
+                    &saved_files,
+                    &mut run_clicked,
+                    &mut launcher_clicked,
+                    &mut open_result,
+                );
             }
             ui.add_space(14.0);
             let mut settings_changed = false;
@@ -4577,10 +4995,75 @@ impl SemberyApp {
         if import_clicked {
             self.import_data_dialog();
         }
+        if let Some(view) = open_view {
+            self.view = view;
+        }
+        if let Some(click) = summary_click {
+            match click {
+                ModelSummaryClick::Construct(name) => {
+                    self.selected_construct = Some(name.clone());
+                    self.selected_set = vec![name.clone()];
+                    self.rename_buffer = name;
+                    self.selected_path = None;
+                    self.rename_focus = false;
+                    self.view = View::Model;
+                }
+                ModelSummaryClick::Path(index) => {
+                    self.selected_path = Some(index);
+                    self.selected_construct = None;
+                    self.selected_set.clear();
+                    self.view = View::Model;
+                }
+            }
+        }
         if let Some(file) = open_result {
             self.results_file = file;
             self.view = View::Results;
         }
+    }
+
+    fn data_display_rows(&self) -> Vec<usize> {
+        let Some(dataset) = self.dataset.as_ref() else {
+            return Vec::new();
+        };
+        let visible_columns: Vec<usize> = dataset
+            .columns
+            .iter()
+            .enumerate()
+            .filter(|(_, name)| !self.hidden_columns.contains(name))
+            .map(|(index, _)| index)
+            .collect();
+        let filter_lower = self.data_filter.trim().to_lowercase();
+        let mut rows: Vec<usize> = (0..dataset.n_obs())
+            .filter(|&row| {
+                if filter_lower.is_empty() {
+                    return true;
+                }
+                visible_columns.iter().any(|&column| {
+                    format_cell(dataset.rows[row][column])
+                        .to_lowercase()
+                        .contains(&filter_lower)
+                })
+            })
+            .collect();
+        if let Some(column) = dataset
+            .columns
+            .iter()
+            .position(|name| name == &self.data_sort_column)
+        {
+            let asc = self.data_sort_asc;
+            rows.sort_by(|&left, &right| {
+                let a = dataset.rows[left][column];
+                let b = dataset.rows[right][column];
+                let comparison = a.total_cmp(&b);
+                if asc {
+                    comparison.then(left.cmp(&right))
+                } else {
+                    comparison.reverse().then(left.cmp(&right))
+                }
+            });
+        }
+        rows
     }
 
     fn data_view(&mut self, ui: &mut Ui, p: &Palette) {
@@ -4745,35 +5228,22 @@ impl SemberyApp {
             .filter(|(_, name)| !self.hidden_columns.contains(name))
             .map(|(index, _)| index)
             .collect();
-        let filter_lower = self.data_filter.trim().to_lowercase();
-        let mut rows_filtered: Vec<usize> = (0..n)
-            .filter(|&row| {
-                if filter_lower.is_empty() {
-                    return true;
-                }
-                visible_columns.iter().any(|&column| {
-                    format_cell(dataset.rows[row][column])
-                        .to_lowercase()
-                        .contains(&filter_lower)
-                })
-            })
-            .collect();
-        if let Some(column) = columns
-            .iter()
-            .position(|name| name == &self.data_sort_column)
+        let rows_filtered = self.data_display_rows();
+        // Selection always tracks rows that are currently shown: filtering rows
+        // out drops them from the selection so counts and copies stay honest.
+        self.data_selected_rows
+            .retain(|row| rows_filtered.contains(row));
+        if self
+            .data_row_anchor
+            .is_some_and(|row| !rows_filtered.contains(&row))
         {
-            let asc = self.data_sort_asc;
-            rows_filtered.sort_by(|&left, &right| {
-                let a = dataset.rows[left][column];
-                let b = dataset.rows[right][column];
-                let comparison = a.total_cmp(&b);
-                if asc {
-                    comparison.then(left.cmp(&right))
-                } else {
-                    comparison.reverse().then(left.cmp(&right))
-                }
-            });
+            self.data_row_anchor = None;
         }
+        let selected_display_rows: Vec<usize> = rows_filtered
+            .iter()
+            .copied()
+            .filter(|row| self.data_selected_rows.contains(row))
+            .collect();
         let filtered_count = rows_filtered.len();
         if let Some(column) = columns
             .iter()
@@ -4869,7 +5339,36 @@ impl SemberyApp {
             self.prefs.rows_per_page = new_per_page;
             self.store_preferences();
         }
-        ui.add_space(8.0);
+        let mut copy_selected_rows = false;
+        let mut clear_row_selection = false;
+        if !self.data_selected_rows.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                badge(
+                    ui,
+                    p,
+                    &format!("{} selected", self.data_selected_rows.len()),
+                    Tone::Info,
+                );
+                if outlined_button(ui, p, tr("Copy selected")).clicked() {
+                    copy_selected_rows = true;
+                }
+                if outlined_button(ui, p, tr("Clear selection")).clicked() {
+                    clear_row_selection = true;
+                }
+            });
+        }
+        ui.label(
+            RichText::new(
+                "Click a row to select · Shift+click selects a range · Ctrl+click toggles · Double-click copies a cell · Right-click for actions · Click a header to sort · Shift+click a header for column summary",
+            )
+            .size(11.5)
+            .color(p.on_surface_variant),
+        );
+        ui.add_space(6.0);
+        let mut row_action: Option<DataRowAction> = None;
+        let mut header_action: Option<DataHeaderAction> = None;
+        let mut sort_click: Option<(String, bool)> = None;
+        let mut summary_click: Option<usize> = None;
         widgets::card(p).show(ui, |ui| {
             ui.set_width(ui.available_width());
             let max_height = (ui.available_height() - 20.0).max(220.0);
@@ -4881,49 +5380,453 @@ impl SemberyApp {
                 );
                 return;
             }
-            ScrollArea::both()
+            let header_font = FontId::proportional(11.5);
+            let cell_font = FontId::monospace(12.5);
+            let row_num_width = 60.0;
+            let mut column_widths: Vec<f32> = Vec::with_capacity(visible_columns.len());
+            for &column in &visible_columns {
+                let mut width = ui
+                    .painter()
+                    .layout_no_wrap(
+                        columns[column].to_uppercase(),
+                        header_font.clone(),
+                        p.on_surface_variant,
+                    )
+                    .size()
+                    .x
+                    + 30.0;
+                for &row_index in rows_filtered
+                    .iter()
+                    .skip(start)
+                    .take(end.saturating_sub(start))
+                    .take(80)
+                {
+                    let cell_text = format_cell(dataset.rows[row_index][column]);
+                    let cell_width = ui
+                        .painter()
+                        .layout_no_wrap(cell_text, cell_font.clone(), p.on_surface)
+                        .size()
+                        .x
+                        + 28.0;
+                    width = width.max(cell_width);
+                }
+                column_widths.push(width.clamp(76.0, 300.0));
+            }
+            let total_width = row_num_width + column_widths.iter().sum::<f32>() + 16.0;
+            egui::ScrollArea::both()
                 .id_salt("data_scroll")
                 .max_height(max_height)
                 .show(ui, |ui| {
-                    egui::Grid::new("data_grid")
-                        .striped(true)
-                        .spacing([18.0, 6.0])
-                        .show(ui, |ui| {
-                            ui.label(
-                                RichText::new("#")
-                                    .size(11.0)
-                                    .strong()
-                                    .color(p.on_surface_variant),
+                    ui.set_min_width(total_width);
+                    let (header_rect, _) =
+                        ui.allocate_exact_size(Vec2::new(total_width, 32.0), Sense::hover());
+                    let painter = ui.painter().clone();
+                    painter.text(
+                        Pos2::new(
+                            header_rect.left() + row_num_width * 0.5,
+                            header_rect.center().y,
+                        ),
+                        Align2::CENTER_CENTER,
+                        "#",
+                        header_font.clone(),
+                        p.on_surface_variant,
+                    );
+                    let mut x = header_rect.left() + row_num_width;
+                    for (visible_index, &column) in visible_columns.iter().enumerate() {
+                        let cell = Rect::from_min_size(
+                            Pos2::new(x, header_rect.top()),
+                            Vec2::new(column_widths[visible_index], header_rect.height()),
+                        );
+                        let response = ui.interact(
+                            cell,
+                            ui.make_persistent_id(("data_header", column)),
+                            Sense::click(),
+                        );
+                        let sorted = self.data_sort_column == columns[column];
+                        let summarized = self.data_summary_column == columns[column];
+                        if response.hovered() {
+                            painter.rect_filled(
+                                cell.shrink2(Vec2::new(1.0, 3.0)),
+                                CornerRadius::same(6),
+                                mix(p.surface, p.surface_container, 0.8),
                             );
-                            for &column in &visible_columns {
-                                ui.label(
-                                    RichText::new(&columns[column])
-                                        .size(11.5)
-                                        .strong()
-                                        .color(p.on_surface_variant),
-                                );
+                            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                        }
+                        if summarized {
+                            painter.circle_filled(
+                                Pos2::new(cell.left() + 9.0, cell.center().y),
+                                2.5,
+                                p.primary,
+                            );
+                        }
+                        let arrow = if sorted {
+                            if self.data_sort_asc { " ▲" } else { " ▼" }
+                        } else {
+                            ""
+                        };
+                        let label = format!("{}{}", columns[column].to_uppercase(), arrow);
+                        painter.with_clip_rect(cell).text(
+                            Pos2::new(
+                                cell.left() + if summarized { 17.0 } else { 10.0 },
+                                cell.center().y,
+                            ),
+                            Align2::LEFT_CENTER,
+                            label,
+                            header_font.clone(),
+                            if sorted {
+                                p.primary
+                            } else {
+                                p.on_surface_variant
+                            },
+                        );
+                        let response = response.on_hover_text(
+                            "Click: sort · Shift+click: column summary · Right-click: more",
+                        );
+                        if response.clicked() {
+                            let shift = ui.input(|input| input.modifiers.shift);
+                            if shift {
+                                summary_click = Some(column);
+                            } else {
+                                let asc = if self.data_sort_column == columns[column] {
+                                    !self.data_sort_asc
+                                } else {
+                                    true
+                                };
+                                sort_click = Some((columns[column].clone(), asc));
                             }
-                            ui.end_row();
-                            for &row_index in &rows_filtered[start..end] {
-                                ui.label(
-                                    RichText::new((row_index + 1).to_string())
-                                        .monospace()
-                                        .size(12.0)
-                                        .color(p.on_surface_variant),
-                                );
-                                for &column in &visible_columns {
-                                    ui.label(
-                                        RichText::new(format_cell(dataset.rows[row_index][column]))
-                                            .monospace()
-                                            .size(12.5)
-                                            .color(p.on_surface),
-                                    );
-                                }
-                                ui.end_row();
+                        }
+                        let column_name = columns[column].clone();
+                        let header_can_hide = visible_columns.len() > 1;
+                        response.context_menu(|ui| {
+                            ui.label(RichText::new(&column_name).strong());
+                            ui.separator();
+                            if ui.button("Sort ascending").clicked() {
+                                header_action = Some(DataHeaderAction::SortAsc(column));
+                                ui.close();
+                            }
+                            if ui.button("Sort descending").clicked() {
+                                header_action = Some(DataHeaderAction::SortDesc(column));
+                                ui.close();
+                            }
+                            if ui.button("Summarize column").clicked() {
+                                header_action = Some(DataHeaderAction::Summarize(column));
+                                ui.close();
+                            }
+                            if header_can_hide && ui.button("Hide column").clicked() {
+                                header_action = Some(DataHeaderAction::Hide(column));
+                                ui.close();
+                            }
+                            if ui.button("Copy column name").clicked() {
+                                ui.ctx().copy_text(column_name.clone());
+                                header_action = Some(DataHeaderAction::CopyName(column));
+                                ui.close();
                             }
                         });
+                        x += column_widths[visible_index];
+                    }
+                    let page_rows = &rows_filtered[start..end];
+                    for (display_index, &row_index) in page_rows.iter().enumerate() {
+                        let (row_rect, row_response) =
+                            ui.allocate_exact_size(Vec2::new(total_width, 28.0), Sense::click());
+                        let selected = self.data_selected_rows.contains(&row_index);
+                        let hovered = row_response.hovered();
+                        let painter = ui.painter().clone();
+                        if selected {
+                            painter.rect_filled(
+                                row_rect.shrink2(Vec2::new(2.0, 1.0)),
+                                CornerRadius::same(5),
+                                p.primary_container,
+                            );
+                            painter.rect_stroke(
+                                row_rect.shrink2(Vec2::new(2.0, 1.0)),
+                                CornerRadius::same(5),
+                                Stroke::new(1.0, p.primary),
+                                StrokeKind::Inside,
+                            );
+                        } else if hovered {
+                            painter.rect_filled(
+                                row_rect.shrink2(Vec2::new(2.0, 1.0)),
+                                CornerRadius::same(5),
+                                mix(p.surface, p.surface_container, 0.7),
+                            );
+                        } else if display_index % 2 == 1 {
+                            painter.rect_filled(
+                                row_rect.shrink2(Vec2::new(2.0, 1.0)),
+                                CornerRadius::same(5),
+                                p.row_alt,
+                            );
+                        }
+                        if hovered {
+                            ui.ctx().set_cursor_icon(CursorIcon::Cell);
+                        }
+                        let text_color = if selected {
+                            p.on_primary_container
+                        } else {
+                            p.on_surface
+                        };
+                        let muted = if selected {
+                            mix(p.on_primary_container, p.primary, 0.5)
+                        } else {
+                            p.on_surface_variant
+                        };
+                        painter.text(
+                            Pos2::new(row_rect.left() + row_num_width * 0.5, row_rect.center().y),
+                            Align2::CENTER_CENTER,
+                            (row_index + 1).to_string(),
+                            FontId::monospace(11.5),
+                            muted,
+                        );
+                        let mut cell_x = row_rect.left() + row_num_width;
+                        for (visible_index, &column) in visible_columns.iter().enumerate() {
+                            let cell = Rect::from_min_size(
+                                Pos2::new(cell_x, row_rect.top()),
+                                Vec2::new(column_widths[visible_index], row_rect.height()),
+                            );
+                            let value = format_cell(dataset.rows[row_index][column]);
+                            painter
+                                .with_clip_rect(cell.shrink2(Vec2::new(2.0, 0.0)))
+                                .text(
+                                    Pos2::new(cell.left() + 10.0, cell.center().y),
+                                    Align2::LEFT_CENTER,
+                                    value,
+                                    cell_font.clone(),
+                                    text_color,
+                                );
+                            cell_x += column_widths[visible_index];
+                        }
+                        let pointer_pos = row_response
+                            .interact_pointer_pos()
+                            .or_else(|| ui.ctx().pointer_hover_pos());
+                        let cell_column = |px: f32| -> Option<usize> {
+                            let mut cx = row_rect.left() + row_num_width;
+                            for (visible_index, &column) in visible_columns.iter().enumerate() {
+                                if px >= cx && px < cx + column_widths[visible_index] {
+                                    return Some(column);
+                                }
+                                cx += column_widths[visible_index];
+                            }
+                            None
+                        };
+                        if row_response.clicked() {
+                            let (shift, ctrl) = ui.input(|input| {
+                                let modifiers = input.modifiers;
+                                (modifiers.shift, modifiers.ctrl || modifiers.command)
+                            });
+                            apply_row_selection(
+                                &mut self.data_selected_rows,
+                                &mut self.data_row_anchor,
+                                &rows_filtered,
+                                row_index,
+                                shift,
+                                ctrl,
+                            );
+                        }
+                        if row_response.double_clicked() {
+                            if let Some(pos) = pointer_pos {
+                                if let Some(column) = cell_column(pos.x) {
+                                    let value = format_cell(dataset.rows[row_index][column]);
+                                    ui.ctx().copy_text(value.clone());
+                                    row_action = Some(DataRowAction::Copied(value));
+                                }
+                            }
+                        }
+                        if row_response.secondary_clicked() {
+                            let (shift, ctrl) = ui.input(|input| {
+                                let modifiers = input.modifiers;
+                                (modifiers.shift, modifiers.ctrl || modifiers.command)
+                            });
+                            if shift {
+                                apply_row_selection(
+                                    &mut self.data_selected_rows,
+                                    &mut self.data_row_anchor,
+                                    &rows_filtered,
+                                    row_index,
+                                    true,
+                                    ctrl,
+                                );
+                            } else if !self.data_selected_rows.contains(&row_index) {
+                                self.data_selected_rows.clear();
+                                self.data_selected_rows.insert(row_index);
+                                self.data_row_anchor = Some(row_index);
+                            }
+                            self.data_context_column =
+                                pointer_pos.and_then(|pos| cell_column(pos.x));
+                        }
+                        let hover_column = if row_response.hovered() {
+                            pointer_pos.and_then(|pos| cell_column(pos.x))
+                        } else {
+                            None
+                        };
+                        let clicked_column = self
+                            .data_context_column
+                            .or(hover_column)
+                            .or_else(|| visible_columns.first().copied());
+                        let selected_rows: Vec<usize> = selected_display_rows.clone();
+                        let selected_count = selected_rows.len();
+                        let can_hide = visible_columns.len() > 1;
+                        let menu_column = clicked_column;
+                        let mut row_menu_action: Option<DataRowAction> = None;
+                        row_response.context_menu(|ui| {
+                            ui.set_min_width(220.0);
+                            ui.label(RichText::new(format!("Row {}", row_index + 1)).strong());
+                            ui.separator();
+                            if let Some(column) = menu_column {
+                                let value = format_cell(dataset.rows[row_index][column]);
+                                if ui.button("Copy cell").clicked() {
+                                    ui.ctx().copy_text(value.clone());
+                                    row_menu_action = Some(DataRowAction::Copied(value.clone()));
+                                    ui.close();
+                                }
+                                if ui.button("Copy row").clicked() {
+                                    let text =
+                                        data_row_copy_text(&dataset, &visible_columns, row_index);
+                                    ui.ctx().copy_text(text);
+                                    row_menu_action =
+                                        Some(DataRowAction::Copied("row".to_string()));
+                                    ui.close();
+                                }
+                                if selected_count > 1
+                                    && ui
+                                        .button(format!("Copy selected rows ({selected_count})"))
+                                        .clicked()
+                                {
+                                    let text = selected_rows
+                                        .iter()
+                                        .map(|&row| {
+                                            data_row_copy_text(&dataset, &visible_columns, row)
+                                        })
+                                        .collect::<Vec<_>>()
+                                        .join("\n");
+                                    ui.ctx().copy_text(text.clone());
+                                    row_menu_action = Some(DataRowAction::Copied(format!(
+                                        "{} rows",
+                                        selected_rows.len()
+                                    )));
+                                    ui.close();
+                                }
+                                if ui.button(format!("Filter by \"{value}\"")).clicked() {
+                                    row_menu_action = Some(DataRowAction::FilterBy(value.clone()));
+                                    ui.close();
+                                }
+                                if ui
+                                    .button(format!("Summarize column \"{}\"", columns[column]))
+                                    .clicked()
+                                {
+                                    row_menu_action = Some(DataRowAction::SummarizeColumn(column));
+                                    ui.close();
+                                }
+                                if can_hide
+                                    && ui
+                                        .button(format!("Hide column \"{}\"", columns[column]))
+                                        .clicked()
+                                {
+                                    row_menu_action = Some(DataRowAction::HideColumn(column));
+                                    ui.close();
+                                }
+                            }
+                            ui.separator();
+                            if selected_count > 0 && ui.button("Clear selection").clicked() {
+                                row_menu_action = Some(DataRowAction::ClearSelection);
+                                ui.close();
+                            }
+                        });
+                        if let Some(action) = row_menu_action {
+                            row_action = Some(action);
+                        }
+                    }
                 });
         });
+        if let Some((column, ascending)) = sort_click {
+            self.data_sort_column = column;
+            self.data_sort_asc = ascending;
+            self.data_page = 0;
+        }
+        if let Some(column) = summary_click {
+            self.data_summary_column = if self.data_summary_column == columns[column] {
+                String::new()
+            } else {
+                columns[column].clone()
+            };
+        }
+        if let Some(action) = header_action {
+            match action {
+                DataHeaderAction::SortAsc(column) => {
+                    self.data_sort_column = columns[column].clone();
+                    self.data_sort_asc = true;
+                    self.data_page = 0;
+                }
+                DataHeaderAction::SortDesc(column) => {
+                    self.data_sort_column = columns[column].clone();
+                    self.data_sort_asc = false;
+                    self.data_page = 0;
+                }
+                DataHeaderAction::Summarize(column) => {
+                    self.data_summary_column = columns[column].clone();
+                }
+                DataHeaderAction::Hide(column) => {
+                    if visible_columns.len() > 1 {
+                        let name = columns[column].clone();
+                        if !self.hidden_columns.contains(&name) {
+                            self.hidden_columns.push(name);
+                        }
+                    }
+                }
+                DataHeaderAction::CopyName(column) => {
+                    let name = columns[column].clone();
+                    self.status = Some((Tone::Success, format!("Copied column name: {name}")));
+                }
+            }
+        }
+        if let Some(action) = row_action {
+            match action {
+                DataRowAction::Copied(label) => {
+                    self.status = Some((Tone::Success, format!("Copied {label} to clipboard.")));
+                }
+                DataRowAction::FilterBy(value) => {
+                    self.data_filter = value;
+                    self.data_page = 0;
+                    self.data_selected_rows.clear();
+                    self.data_row_anchor = None;
+                }
+                DataRowAction::SummarizeColumn(column) => {
+                    self.data_summary_column = columns[column].clone();
+                }
+                DataRowAction::HideColumn(column) => {
+                    if visible_columns.len() > 1 {
+                        let name = columns[column].clone();
+                        if !self.hidden_columns.contains(&name) {
+                            self.hidden_columns.push(name);
+                        }
+                    }
+                }
+                DataRowAction::ClearSelection => {
+                    self.data_selected_rows.clear();
+                    self.data_row_anchor = None;
+                }
+            }
+        }
+        if copy_selected_rows {
+            let text = selected_display_rows
+                .iter()
+                .map(|&row| data_row_copy_text(&dataset, &visible_columns, row))
+                .collect::<Vec<_>>()
+                .join("\n");
+            if !text.is_empty() {
+                let count = selected_display_rows.len();
+                ui.ctx().copy_text(text);
+                self.status = Some((
+                    Tone::Success,
+                    format!(
+                        "Copied {count} selected row{} to clipboard.",
+                        if count == 1 { "" } else { "s" }
+                    ),
+                ));
+            }
+        }
+        if clear_row_selection {
+            self.data_selected_rows.clear();
+            self.data_row_anchor = None;
+        }
         if use_group {
             self.use_group_source();
         }
@@ -4961,6 +5864,8 @@ impl SemberyApp {
         let result_files: Vec<String> = self.results.keys().cloned().collect();
         let mut export: Option<&str> = None;
         let mut open_folder = false;
+        let mut open_result: Option<String> = None;
+        let mut copied: Option<String> = None;
         ScrollArea::vertical().id_salt("report_scroll").show(ui, |ui| {
             widgets::card(p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -5038,7 +5943,12 @@ impl SemberyApp {
                 } else {
                     ui.horizontal_wrapped(|ui| {
                         for file in &result_files {
-                            badge(ui, p, &humanize(file), Tone::Info);
+                            if widgets::chip(ui, p, &humanize(file), false)
+                                .on_hover_text(tr("Open saved result in Results"))
+                                .clicked()
+                            {
+                                open_result = Some(file.clone());
+                            }
                         }
                     });
                 }
@@ -5056,7 +5966,23 @@ impl SemberyApp {
                     if let Some(note) = &sections[0].note {
                         ui.label(RichText::new(note).size(12.5).color(p.on_surface_variant));
                     }
-                    render_table(ui, p, "report_preview", &sections[0].headers, &sections[0].rows, 12);
+                    ui.label(
+                        RichText::new(tr(
+                            "Click a header to sort · double-click a cell to copy · right-click a cell for copy options",
+                        ))
+                        .size(11.5)
+                        .color(p.on_surface_variant),
+                    );
+                    if let Some(text) = render_table(
+                        ui,
+                        p,
+                        "report_preview",
+                        &sections[0].headers,
+                        &sections[0].rows,
+                        12,
+                    ) {
+                        copied = Some(text);
+                    }
                 });
             }
         });
@@ -5091,10 +6017,17 @@ impl SemberyApp {
                 }
             }
         }
+        if let Some(file) = open_result {
+            self.results_file = file;
+            self.view = View::Results;
+        }
+        if copied.is_some() {
+            self.status = Some((Tone::Success, "Copied to clipboard.".into()));
+        }
     }
 
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
-        let typing = ctx.egui_wants_keyboard_input();
+        let typing = ctx.text_edit_focused();
         struct Keys {
             open: bool,
             save: bool,
@@ -5105,6 +6038,7 @@ impl SemberyApp {
             undo: bool,
             redo: bool,
             copy: bool,
+            duplicate: bool,
             paste: bool,
             delete: bool,
             rename: bool,
@@ -5129,6 +6063,17 @@ impl SemberyApp {
             let ctrl = modifiers.ctrl || modifiers.command;
             let shift = modifiers.shift;
             let pressed = |key: egui::Key| input.key_pressed(key);
+            // egui-winit translates Ctrl+C / Ctrl+V into Event::Copy /
+            // Event::Paste instead of ordinary key presses (so text fields
+            // keep their native clipboard behaviour).
+            let copy_event = input
+                .events
+                .iter()
+                .any(|event| matches!(event, egui::Event::Copy));
+            let paste_event = input
+                .events
+                .iter()
+                .any(|event| matches!(event, egui::Event::Paste(_)));
             let view = if ctrl {
                 [
                     egui::Key::Num1,
@@ -5152,8 +6097,9 @@ impl SemberyApp {
                 escape: pressed(egui::Key::Escape),
                 undo: ctrl && !shift && pressed(egui::Key::Z),
                 redo: (ctrl && shift && pressed(egui::Key::Z)) || (ctrl && pressed(egui::Key::Y)),
-                copy: ctrl && pressed(egui::Key::C),
-                paste: ctrl && pressed(egui::Key::V),
+                copy: copy_event || (ctrl && pressed(egui::Key::C)),
+                duplicate: ctrl && pressed(egui::Key::D),
+                paste: paste_event || (ctrl && pressed(egui::Key::V)),
                 delete: pressed(egui::Key::Delete) || pressed(egui::Key::Backspace),
                 rename: pressed(egui::Key::F2),
                 select_all: ctrl && pressed(egui::Key::A),
@@ -5201,6 +6147,10 @@ impl SemberyApp {
                 self.rename_focus = false;
                 self.add_path_mode = false;
                 self.connect_from = None;
+                if self.view == View::Data && !self.data_selected_rows.is_empty() {
+                    self.data_selected_rows.clear();
+                    self.data_row_anchor = None;
+                }
             }
             return;
         }
@@ -5241,7 +6191,15 @@ impl SemberyApp {
             self.save_project(false);
         }
         if keys.run {
-            self.run_pls();
+            if self.view == View::Analysis {
+                let form = self.form.clone();
+                if let Some(file) = self.run_form(&form) {
+                    self.results_file = file;
+                    self.view = View::Results;
+                }
+            } else {
+                self.run_pls();
+            }
         }
         if let Some(index) = keys.view {
             self.view = [
@@ -5263,12 +6221,65 @@ impl SemberyApp {
             self.redo();
         }
         if keys.copy {
-            self.copy_selected();
+            if self.view == View::Data && !self.data_selected_rows.is_empty() {
+                let visible_columns: Vec<usize> = self
+                    .dataset
+                    .as_ref()
+                    .map(|dataset| {
+                        dataset
+                            .columns
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, name)| !self.hidden_columns.contains(name))
+                            .map(|(index, _)| index)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let display_rows: Vec<usize> = self
+                    .data_display_rows()
+                    .into_iter()
+                    .filter(|row| self.data_selected_rows.contains(row))
+                    .collect();
+                if let Some(dataset) = self.dataset.as_ref() {
+                    let text = display_rows
+                        .iter()
+                        .map(|&row| data_row_copy_text(dataset, &visible_columns, row))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    if !text.is_empty() {
+                        let count = display_rows.len();
+                        ctx.copy_text(text);
+                        self.status = Some((
+                            Tone::Success,
+                            format!(
+                                "Copied {count} selected row{} to clipboard.",
+                                if count == 1 { "" } else { "s" }
+                            ),
+                        ));
+                    }
+                }
+            } else {
+                self.copy_selected();
+            }
         }
         if keys.paste {
             self.paste_clipboard(None);
         }
+        if self.view == View::Data && keys.select_all {
+            let rows = self.data_display_rows();
+            self.data_selected_rows = rows.iter().copied().collect();
+            self.data_row_anchor = rows.first().copied();
+            if !rows.is_empty() {
+                self.status = Some((
+                    Tone::Info,
+                    format!("Selected all {} shown rows.", rows.len()),
+                ));
+            }
+        }
         if self.view == View::Model {
+            if keys.duplicate {
+                self.duplicate_selection();
+            }
             if keys.delete {
                 self.delete_selection();
             }
@@ -5382,23 +6393,78 @@ impl SemberyApp {
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if self.view == View::Model {
-                    ui.label(
-                        RichText::new(format!("Zoom {:.0}%", self.canvas_view.zoom * 100.0))
-                            .size(11.5)
-                            .color(p.on_surface_variant),
-                    );
+                    let zoom_response = ui
+                        .add(
+                            egui::Label::new(
+                                RichText::new(format!("Zoom {:.0}%", self.canvas_view.zoom * 100.0))
+                                    .size(11.5)
+                                    .color(p.on_surface_variant),
+                            )
+                            .sense(Sense::click()),
+                        )
+                        .on_hover_text(tr("Canvas zoom · click to fit (F)"));
+                    if zoom_response.hovered() {
+                        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                    }
+                    if zoom_response.clicked() {
+                        self.canvas_view.fit();
+                    }
+                    zoom_response.widget_info(|| {
+                        WidgetInfo::labeled(Role::Button, true, "Fit canvas (F)")
+                    });
                 }
-                ui.label(
-                    RichText::new(format!("UI {:.0}%", self.prefs.ui_scale * 100.0))
-                        .size(11.5)
-                        .color(p.on_surface_variant),
-                )
-                .on_hover_text(tr("Interface zoom (Ctrl+= / Ctrl+- / Ctrl+0)"));
-                ui.label(
-                    RichText::new(tr("F1 shortcuts"))
-                        .size(11.5)
-                        .color(p.on_surface_variant),
-                );
+                let ui_response = ui
+                    .add(
+                        egui::Label::new(
+                            RichText::new(format!("UI {:.0}%", self.prefs.ui_scale * 100.0))
+                                .size(11.5)
+                                .color(p.on_surface_variant),
+                        )
+                        .sense(Sense::click()),
+                    )
+                    .on_hover_text(tr(
+                        "Interface zoom · click: Appearance settings · Shift+click: reset 100% (Ctrl+= / Ctrl+- / Ctrl+0)",
+                    ));
+                if ui_response.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                }
+                if ui_response.clicked() {
+                    if ui.input(|input| input.modifiers.shift) {
+                        self.zoom_by(1.0 - self.prefs.ui_scale);
+                    } else {
+                        self.open_settings(SettingsCategory::Appearance);
+                    }
+                }
+                ui_response.widget_info(|| {
+                    WidgetInfo::labeled(
+                        Role::Button,
+                        true,
+                        format!("Interface zoom {:.0}%", self.prefs.ui_scale * 100.0),
+                    )
+                });
+                let f1_response = ui
+                    .add(
+                        egui::Label::new(
+                            RichText::new(tr("F1 shortcuts"))
+                                .size(11.5)
+                                .color(p.on_surface_variant),
+                        )
+                        .sense(Sense::click()),
+                    )
+                    .on_hover_text(tr("Open keyboard shortcuts (F1)"));
+                if f1_response.hovered() {
+                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                }
+                if f1_response.clicked()
+                    && !self.prefs_open
+                    && !self.close_confirm_open
+                    && self.save_conflict.is_none()
+                {
+                    self.shortcuts_open = !self.shortcuts_open;
+                }
+                f1_response.widget_info(|| {
+                    WidgetInfo::labeled(Role::Button, true, "Keyboard shortcuts (F1)")
+                });
                 let selection = if let Some(index) = self.selected_path {
                     self.project.as_ref().and_then(|project| {
                         project
@@ -5519,33 +6585,113 @@ const SHORTCUT_GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("Ctrl+S", "Save project"),
             ("Ctrl+Shift+S", "Save project as"),
             ("Ctrl+,", "Open Settings"),
-            ("Ctrl+1 … Ctrl+6", "Switch views"),
+            (
+                "Ctrl+1 … Ctrl+6",
+                "Switch views (Overview, Data, Model, Results, Analysis, Report)",
+            ),
             (
                 "Ctrl++ / Ctrl+- / Ctrl+0",
                 "Interface zoom in / out / reset",
             ),
+            (
+                "Ctrl+Enter",
+                "Run PLS (or the current analysis in Analysis)",
+            ),
             ("F11", "Toggle fullscreen"),
             ("F1", "Show or hide keyboard shortcuts"),
-            ("Esc", "Cancel action or close dialog"),
+            (
+                "Esc",
+                "Cancel action, close dialog, or clear table selection",
+            ),
+        ],
+    ),
+    (
+        "Clicks & modifiers",
+        &[
+            (
+                "Click",
+                "Select or activate · Sembery logo returns to Overview · stat tiles open their tab",
+            ),
+            (
+                "Double-click",
+                "Rename construct · add construct on empty canvas · copy a table cell",
+            ),
+            (
+                "Right-click",
+                "Context menu for the item under the pointer (actions also available in the UI)",
+            ),
+            (
+                "Shift+click",
+                "Add/toggle item selection (canvas) · select a row range (Data)",
+            ),
+            (
+                "Ctrl+click",
+                "Toggle item selection (canvas/Data) · remove inspector selection chip",
+            ),
+            (
+                "Shift+Right-click",
+                "Extend selection to the item, then open its context menu",
+            ),
+            (
+                "Ctrl+Shift+click",
+                "Select connected constructs (Model) · additive box select with drag",
+            ),
+            (
+                "Alt+drag",
+                "Duplicate the selected construct(s) on the Model canvas",
+            ),
+            (
+                "Click column header",
+                "Sort table ascending; click again to reverse",
+            ),
+            ("Shift+click header", "Toggle column summary (Data)"),
+            ("Shift+click Save", "Save project as"),
+            (
+                "Click status readouts",
+                "Zoom % fits canvas · UI % opens Appearance (Shift+click resets) · F1 opens shortcuts",
+            ),
         ],
     ),
     (
         "Model canvas",
         &[
-            ("Ctrl+Enter", "Run PLS algorithm"),
+            ("Drag empty / middle-drag / Space+drag", "Pan canvas"),
+            (
+                "Shift+drag empty canvas",
+                "Box-select constructs (Ctrl+Shift adds to selection)",
+            ),
+            ("Wheel", "Zoom canvas at pointer"),
+            ("+ / - / 0", "Canvas zoom in / out / fit"),
+            ("F", "Fit canvas"),
+            ("Click", "Select construct or path"),
             ("Ctrl+Z", "Undo"),
             ("Ctrl+Y / Ctrl+Shift+Z", "Redo"),
             ("Ctrl+C / Ctrl+V", "Copy / paste selected constructs"),
+            ("Ctrl+D", "Duplicate selected constructs"),
             ("Ctrl+A", "Select all constructs"),
             ("Delete", "Delete selected construct(s) or path"),
             ("F2 / double-click", "Rename selected construct"),
-            ("+ / - / 0", "Canvas zoom in / out / fit"),
-            ("F", "Fit canvas"),
-            ("Wheel", "Zoom canvas at pointer"),
-            ("Space+drag / middle drag", "Pan canvas"),
-            ("Drag empty canvas", "Box select constructs"),
             ("Double-click empty canvas", "Add construct at pointer"),
             ("Arrow keys", "Nudge selected constructs"),
+        ],
+    ),
+    (
+        "Tables (Data, Results, Report)",
+        &[
+            ("Click row", "Select row (Data)"),
+            ("Shift+click row", "Select contiguous row range (Data)"),
+            ("Ctrl+click row", "Toggle row in selection (Data)"),
+            (
+                "Right-click row",
+                "Copy cell/row/selected rows · filter by value · summarize/hide column",
+            ),
+            (
+                "Click header",
+                "Sort table (ascending, click again for descending)",
+            ),
+            ("Double-click cell", "Copy cell value to clipboard"),
+            ("Ctrl+A", "Select all shown rows (Data)"),
+            ("Esc", "Clear row selection (Data)"),
         ],
     ),
 ];
@@ -5578,12 +6724,18 @@ fn shortcut_reference(ui: &mut Ui, p: &Palette) {
     }
 }
 
+enum ModelSummaryClick {
+    Construct(String),
+    Path(usize),
+}
+
 fn model_summary_card(
     ui: &mut Ui,
     p: &Palette,
     constructs: &[String],
     paths: &[(String, String, Option<f64>)],
-) {
+) -> Option<ModelSummaryClick> {
+    let mut clicked: Option<ModelSummaryClick> = None;
     widgets::card(p).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.label(
@@ -5594,7 +6746,7 @@ fn model_summary_card(
         );
         ui.label(
             RichText::new(tr(
-                "Constructs on the canvas and their structural relationships.",
+                "Constructs on the canvas and their structural relationships. Click a construct or path to open it in Model.",
             ))
             .size(12.5)
             .color(p.on_surface_variant),
@@ -5602,7 +6754,12 @@ fn model_summary_card(
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
             for construct in constructs {
-                badge(ui, p, construct, Tone::Info);
+                if widgets::chip(ui, p, construct, false)
+                    .on_hover_text(format!("Select {construct} in Model"))
+                    .clicked()
+                {
+                    clicked = Some(ModelSummaryClick::Construct(construct.clone()));
+                }
             }
         });
         ui.add_space(8.0);
@@ -5639,22 +6796,55 @@ fn model_summary_card(
                         .color(p.on_surface_variant),
                 );
                 ui.end_row();
-                for (from, to, coefficient) in paths {
-                    ui.label(RichText::new(from).size(13.0).color(p.on_surface));
-                    ui.label(RichText::new(to).size(13.0).color(p.on_surface));
-                    match coefficient {
-                        Some(value) => ui.label(
-                            RichText::new(format!("{value:.3}"))
-                                .monospace()
-                                .size(13.0)
-                                .color(p.primary),
-                        ),
-                        None => ui.label(RichText::new("—").size(13.0).color(p.on_surface_variant)),
+                for (index, (from, to, coefficient)) in paths.iter().enumerate() {
+                    let from_response = ui
+                        .add(
+                            egui::Label::new(RichText::new(from).size(13.0).color(p.on_surface))
+                                .sense(Sense::click()),
+                        )
+                        .on_hover_text("Open this path in Model");
+                    let to_response = ui
+                        .add(
+                            egui::Label::new(RichText::new(to).size(13.0).color(p.on_surface))
+                                .sense(Sense::click()),
+                        )
+                        .on_hover_text("Open this path in Model");
+                    let value_response = match coefficient {
+                        Some(value) => ui
+                            .add(
+                                egui::Label::new(
+                                    RichText::new(format!("{value:.3}"))
+                                        .monospace()
+                                        .size(13.0)
+                                        .color(p.primary),
+                                )
+                                .sense(Sense::click()),
+                            )
+                            .on_hover_text("Open this path in Model"),
+                        None => ui
+                            .add(
+                                egui::Label::new(
+                                    RichText::new("—").size(13.0).color(p.on_surface_variant),
+                                )
+                                .sense(Sense::click()),
+                            )
+                            .on_hover_text("Open this path in Model"),
                     };
+                    if from_response.hovered()
+                        || to_response.hovered()
+                        || value_response.hovered()
+                    {
+                        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                    }
+                    if from_response.clicked() || to_response.clicked() || value_response.clicked()
+                    {
+                        clicked = Some(ModelSummaryClick::Path(index));
+                    }
                     ui.end_row();
                 }
             });
     });
+    clicked
 }
 
 fn quick_actions_card(
@@ -5701,7 +6891,10 @@ fn quick_actions_card(
         } else {
             ui.horizontal_wrapped(|ui| {
                 for (file, label) in saved_files.iter().take(12) {
-                    if widgets::chip(ui, p, label, false).clicked() {
+                    if widgets::chip(ui, p, label, false)
+                        .on_hover_text("Open saved result in Results")
+                        .clicked()
+                    {
                         *open_result = Some(file.clone());
                     }
                 }
@@ -6115,5 +7308,64 @@ mod tests {
             [5_000_000.0, 5_000_000.0],
             [800.0, 600.0]
         ));
+    }
+
+    #[test]
+    fn row_selection_single_toggle_and_shift_range() {
+        let displayed = vec![10usize, 20, 30, 40, 50];
+        let mut selection = BTreeSet::new();
+        let mut anchor = None;
+        apply_row_selection(&mut selection, &mut anchor, &displayed, 20, false, false);
+        assert_eq!(selection.iter().copied().collect::<Vec<_>>(), vec![20]);
+        assert_eq!(anchor, Some(20));
+
+        // Shift+click selects an inclusive contiguous range from the anchor.
+        apply_row_selection(&mut selection, &mut anchor, &displayed, 40, true, false);
+        assert_eq!(
+            selection.iter().copied().collect::<Vec<_>>(),
+            vec![20, 30, 40]
+        );
+        assert_eq!(anchor, Some(20));
+
+        // Ctrl+click toggles non-adjacent rows and moves the anchor.
+        apply_row_selection(&mut selection, &mut anchor, &displayed, 50, false, true);
+        assert!(selection.contains(&50));
+        assert_eq!(anchor, Some(50));
+        apply_row_selection(&mut selection, &mut anchor, &displayed, 30, false, true);
+        assert!(!selection.contains(&30));
+        assert_eq!(anchor, Some(30));
+
+        // Ctrl+Shift+click adds a range to the existing selection.
+        selection.clear();
+        selection.insert(10);
+        anchor = Some(20);
+        apply_row_selection(&mut selection, &mut anchor, &displayed, 40, true, true);
+        assert_eq!(
+            selection.iter().copied().collect::<Vec<_>>(),
+            vec![10, 20, 30, 40]
+        );
+
+        // A plain click replaces the selection.
+        apply_row_selection(&mut selection, &mut anchor, &displayed, 50, false, false);
+        assert_eq!(selection.iter().copied().collect::<Vec<_>>(), vec![50]);
+        assert_eq!(anchor, Some(50));
+    }
+
+    #[test]
+    fn duplicate_construct_names_stay_unique() {
+        let constructs = vec![
+            ConstructSpec {
+                name: "COMP".into(),
+                indicators: vec![],
+                mode: Mode::A,
+            },
+            ConstructSpec {
+                name: "COMP_2".into(),
+                indicators: vec![],
+                mode: Mode::A,
+            },
+        ];
+        assert_eq!(unique_construct_name(&constructs, "COMP"), "COMP_3");
+        assert_eq!(unique_construct_name(&constructs, "LIKE"), "LIKE");
     }
 }

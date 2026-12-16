@@ -2202,6 +2202,9 @@ pub fn badge(ui: &mut Ui, p: &Palette, text: &str, tone: Tone) {
     let _ = (fill, fg);
 }
 
+/// Compact read-only table: click a header to sort, double-click a cell to
+/// copy it, or right-click a cell for Copy cell / Copy row. Returns the copied
+/// text when an interaction copied something (so callers can update status).
 pub fn render_table(
     ui: &mut Ui,
     p: &Palette,
@@ -2209,16 +2212,42 @@ pub fn render_table(
     headers: &[String],
     rows: &[Vec<String>],
     max_rows: usize,
-) {
+) -> Option<String> {
     if rows.is_empty() {
         ui.label(
             RichText::new("Nothing to show yet.")
                 .size(13.0)
                 .color(p.on_surface_variant),
         );
-        return;
+        return None;
     }
+    let sort_id = ui.make_persistent_id((id, "sort"));
+    let sort_state: Option<(usize, bool)> = ui.memory(|memory| memory.data.get_temp(sort_id));
     let shown = rows.len().min(max_rows);
+    let mut order: Vec<usize> = (0..shown).collect();
+    if let Some((column, ascending)) = sort_state {
+        order.sort_by(|&left_index, &right_index| {
+            let left = rows[left_index]
+                .get(column)
+                .map(String::as_str)
+                .unwrap_or("");
+            let right = rows[right_index]
+                .get(column)
+                .map(String::as_str)
+                .unwrap_or("");
+            let ord = match (left.parse::<f64>(), right.parse::<f64>()) {
+                (Ok(a), Ok(b)) => a.total_cmp(&b),
+                _ => left.to_lowercase().cmp(&right.to_lowercase()),
+            };
+            if ascending {
+                ord.then(left_index.cmp(&right_index))
+            } else {
+                ord.reverse().then(left_index.cmp(&right_index))
+            }
+        });
+    }
+    let mut new_sort = sort_state;
+    let mut copied: Option<String> = None;
     egui::ScrollArea::horizontal()
         .id_salt((id, "scroll"))
         .auto_shrink([false, true])
@@ -2227,38 +2256,81 @@ pub fn render_table(
                 .striped(true)
                 .spacing([20.0, 7.0])
                 .show(ui, |ui| {
-                    for header in headers {
-                        ui.label(
-                            RichText::new(header.to_uppercase())
-                                .size(11.0)
-                                .strong()
-                                .color(p.on_surface_variant),
-                        );
+                    for (index, header) in headers.iter().enumerate() {
+                        let arrow = match new_sort {
+                            Some((column, true)) if column == index => " ▲",
+                            Some((column, false)) if column == index => " ▼",
+                            _ => "",
+                        };
+                        let response = ui
+                            .add(
+                                egui::Label::new(
+                                    RichText::new(format!("{}{arrow}", header.to_uppercase()))
+                                        .size(11.0)
+                                        .strong()
+                                        .color(p.on_surface_variant),
+                                )
+                                .sense(Sense::click()),
+                            )
+                            .on_hover_text("Click to sort · double-click a cell to copy");
+                        if response.hovered() {
+                            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                        }
+                        if response.clicked() {
+                            new_sort = Some(match new_sort {
+                                Some((column, ascending)) if column == index => (index, !ascending),
+                                _ => (index, true),
+                            });
+                        }
                     }
                     ui.end_row();
-                    for row in rows.iter().take(shown) {
+                    for &row_index in &order {
+                        let row = &rows[row_index];
+                        let row_text = row.join("\t");
                         for (column, cell) in row.iter().enumerate() {
                             let numeric = cell.parse::<f64>().is_ok()
                                 || matches!(cell.as_str(), "n/a" | "NaN" | "true" | "false");
-                            if column == 0 && !numeric {
-                                ui.label(RichText::new(cell).size(13.5).color(p.on_surface));
+                            let text = if column == 0 && !numeric {
+                                RichText::new(cell).size(13.5).color(p.on_surface)
                             } else if numeric {
-                                ui.label(
-                                    RichText::new(cell)
-                                        .monospace()
-                                        .size(13.0)
-                                        .color(p.on_surface),
-                                );
+                                RichText::new(cell)
+                                    .monospace()
+                                    .size(13.0)
+                                    .color(p.on_surface)
                             } else {
-                                ui.label(
-                                    RichText::new(cell).size(13.5).color(p.on_surface_variant),
-                                );
+                                RichText::new(cell).size(13.5).color(p.on_surface_variant)
+                            };
+                            let response = ui.add(egui::Label::new(text).sense(Sense::click()));
+                            if response.double_clicked() {
+                                ui.ctx().copy_text(cell.clone());
+                                copied = Some(cell.clone());
                             }
+                            let cell_text = cell.clone();
+                            let row_copy = row_text.clone();
+                            response.context_menu(|ui| {
+                                if ui.button("Copy cell").clicked() {
+                                    ui.ctx().copy_text(cell_text.clone());
+                                    copied = Some(cell_text.clone());
+                                    ui.close();
+                                }
+                                if ui.button("Copy row").clicked() {
+                                    ui.ctx().copy_text(row_copy.clone());
+                                    copied = Some(row_copy.clone());
+                                    ui.close();
+                                }
+                            });
                         }
                         ui.end_row();
                     }
                 });
         });
+    if new_sort != sort_state {
+        if let Some(state) = new_sort {
+            ui.memory_mut(|memory| memory.data.insert_temp(sort_id, state));
+        } else {
+            ui.memory_mut(|memory| memory.data.remove::<Option<(usize, bool)>>(sort_id));
+        }
+    }
     if rows.len() > shown {
         ui.add_space(4.0);
         ui.label(
@@ -2267,6 +2339,7 @@ pub fn render_table(
                 .color(p.on_surface_variant),
         );
     }
+    copied
 }
 
 pub fn field_label(ui: &mut Ui, p: &Palette, text: &str) {
@@ -2278,8 +2351,17 @@ pub fn field_label(ui: &mut Ui, p: &Palette, text: &str) {
     );
 }
 
-pub fn stat_tile(ui: &mut Ui, p: &Palette, icon: Icon, label: &str, value: &str, hint: &str) {
-    egui::Frame::NONE
+/// Clickable overview stat tile. Returns the click response; callers add the
+/// destination tooltip and handle the action.
+pub fn stat_tile(
+    ui: &mut Ui,
+    p: &Palette,
+    icon: Icon,
+    label: &str,
+    value: &str,
+    hint: &str,
+) -> Response {
+    let inner = egui::Frame::NONE
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.outline_variant))
         .corner_radius(CornerRadius::same(18))
@@ -2308,6 +2390,31 @@ pub fn stat_tile(ui: &mut Ui, p: &Palette, icon: Icon, label: &str, value: &str,
                 ui.label(RichText::new(hint).size(11.5).color(p.on_surface_variant));
             });
         });
+    let rect = inner.response.rect;
+    let response = ui.interact(
+        rect,
+        ui.make_persistent_id(("stat_tile", label)),
+        Sense::click(),
+    );
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        ui.painter().rect_stroke(
+            rect,
+            CornerRadius::same(18),
+            Stroke::new(1.6, p.primary),
+            StrokeKind::Inside,
+        );
+    }
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            rect.expand(1.5),
+            CornerRadius::same(19),
+            Stroke::new(1.5, p.primary),
+            StrokeKind::Outside,
+        );
+    }
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("{label}: {value}")));
+    response
 }
 
 /// Draws a rounded tonal panel with a title row (used for empty states).

@@ -26,6 +26,8 @@ enum InspectorAction {
     DeletePath(usize),
     SwapPath(usize),
     AddConstruct,
+    FocusConstruct(String),
+    ToggleSelection(String),
 }
 
 impl SemberyApp {
@@ -299,6 +301,7 @@ impl SemberyApp {
                         bg_override,
                         show_grid,
                         snap_to_grid,
+                        can_paste,
                     );
                 },
             );
@@ -366,18 +369,16 @@ impl SemberyApp {
             self.connect_from = None;
         }
         if auto_layout {
-            self.handle_canvas_actions(vec![canvas::CanvasAction::AutoLayout], false);
+            self.handle_canvas_actions(vec![canvas::CanvasAction::AutoLayout]);
         }
-        let additive = ui.input(|input| {
-            input.modifiers.ctrl || input.modifiers.command || input.modifiers.shift
-        });
-        self.handle_canvas_actions(actions, additive);
+        self.handle_canvas_actions(actions);
     }
 
     fn inspector(&mut self, ui: &mut Ui, p: &Palette, focus_new: bool) {
         let Some(project) = self.project.as_ref() else {
             return;
         };
+        let mut action: Option<InspectorAction> = None;
         if self.selected_set.len() > 1 {
             let names = self.selected_set.clone();
             let mut copy = false;
@@ -401,7 +402,20 @@ impl SemberyApp {
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     for name in &names {
-                        let _ = widgets::chip(ui, p, name, true);
+                        let response = widgets::chip(ui, p, name, true)
+                            .on_hover_text(crate::i18n::tr(
+                                "Click to select only this construct · Ctrl+click to remove it from the selection",
+                            ));
+                        if response.clicked() {
+                            let ctrl = ui.input(|input| {
+                                input.modifiers.ctrl || input.modifiers.command
+                            });
+                            if ctrl {
+                                action = Some(InspectorAction::ToggleSelection(name.clone()));
+                            } else {
+                                action = Some(InspectorAction::FocusConstruct(name.clone()));
+                            }
+                        }
                     }
                 });
                 ui.add_space(8.0);
@@ -440,6 +454,9 @@ impl SemberyApp {
             }
             if delete {
                 self.delete_selection();
+            }
+            if let Some(action) = action {
+                self.apply_inspector_action(action);
             }
             return;
         }
@@ -493,8 +510,6 @@ impl SemberyApp {
             .iter()
             .map(|construct| construct.name.clone())
             .collect();
-        let mut action: Option<InspectorAction> = None;
-
         if let Some((from, to, path_count)) = path_info {
             widgets::card(p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -733,6 +748,25 @@ impl SemberyApp {
 
     fn apply_inspector_action(&mut self, action: InspectorAction) {
         match action {
+            InspectorAction::FocusConstruct(name) => {
+                self.selected_set = vec![name.clone()];
+                self.selected_construct = Some(name.clone());
+                self.rename_buffer = name;
+                self.selected_path = None;
+                self.rename_focus = false;
+            }
+            InspectorAction::ToggleSelection(name) => {
+                self.selected_set.retain(|item| item != &name);
+                if self.selected_construct.as_deref() == Some(name.as_str()) {
+                    self.selected_construct = self.selected_set.last().cloned();
+                }
+                if self.selected_set.len() <= 1 {
+                    self.selected_construct = self.selected_set.first().cloned();
+                }
+                self.rename_buffer = self.selected_construct.clone().unwrap_or_default();
+                self.selected_path = None;
+                self.rename_focus = false;
+            }
             InspectorAction::Rename(new_name) => {
                 let new_name = new_name.trim().to_string();
                 let old_name = self.selected_construct.clone().unwrap_or_default();
@@ -1027,7 +1061,10 @@ impl SemberyApp {
         let mut select: Option<String> = None;
         ui.horizontal_wrapped(|ui| {
             for file in &files {
-                if widgets::chip(ui, p, &humanize(file), *file == self.results_file).clicked() {
+                if widgets::chip(ui, p, &humanize(file), *file == self.results_file)
+                    .on_hover_text("Click to open this result · table headers sort · double-click copies cells")
+                    .clicked()
+                {
                     select = Some(file.clone());
                 }
             }
@@ -1056,6 +1093,7 @@ impl SemberyApp {
         };
         let mut run_clicked = false;
         let mut export_clicked = false;
+        let mut copied: Option<String> = None;
         ScrollArea::vertical()
             .id_salt("results_scroll")
             .show(ui, |ui| {
@@ -1077,6 +1115,13 @@ impl SemberyApp {
                         }
                     });
                 });
+                ui.label(
+                    RichText::new(crate::i18n::tr(
+                        "Click a table header to sort · double-click a cell to copy · right-click a cell for copy options",
+                    ))
+                    .size(11.5)
+                    .color(p.on_surface_variant),
+                );
                 ui.add_space(8.0);
                 if sections.is_empty() {
                     widgets::card(p).show(ui, |ui| {
@@ -1103,14 +1148,16 @@ impl SemberyApp {
                             ui.label(RichText::new(note).size(12.5).color(p.on_surface_variant));
                         }
                         ui.add_space(4.0);
-                        render_table(
+                        if let Some(text) = render_table(
                             ui,
                             p,
                             &format!("result_table_{index}"),
                             &section.headers,
                             &section.rows,
                             250,
-                        );
+                        ) {
+                            copied = Some(text);
+                        }
                     });
                     ui.add_space(12.0);
                 }
@@ -1120,6 +1167,9 @@ impl SemberyApp {
         }
         if export_clicked {
             self.view = View::Report;
+        }
+        if copied.is_some() {
+            self.status = Some((Tone::Success, "Copied to clipboard.".into()));
         }
     }
 
@@ -1183,7 +1233,10 @@ impl SemberyApp {
                     );
                     ui.horizontal_wrapped(|ui| {
                         for kind in AnalysisKind::ALL.iter().filter(|kind| kind.group() == group) {
-                            if widgets::chip(ui, p, kind.label(), self.form.kind == *kind).clicked() {
+                            if widgets::chip(ui, p, kind.label(), self.form.kind == *kind)
+                                .on_hover_text(kind.description())
+                                .clicked()
+                            {
                                 kind_changed = Some(*kind);
                             }
                         }
@@ -1208,7 +1261,10 @@ impl SemberyApp {
                     ui.add_space(6.0);
                 }
                 ui.horizontal(|ui| {
-                    if primary_button_icon(ui, p, Icon::Play, crate::i18n::tr("Run analysis")).clicked() {
+                    if primary_button_icon(ui, p, Icon::Play, crate::i18n::tr("Run analysis"))
+                        .on_hover_text(crate::i18n::tr("Run analysis (Ctrl+Enter)"))
+                        .clicked()
+                    {
                         run_clicked = true;
                     }
                     ui.label(

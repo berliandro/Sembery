@@ -1,9 +1,11 @@
 //! Interactive model canvas: constructs, indicator pills and path arrows.
 //!
-//! Supports zooming (wheel), panning (middle mouse or Space + drag), dragging
-//! constructs (group drag when part of a selection), rubber-band box selection,
-//! click-to-connect paths, double-click rename/add, hover tooltips and
-//! right-click context menus.
+//! Interactions follow diagram/design-editor conventions (Figma/Blender-like):
+//! wheel zoom, drag on empty canvas / middle-drag / Space+drag panning,
+//! Shift+drag (Ctrl+Shift+drag additive) box selection, drag constructs (group
+//! drag when part of a selection), Alt+drag duplicate, Shift/Ctrl+click
+//! multi-select, Ctrl+Shift+click connected component, click-to-connect paths,
+//! double-click rename/add, hover tooltips and selection-aware context menus.
 
 use std::collections::BTreeMap;
 
@@ -67,23 +69,54 @@ impl CanvasView {
 #[derive(Clone, Debug)]
 pub enum CanvasAction {
     ClearSelection,
-    SelectConstruct(String),
+    SelectConstruct(String, bool),
+    SelectConnected(String),
     SelectPath(usize),
     SelectAll,
     Move(String, [f32; 2]),
     ConnectPick(String),
+    BeginConnect(String),
+    CancelConnect,
     BeginDrag,
-    BoxSelect(Vec<String>),
+    BoxSelect { names: Vec<String>, additive: bool },
     RenameRequest(String),
     ToggleMode(String),
     DeleteConstruct(String),
+    DeleteSelection,
     DeletePath(usize),
     SwapPath(usize),
     CopyConstruct(String),
+    CopySelection,
+    DuplicateConstructs { names: Vec<String>, delta: [f32; 2] },
     AutoLayout,
     FitView,
     AddConstructAt([f32; 2]),
     PasteAt([f32; 2]),
+}
+
+#[derive(Clone)]
+struct AltDragState {
+    names: Vec<String>,
+    start_pointer: Pos2,
+    delta_logical: [f32; 2],
+}
+
+#[derive(Clone)]
+struct BoxSelectState {
+    start: Pos2,
+    additive: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+struct PanGestureState {
+    space: bool,
+    middle: bool,
+}
+
+#[derive(Clone, Copy)]
+struct CanvasMenuContext {
+    path: Option<usize>,
+    logical: [f32; 2],
 }
 
 /// Default layered layout: exogenous constructs on the left, successors to
@@ -181,7 +214,7 @@ fn draw_tooltip(
         })
         .fold(0.0, f32::max)
         + 24.0;
-    let size = Vec2::new(width.min(340.0), lines.len() as f32 * 16.0 + 16.0);
+    let size = Vec2::new(width.min(520.0), lines.len() as f32 * 16.0 + 16.0);
     let mut top_left = pointer + Vec2::new(16.0, 16.0);
     if top_left.x + size.x > canvas_rect.right() - 8.0 {
         top_left.x = pointer.x - size.x - 12.0;
@@ -235,6 +268,7 @@ pub fn show(
     bg_override: Option<Color32>,
     show_grid: bool,
     snap_to_grid: bool,
+    can_paste: bool,
 ) -> Vec<CanvasAction> {
     let mut actions: Vec<CanvasAction> = Vec::new();
     let desired = Vec2::new(ui.available_width(), ui.available_height().max(360.0));
@@ -273,8 +307,40 @@ pub fn show(
     let base_scale = (canvas_rect.width() / LOGICAL_WIDTH)
         .min(canvas_rect.height() / LOGICAL_HEIGHT)
         .clamp(0.5, 1.15);
-    let space_down = ui.input(|input| input.key_down(egui::Key::Space));
+    let (
+        space_down,
+        shift_down,
+        ctrl_down,
+        alt_down,
+        primary_down,
+        middle_down,
+        primary_pressed,
+        middle_pressed,
+        pointer_delta,
+    ) = ui.input(|input| {
+        let modifiers = input.modifiers;
+        (
+            input.key_down(egui::Key::Space),
+            modifiers.shift,
+            modifiers.ctrl || modifiers.command,
+            modifiers.alt,
+            input.pointer.primary_down(),
+            input.pointer.middle_down(),
+            input.pointer.primary_pressed(),
+            input.pointer.button_pressed(PointerButton::Middle),
+            input.pointer.delta(),
+        )
+    });
     let hovered = pointer.is_some_and(|pos| canvas_rect.contains(pos));
+    let alt_drag_id = ui.make_persistent_id("canvas_alt_drag");
+    let box_select_id = ui.make_persistent_id("canvas_box_start");
+    let pan_gesture_id = ui.make_persistent_id("canvas_pan_gesture");
+    let menu_context_id = ui.make_persistent_id("canvas_menu_context");
+    let mut pan_gesture: PanGestureState = ui
+        .memory(|memory| memory.data.get_temp(pan_gesture_id))
+        .unwrap_or_default();
+    let mut alt_drag_state: Option<AltDragState> =
+        ui.memory(|memory| memory.data.get_temp(alt_drag_id));
 
     // Wheel zoom around the pointer.
     if hovered && !add_path_mode {
@@ -285,10 +351,38 @@ pub fn show(
             }
         }
     }
-    // Panning with the middle mouse button or Space + left drag.
-    let panning = response.dragged_by(PointerButton::Middle)
-        || (space_down && response.dragged_by(PointerButton::Primary));
-    if panning {
+
+    // Panning: drag on empty canvas (primary), middle-drag anywhere, or
+    // Space + primary-drag anywhere. Space/middle panning is tracked as an
+    // explicit gesture so it also works when the press lands on a construct
+    // (the node owns egui's drag for that frame). Shift + drag on empty canvas
+    // is box select (Ctrl+Shift adds to the selection) instead of panning.
+    let popup_open = egui::Popup::is_any_open(ui.ctx());
+    if primary_pressed && space_down && hovered && !popup_open {
+        pan_gesture.space = true;
+    }
+    if !primary_down || !space_down {
+        pan_gesture.space = false;
+    }
+    if middle_pressed && hovered && !popup_open {
+        pan_gesture.middle = true;
+    }
+    if !middle_down {
+        pan_gesture.middle = false;
+    }
+    ui.memory_mut(|memory| memory.data.insert_temp(pan_gesture_id, pan_gesture));
+    let manual_panning = pan_gesture.space || pan_gesture.middle;
+    let box_drag_gesture = shift_down && !space_down;
+    let background_pan = !manual_panning
+        && response.dragged_by(PointerButton::Primary)
+        && !space_down
+        && !box_drag_gesture
+        && alt_drag_state.is_none();
+    let panning = manual_panning || background_pan;
+    if manual_panning {
+        view.pan += pointer_delta;
+        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+    } else if background_pan {
         view.pan += response.drag_delta();
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
     }
@@ -323,12 +417,37 @@ pub fn show(
         painter.text(
             canvas_rect.center() + Vec2::new(0.0, 14.0),
             Align2::CENTER_CENTER,
-            "Double-click empty space to add a construct, or use New construct.",
+            "Drag to pan · double-click empty space to add a construct, or use New construct.",
             FontId::proportional(13.0),
             p.on_surface_variant,
         );
-        if response.double_clicked() && !panning {
+        if response.double_clicked() && !panning && !shift_down && !ctrl_down && !alt_down {
             actions.push(CanvasAction::AddConstructAt(bg_logical));
+        }
+        if response.clicked() && !panning && !shift_down && !ctrl_down && !alt_down && add_path_mode
+        {
+            actions.push(CanvasAction::CancelConnect);
+        }
+        let mut empty_menu: Option<CanvasAction> = None;
+        response.context_menu(|ui| {
+            ui.set_min_width(200.0);
+            ui.label(egui::RichText::new("Canvas").strong());
+            ui.separator();
+            if ui.button("Add construct here (double-click)").clicked() {
+                empty_menu = Some(CanvasAction::AddConstructAt(bg_logical));
+                ui.close();
+            }
+            if can_paste && ui.button("Paste (Ctrl+V)").clicked() {
+                empty_menu = Some(CanvasAction::PasteAt(bg_logical));
+                ui.close();
+            }
+            if ui.button("Fit view (F)").clicked() {
+                empty_menu = Some(CanvasAction::FitView);
+                ui.close();
+            }
+        });
+        if let Some(action) = empty_menu {
+            actions.push(action);
         }
         return actions;
     }
@@ -357,6 +476,16 @@ pub fn show(
         .collect();
     let index_of = |name: &str| constructs.iter().position(|c| c.name == name);
 
+    let mut hovered_node: Option<usize> = None;
+    if let Some(pointer) = pointer {
+        for (index, center) in centers.iter().enumerate() {
+            let rect = Rect::from_center_size(*center, screen_half * 2.0);
+            if rect.contains(pointer) {
+                hovered_node = Some(index);
+            }
+        }
+    }
+
     // Hover detection for paths.
     let mut hovered_path: Option<usize> = None;
     let mut hovered_path_distance = f32::INFINITY;
@@ -374,71 +503,103 @@ pub fn show(
             }
         }
     }
-    if hovered_path.is_some() && !add_path_mode && !panning {
+    if space_down && hovered && !panning && alt_drag_state.is_none() {
+        ui.ctx().set_cursor_icon(CursorIcon::Grab);
+    } else if hovered_path.is_some() && !add_path_mode && !panning && alt_drag_state.is_none() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    } else if hovered && hovered_node.is_none() && !panning && alt_drag_state.is_none() {
+        ui.ctx().set_cursor_icon(if add_path_mode || shift_down {
+            CursorIcon::Crosshair
+        } else {
+            CursorIcon::Grab
+        });
     }
 
-    // Context menu: path-specific items when hovering a connection, otherwise
-    // canvas actions.
+    // Right-click on a path selects it before the path context menu opens.
+    // Capture the menu target (path index / canvas point) once, at the click,
+    // so moving the pointer onto the menu cannot retarget path or placement
+    // actions.
+    if response.secondary_clicked() && !alt_drag_state.is_some() {
+        let context_path = if hovered_node.is_none() {
+            hovered_path
+        } else {
+            None
+        };
+        ui.memory_mut(|memory| {
+            memory.data.insert_temp(
+                menu_context_id,
+                CanvasMenuContext {
+                    path: context_path,
+                    logical: bg_logical,
+                },
+            )
+        });
+        if let Some(path_index) = context_path {
+            actions.push(CanvasAction::SelectPath(path_index));
+        }
+    }
+
+    // Context menu: path-specific items when the right-click hit a connection,
+    // otherwise canvas actions. Node menus are owned by each node's own response.
     let mut bg_menu_action: Option<CanvasAction> = None;
-    response.context_menu(|ui| {
-        ui.set_min_width(200.0);
-        if let Some(path_index) = hovered_path {
-            let path = &paths[path_index];
-            ui.label(egui::RichText::new(format!("{} → {}", path.from, path.to)).strong());
+    {
+        response.context_menu(|ui| {
+            let menu_context: Option<CanvasMenuContext> =
+                ui.memory(|memory| memory.data.get_temp::<CanvasMenuContext>(menu_context_id));
+            let menu_path = menu_context.and_then(|context| context.path);
+            let menu_logical = menu_context
+                .map(|context| context.logical)
+                .unwrap_or(bg_logical);
+            ui.set_min_width(220.0);
+            if let Some(path_index) = menu_path {
+                if let Some(path) = paths.get(path_index) {
+                    ui.label(egui::RichText::new(format!("{}→{}", path.from, path.to)).strong());
+                    ui.separator();
+                    if ui.button("Reverse direction").clicked() {
+                        bg_menu_action = Some(CanvasAction::SwapPath(path_index));
+                        ui.close();
+                    }
+                    if ui.button("Delete path").clicked() {
+                        bg_menu_action = Some(CanvasAction::DeletePath(path_index));
+                        ui.close();
+                    }
+                    ui.separator();
+                }
+            }
+            ui.label(egui::RichText::new("Canvas").strong());
             ui.separator();
-            if ui.button("Reverse direction").clicked() {
-                bg_menu_action = Some(CanvasAction::SwapPath(path_index));
+            if ui.button("Add construct here (double-click)").clicked() {
+                bg_menu_action = Some(CanvasAction::AddConstructAt(menu_logical));
                 ui.close();
             }
-            if ui.button("Delete path").clicked() {
-                bg_menu_action = Some(CanvasAction::DeletePath(path_index));
+            if can_paste && ui.button("Paste (Ctrl+V)").clicked() {
+                bg_menu_action = Some(CanvasAction::PasteAt(menu_logical));
+                ui.close();
+            }
+            if ui.button("Select all (Ctrl+A)").clicked() {
+                bg_menu_action = Some(CanvasAction::SelectAll);
                 ui.close();
             }
             ui.separator();
-        }
-        ui.label(egui::RichText::new("Canvas").strong());
-        ui.separator();
-        if ui.button("Add construct here").clicked() {
-            bg_menu_action = Some(CanvasAction::AddConstructAt(bg_logical));
-            ui.close();
-        }
-        if ui.button("Paste").clicked() {
-            bg_menu_action = Some(CanvasAction::PasteAt(bg_logical));
-            ui.close();
-        }
-        if ui.button("Select all").clicked() {
-            bg_menu_action = Some(CanvasAction::SelectAll);
-            ui.close();
-        }
-        ui.separator();
-        if ui.button("Auto layout").clicked() {
-            bg_menu_action = Some(CanvasAction::AutoLayout);
-            ui.close();
-        }
-        if ui.button("Fit view (F)").clicked() {
-            bg_menu_action = Some(CanvasAction::FitView);
-            ui.close();
-        }
-    });
+            if ui.button("Auto layout").clicked() {
+                bg_menu_action = Some(CanvasAction::AutoLayout);
+                ui.close();
+            }
+            if ui.button("Fit view (F)").clicked() {
+                bg_menu_action = Some(CanvasAction::FitView);
+                ui.close();
+            }
+        });
+    }
     if let Some(action) = bg_menu_action {
         actions.push(action);
     }
 
-    let mut hovered_node: Option<usize> = None;
-    if let Some(pointer) = pointer {
-        for (index, center) in centers.iter().enumerate() {
-            let rect = Rect::from_center_size(*center, screen_half * 2.0);
-            if rect.contains(pointer) {
-                hovered_node = Some(index);
-            }
-        }
-    }
-
-    // Double-click empty canvas adds a construct at that point; double-click
-    // without dragging selects paths or clears the selection.
+    // Double-click empty canvas adds a construct at that point; clicking empty
+    // clears the selection (Shift/Ctrl-click keeps it); clicking empty while
+    // connecting cancels connect mode.
     let mut background_handled = false;
-    if response.double_clicked() && !panning {
+    if response.double_clicked() && !panning && !shift_down && !ctrl_down && !alt_down {
         if let Some(pointer) = response.interact_pointer_pos() {
             if hovered_path.is_none() && hovered_node.is_none() {
                 actions.push(CanvasAction::AddConstructAt(to_logical(pointer)));
@@ -462,60 +623,83 @@ pub fn show(
             }
             match nearest {
                 Some((path_index, _)) => actions.push(CanvasAction::SelectPath(path_index)),
-                None => actions.push(CanvasAction::ClearSelection),
+                None if add_path_mode && !shift_down && !ctrl_down && !alt_down => {
+                    actions.push(CanvasAction::CancelConnect);
+                }
+                None if !shift_down && !ctrl_down && !alt_down => {
+                    actions.push(CanvasAction::ClearSelection);
+                }
+                None => {}
             }
         }
     }
 
-    // Rubber-band box selection on the empty background.
-    let box_start_id = ui.make_persistent_id("canvas_box_start");
-    let mut box_start: Option<Pos2> = ui.memory(|memory| memory.data.get_temp(box_start_id));
+    // Rubber-band box selection: Shift + primary-drag on free canvas replaces
+    // the selection; Ctrl+Shift + primary-drag adds to the current selection.
     if response.drag_started_by(PointerButton::Primary)
+        && shift_down
         && !space_down
+        && !panning
         && hovered_node.is_none()
-        && hovered_path.is_none()
     {
-        box_start = response.interact_pointer_pos();
-        ui.memory_mut(|memory| memory.data.insert_temp(box_start_id, box_start));
-    }
-    if response.dragged_by(PointerButton::Primary) && !space_down {
-        if let (Some(start), Some(pointer)) = (box_start, response.interact_pointer_pos()) {
-            let rect = Rect::from_two_pos(start, pointer);
-            painter.rect_filled(
-                rect,
-                CornerRadius::same(2),
-                egui::Color32::from_rgba_unmultiplied(
-                    p.primary.r(),
-                    p.primary.g(),
-                    p.primary.b(),
-                    26,
-                ),
-            );
-            painter.rect_stroke(
-                rect,
-                CornerRadius::same(2),
-                Stroke::new(1.0, p.primary),
-                StrokeKind::Inside,
-            );
+        if let Some(start) = response.interact_pointer_pos().or(pointer) {
+            ui.memory_mut(|memory| {
+                memory.data.insert_temp(
+                    box_select_id,
+                    BoxSelectState {
+                        start,
+                        additive: ctrl_down,
+                    },
+                )
+            });
         }
     }
-    if response.drag_stopped_by(PointerButton::Primary) {
-        if let (Some(start), Some(pointer)) = (box_start, response.interact_pointer_pos()) {
-            let rect = Rect::from_two_pos(start, pointer);
+    let box_select: Option<BoxSelectState> =
+        ui.memory(|memory| memory.data.get_temp(box_select_id));
+    if let Some(active_box) = box_select {
+        let primary_down = ui.input(|input| input.pointer.primary_down());
+        if primary_down {
+            if let Some(pointer) = response.interact_pointer_pos().or(pointer) {
+                let rect = Rect::from_two_pos(active_box.start, pointer);
+                painter.rect_filled(
+                    rect,
+                    CornerRadius::same(2),
+                    egui::Color32::from_rgba_unmultiplied(
+                        p.primary.r(),
+                        p.primary.g(),
+                        p.primary.b(),
+                        26,
+                    ),
+                );
+                painter.rect_stroke(
+                    rect,
+                    CornerRadius::same(2),
+                    Stroke::new(1.0, p.primary),
+                    StrokeKind::Inside,
+                );
+                ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+            }
+        } else {
+            let end = response
+                .interact_pointer_pos()
+                .or(pointer)
+                .unwrap_or(active_box.start);
+            let rect = Rect::from_two_pos(active_box.start, end);
             let names: Vec<String> = constructs
                 .iter()
                 .enumerate()
                 .filter(|(index, _)| rect.contains(centers[*index]))
                 .map(|(_, construct)| construct.name.clone())
                 .collect();
-            if !names.is_empty() {
-                actions.push(CanvasAction::BoxSelect(names));
-            }
+            actions.push(CanvasAction::BoxSelect {
+                names,
+                additive: active_box.additive,
+            });
+            ui.memory_mut(|memory| memory.data.remove::<BoxSelectState>(box_select_id));
         }
-        ui.memory_mut(|memory| memory.data.remove::<Option<Pos2>>(box_start_id));
-        box_start = None;
+    } else if response.drag_stopped_by(PointerButton::Primary) {
+        ui.memory_mut(|memory| memory.data.remove::<BoxSelectState>(box_select_id));
     }
-    let _ = box_start;
 
     // Node interactions (registered on top of the background).
     let mut drag_updates: Vec<(String, [f32; 2])> = Vec::new();
@@ -523,19 +707,58 @@ pub fn show(
         let rect = Rect::from_center_size(centers[index], screen_half * 2.0);
         let node_id = ui.make_persistent_id(("canvas_node", &construct.name));
         let node_response = ui.interact(rect, node_id, Sense::click_and_drag());
+        let node_selected = selected_construct == Some(construct.name.as_str())
+            || selected_set.iter().any(|name| name == &construct.name);
+        let multi_selected = selected_set.len() > 1 && node_selected;
+        let selection_names: Vec<String> = if multi_selected {
+            selected_set.to_vec()
+        } else {
+            vec![construct.name.clone()]
+        };
 
-        // Right-click context menu for a construct.
+        // Right-click selects an unselected target (Shift+Right-click adds it
+        // to the current selection) while preserving a multi-selection.
+        if node_response.secondary_clicked() && alt_drag_state.is_none() {
+            if shift_down {
+                if !node_selected {
+                    actions.push(CanvasAction::SelectConstruct(construct.name.clone(), true));
+                }
+            } else if !node_selected {
+                actions.push(CanvasAction::SelectConstruct(construct.name.clone(), false));
+            }
+        }
+
+        // Selection-aware context menu for a construct.
         let mut node_menu_action: Option<CanvasAction> = None;
         node_response.context_menu(|ui| {
-            ui.set_min_width(190.0);
+            ui.set_min_width(230.0);
             ui.label(egui::RichText::new(&construct.name).strong());
             ui.separator();
-            if ui.button("Rename (F2)").clicked() {
+            if ui.button("Rename (F2 / double-click)").clicked() {
                 node_menu_action = Some(CanvasAction::RenameRequest(construct.name.clone()));
                 ui.close();
             }
-            if ui.button("Copy (Ctrl+C)").clicked() {
+            if multi_selected {
+                if ui
+                    .button(format!(
+                        "Copy selection ({}) (Ctrl+C)",
+                        selection_names.len()
+                    ))
+                    .clicked()
+                {
+                    node_menu_action = Some(CanvasAction::CopySelection);
+                    ui.close();
+                }
+            } else if ui.button("Copy (Ctrl+C)").clicked() {
                 node_menu_action = Some(CanvasAction::CopyConstruct(construct.name.clone()));
+                ui.close();
+            }
+            if !add_path_mode && ui.button("Connect from here").clicked() {
+                node_menu_action = Some(CanvasAction::BeginConnect(construct.name.clone()));
+                ui.close();
+            }
+            if ui.button("Select connected (Ctrl+Shift+click)").clicked() {
+                node_menu_action = Some(CanvasAction::SelectConnected(construct.name.clone()));
                 ui.close();
             }
             let mode_label = match construct.mode {
@@ -546,8 +769,23 @@ pub fn show(
                 node_menu_action = Some(CanvasAction::ToggleMode(construct.name.clone()));
                 ui.close();
             }
+            if ui.button("Duplicate (Ctrl+D)").clicked() {
+                node_menu_action = Some(CanvasAction::DuplicateConstructs {
+                    names: selection_names.clone(),
+                    delta: [26.0, 26.0],
+                });
+                ui.close();
+            }
             ui.separator();
-            if ui.button("Delete").clicked() {
+            if multi_selected {
+                if ui
+                    .button(format!("Delete selection ({})", selection_names.len()))
+                    .clicked()
+                {
+                    node_menu_action = Some(CanvasAction::DeleteSelection);
+                    ui.close();
+                }
+            } else if ui.button("Delete construct").clicked() {
                 node_menu_action = Some(CanvasAction::DeleteConstruct(construct.name.clone()));
                 ui.close();
             }
@@ -556,20 +794,44 @@ pub fn show(
             actions.push(action);
         }
 
-        if node_response.hovered() && !node_response.dragged() && !panning {
-            ui.ctx().set_cursor_icon(if add_path_mode {
+        if node_response.hovered()
+            && !node_response.dragged()
+            && !panning
+            && alt_drag_state.is_none()
+        {
+            ui.ctx().set_cursor_icon(if space_down {
+                CursorIcon::Grab
+            } else if add_path_mode {
                 CursorIcon::Crosshair
+            } else if alt_down {
+                CursorIcon::Copy
             } else {
                 CursorIcon::Grab
             });
         }
-        if node_response.drag_started() {
-            actions.push(CanvasAction::BeginDrag);
-            if !selected_set.contains(&construct.name) && !add_path_mode {
-                actions.push(CanvasAction::SelectConstruct(construct.name.clone()));
+        if node_response.drag_started_by(PointerButton::Primary) && !panning {
+            if alt_down && !add_path_mode && alt_drag_state.is_none() {
+                let start = node_response
+                    .interact_pointer_pos()
+                    .or(pointer)
+                    .unwrap_or(centers[index]);
+                alt_drag_state = Some(AltDragState {
+                    names: selection_names.clone(),
+                    start_pointer: start,
+                    delta_logical: [0.0, 0.0],
+                });
+            } else if alt_drag_state.is_none() {
+                actions.push(CanvasAction::BeginDrag);
+                if !selected_set.contains(&construct.name) && !add_path_mode {
+                    actions.push(CanvasAction::SelectConstruct(construct.name.clone(), false));
+                }
             }
         }
-        if node_response.dragged() && !panning {
+        if node_response.dragged_by(PointerButton::Primary)
+            && !panning
+            && alt_drag_state.is_none()
+            && !alt_down
+        {
             let delta = node_response.drag_delta() / scale;
             let moving: Vec<String> =
                 if selected_set.contains(&construct.name) && selected_set.len() > 1 {
@@ -595,18 +857,54 @@ pub fn show(
             }
             ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         }
-        if node_response.double_clicked() && !add_path_mode {
+        if node_response.double_clicked()
+            && !panning
+            && !add_path_mode
+            && !alt_down
+            && alt_drag_state.is_none()
+        {
             actions.push(CanvasAction::RenameRequest(construct.name.clone()));
-        } else if node_response.clicked() {
+        } else if node_response.clicked() && !panning && alt_drag_state.is_none() {
             if add_path_mode {
                 actions.push(CanvasAction::ConnectPick(construct.name.clone()));
+            } else if ctrl_down && shift_down {
+                actions.push(CanvasAction::SelectConnected(construct.name.clone()));
             } else {
-                actions.push(CanvasAction::SelectConstruct(construct.name.clone()));
+                actions.push(CanvasAction::SelectConstruct(
+                    construct.name.clone(),
+                    ctrl_down || shift_down,
+                ));
             }
         }
     }
     for (name, position) in drag_updates {
         actions.push(CanvasAction::Move(name, position));
+    }
+
+    // Alt+drag: preview dragged copies while originals stay put; on release
+    // duplicates are created at the previewed offset.
+    if let Some(mut drag) = alt_drag_state.take() {
+        let primary_down = ui.input(|input| input.pointer.primary_down());
+        if let Some(position) = response.interact_pointer_pos().or(pointer) {
+            drag.delta_logical = [
+                (position.x - drag.start_pointer.x) / scale,
+                (position.y - drag.start_pointer.y) / scale,
+            ];
+        }
+        if primary_down {
+            ui.memory_mut(|memory| {
+                memory.data.insert_temp(alt_drag_id, drag.clone());
+            });
+            alt_drag_state = Some(drag);
+        } else {
+            ui.memory_mut(|memory| memory.data.remove::<AltDragState>(alt_drag_id));
+            actions.push(CanvasAction::DuplicateConstructs {
+                names: drag.names,
+                delta: drag.delta_logical,
+            });
+        }
+    } else {
+        ui.memory_mut(|memory| memory.data.remove::<AltDragState>(alt_drag_id));
     }
 
     // Recompute centers after drag updates for painting.
@@ -901,8 +1199,11 @@ pub fn show(
     if let (Some(pointer), Some(node_index)) = (pointer, hovered_node) {
         if hovered_path.is_none()
             && !panning
+            && !popup_open
             && !add_path_mode
+            && alt_drag_state.is_none()
             && hovered_path_distance.is_infinite()
+            && !response.context_menu_opened()
         {
             let construct = &constructs[node_index];
             let mut lines = vec![
@@ -937,12 +1238,18 @@ pub fn show(
             {
                 lines.push("Warning: not connected to another construct".to_string());
             }
-            lines.push("Double-click to rename · right-click for actions".to_string());
+            lines.push("Drag: move · Alt+drag: duplicate · Double-click: rename".to_string());
+            lines.push("Shift/Ctrl+click: multi-select · Ctrl+Shift+click: connected · Right-click: actions".to_string());
             draw_tooltip(&painter, canvas_rect, pointer, p, &lines);
         }
     }
     if let (Some(pointer), Some(path_index)) = (pointer, hovered_path) {
-        if !panning && !add_path_mode {
+        if !panning
+            && !add_path_mode
+            && alt_drag_state.is_none()
+            && !popup_open
+            && !response.context_menu_opened()
+        {
             let path = &paths[path_index];
             let mut lines = vec![format!("{} → {}", path.from, path.to)];
             if let Some(result) = result {
@@ -964,19 +1271,71 @@ pub fn show(
                     ));
                 }
             }
-            lines.push("Click to select · right-click for actions".to_string());
+            lines.push("Click: select path · Right-click: reverse/delete".to_string());
             draw_tooltip(&painter, canvas_rect, pointer, p, &lines);
         }
     }
 
-    // Subtle interaction hint in the bottom-left corner.
+    // Alt+drag ghost copies (originals stay in place; release duplicates).
+    if let Some(drag) = alt_drag_state.as_ref() {
+        for construct in constructs
+            .iter()
+            .filter(|construct| drag.names.iter().any(|name| name == &construct.name))
+        {
+            let base = layout
+                .get(&construct.name)
+                .copied()
+                .unwrap_or([LOGICAL_WIDTH / 2.0, LOGICAL_HEIGHT / 2.0]);
+            let target = [
+                (base[0] + drag.delta_logical[0]).clamp(85.0, LOGICAL_WIDTH - 85.0),
+                (base[1] + drag.delta_logical[1]).clamp(55.0, LOGICAL_HEIGHT - 55.0),
+            ];
+            let center = to_screen(target);
+            let rect = Rect::from_center_size(center, screen_half * 2.0);
+            painter.rect_filled(
+                rect,
+                CornerRadius::same(16),
+                Color32::from_rgba_unmultiplied(p.surface.r(), p.surface.g(), p.surface.b(), 235),
+            );
+            painter.rect_stroke(
+                rect,
+                CornerRadius::same(16),
+                Stroke::new(1.8, p.primary),
+                StrokeKind::Inside,
+            );
+            painter.text(
+                Pos2::new(center.x, center.y - 5.0 * font_scale),
+                Align2::CENTER_CENTER,
+                &construct.name,
+                FontId::proportional(13.0 * font_scale),
+                p.on_surface,
+            );
+            painter.text(
+                Pos2::new(center.x, center.y + 12.0 * font_scale),
+                Align2::CENTER_CENTER,
+                "copy · release to place",
+                FontId::proportional(10.5 * font_scale),
+                p.primary,
+            );
+        }
+    }
+
+    // Interaction hint in the bottom-left corner.
     painter.text(
-        Pos2::new(canvas_rect.left() + 16.0, canvas_rect.bottom() - 14.0),
+        Pos2::new(canvas_rect.left() + 16.0, canvas_rect.bottom() - 27.0),
         Align2::LEFT_CENTER,
-        "Wheel: zoom · Space/middle-drag: pan · Drag empty canvas: box select · Double-click: add/rename",
-        FontId::proportional(11.0),
+        "Drag: pan · Space/middle-drag: pan · Wheel: zoom · Shift+drag: box select",
+        FontId::proportional(10.5),
         p.on_surface_variant,
     );
+    painter.text(
+        Pos2::new(canvas_rect.left() + 16.0, canvas_rect.bottom() - 13.0),
+        Align2::LEFT_CENTER,
+        "Click: select · Shift/Ctrl+click: multi-select · Ctrl+Shift+click: connected · Alt+drag: duplicate · Double-click: add/rename",
+        FontId::proportional(10.5),
+        p.on_surface_variant,
+    );
+    let _ = (ctrl_down, shift_down, alt_down);
 
     actions
 }
