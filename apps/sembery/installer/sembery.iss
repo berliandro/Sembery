@@ -49,6 +49,7 @@ OutputBaseFilename=sembery-v{#AppVersion}-windows-x86_64-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\crates\pls-gui\assets\sembery-app-icon.ico
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#AppExe}
 CloseApplications=yes

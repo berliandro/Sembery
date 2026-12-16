@@ -1,4 +1,6 @@
-# Sembery interaction map (v1.8.0)
+# Sembery interaction map (v1.8.0; toolbar/view-bar affordances updated in v1.9.0)
+
+> **v1.9.0 layout note:** toolbars and view bars were redesigned after the v1.8.0 interaction pass; see [`TOOLBARS.md`](TOOLBARS.md) for the research and per-surface map. Where this document names an old affordance (such as the top-bar Settings button, Data summary/sort dropdowns or always-visible hint lines), the v1.9.0 surface uses the corresponding popover/overflow/tooltip/footer control documented in `TOOLBARS.md`. All mouse/modifier semantics below (row selection, Shift/Ctrl ranges, right-click menus, canvas gestures, copy shortcuts) are unchanged.
 
 This document records the click, drag and modifier conventions used across Sembery, the research they are based on, and where each action applies. The goal is **intuitive everywhere**: clicks have a purpose, standard modifiers do what users expect, every right-click command also exists in visible UI, and nothing destructive happens on an unmodified click.
 

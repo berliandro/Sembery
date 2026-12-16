@@ -105,173 +105,245 @@ impl SemberyApp {
                 Vec2::new(canvas_width, available.y),
                 Layout::top_down(Align::Min),
                 |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        let connect_label = if self.add_path_mode {
-                            crate::i18n::tr("Cancel connect")
-                        } else {
-                            crate::i18n::tr("Add path")
-                        };
-                        if tonal_button_icon(ui, p, Icon::Connect, connect_label).clicked() {
-                            toggle_connect = true;
-                        }
-                        if outlined_button_icon(ui, p, Icon::Plus, crate::i18n::tr("New construct"))
-                            .clicked()
-                        {
-                            focus_new = true;
-                        }
-                        if icon_button_enabled(
-                            ui,
-                            p,
-                            Icon::Paste,
-                            crate::i18n::tr("Paste construct (Ctrl+V)"),
-                            can_paste,
-                        )
-                        .clicked()
-                        {
-                            paste_clicked = true;
-                        }
-                        if outlined_button_icon(
-                            ui,
-                            p,
-                            Icon::Refresh,
-                            crate::i18n::tr("Auto layout"),
-                        )
-                        .clicked()
-                        {
-                            auto_layout = true;
-                        }
-                        if icon_button_enabled(
-                            ui,
-                            p,
-                            Icon::Undo,
-                            crate::i18n::tr("Undo (Ctrl+Z)"),
-                            can_undo,
-                        )
-                        .clicked()
-                        {
-                            undo_clicked = true;
-                        }
-                        if icon_button_enabled(
-                            ui,
-                            p,
-                            Icon::Redo,
-                            crate::i18n::tr("Redo (Ctrl+Y)"),
-                            can_redo,
-                        )
-                        .clicked()
-                        {
-                            redo_clicked = true;
-                        }
-                        if icon_button(ui, p, Icon::ZoomOut, crate::i18n::tr("Zoom out (-)"))
-                            .clicked()
-                        {
-                            zoom_out = true;
-                        }
-                        ui.label(
-                            RichText::new(format!("{:.0}%", zoom * 100.0))
-                                .size(12.0)
-                                .color(p.on_surface_variant),
-                        );
-                        if icon_button(ui, p, Icon::ZoomIn, crate::i18n::tr("Zoom in (+)"))
-                            .clicked()
-                        {
-                            zoom_in = true;
-                        }
-                        if icon_button(ui, p, Icon::Fit, crate::i18n::tr("Fit canvas (F)"))
-                            .clicked()
-                        {
-                            fit_view = true;
-                        }
-                        if widgets::chip(ui, p, crate::i18n::tr("Indicators"), show_indicators)
-                            .on_hover_text(crate::i18n::tr(
-                                "Show or hide indicator labels on the canvas",
-                            ))
-                            .clicked()
-                        {
-                            toggle_indicators = true;
-                        }
-                        if widgets::chip(ui, p, crate::i18n::tr("Auto recalc"), auto_recalc)
-                            .on_hover_text(crate::i18n::tr(
-                                "Recalculate the PLS model automatically after model edits",
-                            ))
-                            .clicked()
-                        {
-                            toggle_auto_recalc = true;
-                        }
-                        if outlined_button(ui, p, crate::i18n::tr("Export graph")).clicked() {
-                            graph_dialog_clicked = true;
-                        }
-                        if widgets::chip(ui, p, crate::i18n::tr("Snap"), snap_to_grid)
-                            .on_hover_text(crate::i18n::tr(
-                                "Snap dragged constructs to the 30px grid (toggle in Preferences)",
-                            ))
-                            .clicked()
-                        {
-                            toggle_snap = true;
-                        }
-                        if self.add_path_mode {
-                            let hint = match &self.connect_from {
-                                Some(source) => {
-                                    format!("Click the target construct for {source} (Esc cancels)")
-                                }
-                                None => crate::i18n::tr("Click the source construct (Esc cancels)")
-                                    .to_string(),
-                            };
-                            ui.label(RichText::new(hint).size(12.0).color(p.secondary));
-                        }
-                    });
-                    if !problems.is_empty() {
+                    ui.scope(|ui| {
+                        ui.spacing_mut().item_spacing = egui::vec2(4.0, 6.0);
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(
-                                RichText::new(format!(
-                                    "{} ({}):",
+                            if tonal_button_icon(ui, p, Icon::Plus, crate::i18n::tr("New construct"))
+                                .on_hover_text(crate::i18n::tr(
+                                    "Add a construct and focus its name in the inspector",
+                                ))
+                                .clicked()
+                            {
+                                focus_new = true;
+                            }
+                            let connect_label = if self.add_path_mode {
+                                crate::i18n::tr("Cancel connect")
+                            } else {
+                                crate::i18n::tr("Add path")
+                            };
+                            let connect_clicked = if self.add_path_mode {
+                                tonal_button_icon(ui, p, Icon::Connect, connect_label)
+                            } else {
+                                outlined_button_icon(ui, p, Icon::Connect, connect_label)
+                            }
+                            .on_hover_text(crate::i18n::tr(
+                                "Draw a structural path between constructs (Esc cancels)",
+                            ))
+                            .clicked();
+                            if connect_clicked {
+                                toggle_connect = true;
+                            }
+                            if icon_button_enabled(
+                                ui,
+                                p,
+                                Icon::Paste,
+                                crate::i18n::tr("Paste construct (Ctrl+V)"),
+                                can_paste,
+                            )
+                            .clicked()
+                            {
+                                paste_clicked = true;
+                            }
+                            widgets::toolbar_divider(ui, p);
+                            if icon_button_enabled(
+                                ui,
+                                p,
+                                Icon::Undo,
+                                crate::i18n::tr("Undo (Ctrl+Z)"),
+                                can_undo,
+                            )
+                            .clicked()
+                            {
+                                undo_clicked = true;
+                            }
+                            if icon_button_enabled(
+                                ui,
+                                p,
+                                Icon::Redo,
+                                crate::i18n::tr("Redo (Ctrl+Y)"),
+                                can_redo,
+                            )
+                            .clicked()
+                            {
+                                redo_clicked = true;
+                            }
+                            widgets::toolbar_divider(ui, p);
+                            if icon_button(
+                                ui,
+                                p,
+                                Icon::Refresh,
+                                crate::i18n::tr("Auto layout · arrange constructs automatically"),
+                            )
+                            .clicked()
+                            {
+                                auto_layout = true;
+                            }
+                            if widgets::toolbar_toggle_button(
+                                ui,
+                                p,
+                                Icon::Eye,
+                                crate::i18n::tr("Show indicator labels on canvas"),
+                                show_indicators,
+                            )
+                            .clicked()
+                            {
+                                toggle_indicators = true;
+                            }
+                            let mut auto_recalc_menu = auto_recalc;
+                            let mut snap_menu = snap_to_grid;
+                            let more_response =
+                                icon_button(ui, p, Icon::More, crate::i18n::tr("More model actions"));
+                            let _ = egui::Popup::from_toggle_button_response(&more_response)
+                                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                                .width(220.0)
+                                .gap(6.0)
+                                .frame(widgets::popup_frame(p))
+                                .show(|ui| {
+                                    ui.set_min_width(204.0);
+                                    if ui
+                                        .checkbox(
+                                            &mut auto_recalc_menu,
+                                            crate::i18n::tr("Auto recalc"),
+                                        )
+                                        .on_hover_text(crate::i18n::tr(
+                                            "Recalculate the PLS model automatically after model edits",
+                                        ))
+                                        .changed()
+                                    {
+                                        toggle_auto_recalc = true;
+                                    }
+                                    if ui
+                                        .checkbox(&mut snap_menu, crate::i18n::tr("Snap to grid"))
+                                        .on_hover_text(crate::i18n::tr(
+                                            "Snap dragged constructs to the 30 px grid",
+                                        ))
+                                        .changed()
+                                    {
+                                        toggle_snap = true;
+                                    }
+                                    ui.separator();
+                                    if ui
+                                        .button(crate::i18n::tr("Export graph…"))
+                                        .on_hover_text(crate::i18n::tr(
+                                            "Copy PNG or save PNG / SVG of the model canvas",
+                                        ))
+                                        .clicked()
+                                    {
+                                        graph_dialog_clicked = true;
+                                        ui.close();
+                                    }
+                                });
+                            if !problems.is_empty() {
+                                let label = format!(
+                                    "{} ({})",
                                     crate::i18n::tr("Problems"),
                                     problems.len()
-                                ))
-                                .size(12.0)
-                                .strong()
-                                .color(p.error),
-                            );
-                            for problem in problems.iter().take(6) {
-                                let color = if problem.severity == Severity::Error {
-                                    p.error
-                                } else {
-                                    p.chart_amber
-                                };
-                                let fill = if problem.severity == Severity::Error {
-                                    p.error_container
-                                } else {
-                                    p.surface_container
-                                };
-                                let response = ui.add(
-                                    egui::Button::new(
-                                        RichText::new(&problem.message).size(11.5).color(color),
-                                    )
-                                    .fill(fill)
-                                    .stroke(egui::Stroke::new(1.0, color))
-                                    .corner_radius(egui::CornerRadius::same(8))
-                                    .min_size(Vec2::new(0.0, 24.0)),
                                 );
-                                if response
-                                    .on_hover_text(crate::i18n::tr(
-                                        "Click to select the affected element",
-                                    ))
-                                    .clicked()
-                                {
-                                    problem_select =
-                                        Some((problem.construct.clone(), problem.path));
-                                }
+                                let problems_response = widgets::toolbar_popup_button(
+                                    ui,
+                                    p,
+                                    &label,
+                                    Some(Icon::Warning),
+                                    true,
+                                    crate::i18n::tr("Validation problems · click to review"),
+                                );
+                                let _ = egui::Popup::from_toggle_button_response(&problems_response)
+                                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                                    .width(360.0)
+                                    .gap(6.0)
+                                    .frame(widgets::popup_frame(p))
+                                    .show(|ui| {
+                                        ui.set_min_width(344.0);
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "{} ({})",
+                                                crate::i18n::tr("Problems"),
+                                                problems.len()
+                                            ))
+                                            .size(12.5)
+                                            .strong()
+                                            .color(p.on_surface),
+                                        );
+                                        ui.separator();
+                                        ScrollArea::vertical()
+                                            .id_salt("model_problems_popup")
+                                            .max_height(220.0)
+                                            .show(ui, |ui| {
+                                                for problem in &problems {
+                                                    let color = if problem.severity == Severity::Error {
+                                                        p.error
+                                                    } else {
+                                                        p.chart_amber
+                                                    };
+                                                    let fill = if problem.severity == Severity::Error {
+                                                        p.error_container
+                                                    } else {
+                                                        p.surface_container
+                                                    };
+                                                    let response = ui.add(
+                                                        egui::Button::new(
+                                                            RichText::new(&problem.message)
+                                                                .size(12.0)
+                                                                .color(color),
+                                                        )
+                                                        .fill(fill)
+                                                        .stroke(egui::Stroke::new(1.0, color))
+                                                        .corner_radius(egui::CornerRadius::same(8))
+                                                        .min_size(Vec2::new(0.0, 26.0)),
+                                                    );
+                                                    if response
+                                                        .on_hover_text(crate::i18n::tr(
+                                                            "Click to select the affected element",
+                                                        ))
+                                                        .clicked()
+                                                    {
+                                                        problem_select = Some((
+                                                            problem.construct.clone(),
+                                                            problem.path,
+                                                        ));
+                                                        ui.close();
+                                                    }
+                                                }
+                                            });
+                                    });
                             }
-                            if problems.len() > 6 {
-                                ui.label(
-                                    RichText::new(format!("+{} more", problems.len() - 6))
-                                        .size(11.5)
-                                        .color(p.on_surface_variant),
-                                );
+                            if self.add_path_mode {
+                                let hint = match &self.connect_from {
+                                    Some(source) => {
+                                        format!(
+                                            "Click the target construct for {source} (Esc cancels)"
+                                        )
+                                    }
+                                    None => crate::i18n::tr(
+                                        "Click the source construct (Esc cancels)",
+                                    )
+                                    .to_string(),
+                                };
+                                ui.label(RichText::new(hint).size(12.0).color(p.secondary));
+                            }
+                            widgets::toolbar_divider(ui, p);
+                            if icon_button(ui, p, Icon::ZoomOut, crate::i18n::tr("Zoom out (-)"))
+                                .clicked()
+                            {
+                                zoom_out = true;
+                            }
+                            ui.label(
+                                RichText::new(format!("{:.0}%", zoom * 100.0))
+                                    .size(12.0)
+                                    .color(p.on_surface_variant),
+                            );
+                            if icon_button(ui, p, Icon::ZoomIn, crate::i18n::tr("Zoom in (+)"))
+                                .clicked()
+                            {
+                                zoom_in = true;
+                            }
+                            if icon_button(ui, p, Icon::Fit, crate::i18n::tr("Fit canvas (F)"))
+                                .clicked()
+                            {
+                                fit_view = true;
                             }
                         });
-                        ui.add_space(4.0);
-                    }
+                    });
                     ui.add_space(8.0);
                     let Some(project) = self.project.as_mut() else {
                         return;
@@ -648,13 +720,18 @@ impl SemberyApp {
         } else {
             widgets::card(p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(RichText::new(crate::i18n::tr("Model builder")).size(15.0).strong().color(p.on_surface));
+                ui.label(
+                    RichText::new(crate::i18n::tr("Model builder"))
+                        .size(15.0)
+                        .strong()
+                        .color(p.on_surface),
+                );
                 ui.label(
                     RichText::new(crate::i18n::tr(
-                        "Select a construct or a path on the canvas to edit it. New constructs start empty; add indicators afterwards."
+                        "Select a construct or a path on the canvas to edit it.",
                     ))
-                        .size(12.5)
-                        .color(p.on_surface_variant),
+                    .size(12.0)
+                    .color(p.on_surface_variant),
                 );
                 ui.add_space(6.0);
                 field_label(ui, p, crate::i18n::tr("New construct"));
@@ -668,7 +745,9 @@ impl SemberyApp {
                 }
                 let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
                 ui.add_space(4.0);
-                let add_clicked = tonal_button_icon(ui, p, Icon::Plus, crate::i18n::tr("Add construct")).clicked();
+                let add_clicked =
+                    tonal_button_icon(ui, p, Icon::Plus, crate::i18n::tr("Add construct"))
+                        .clicked();
                 if add_clicked || (enter && response.has_focus()) {
                     action = Some(InspectorAction::AddConstruct);
                 }
@@ -685,11 +764,6 @@ impl SemberyApp {
                     ))
                     .size(12.5)
                     .color(p.on_surface_variant),
-                );
-                ui.label(
-                    RichText::new(crate::i18n::tr("Drag constructs to rearrange them; positions are saved with the project."))
-                        .size(11.5)
-                        .color(p.on_surface_variant),
                 );
             });
         }
@@ -1025,7 +1099,6 @@ impl SemberyApp {
             return;
         }
         if self.results.is_empty() {
-            let mut run_clicked = false;
             let mut launcher_clicked = false;
             empty_state(
                 ui,
@@ -1033,22 +1106,19 @@ impl SemberyApp {
                 Icon::Results,
                 crate::i18n::tr("No results yet"),
                 crate::i18n::tr(
-                    "Run the PLS algorithm to estimate the model, or open the analysis launcher for the full SmartPLS family.",
+                    "Run PLS from the top bar to estimate the model, or open the analysis launcher for the full SmartPLS family.",
                 ),
             );
             ui.add_space(12.0);
             ui.vertical_centered(|ui| {
-                ui.horizontal(|ui| {
-                    run_clicked =
-                        primary_button_icon(ui, p, Icon::Play, crate::i18n::tr("Run PLS"))
-                            .clicked();
-                    launcher_clicked =
-                        outlined_button(ui, p, crate::i18n::tr("Open analysis launcher")).clicked();
-                });
+                launcher_clicked = tonal_button_icon(
+                    ui,
+                    p,
+                    Icon::Chart,
+                    crate::i18n::tr("Open analysis launcher"),
+                )
+                .clicked();
             });
-            if run_clicked {
-                self.run_pls();
-            }
             if launcher_clicked {
                 self.view = View::Analysis;
             }
@@ -1058,30 +1128,91 @@ impl SemberyApp {
         if !files.contains(&self.results_file) {
             self.results_file = files.first().cloned().unwrap_or_default();
         }
-        let mut select: Option<String> = None;
-        ui.horizontal_wrapped(|ui| {
-            for file in &files {
-                if widgets::chip(ui, p, &humanize(file), *file == self.results_file)
-                    .on_hover_text("Click to open this result · table headers sort · double-click copies cells")
-                    .clicked()
-                {
-                    select = Some(file.clone());
-                }
+        let result_label = |file: &str| -> String {
+            if file == "results.json" {
+                crate::i18n::tr("PLS-SEM results").to_string()
+            } else {
+                humanize(file)
             }
+        };
+        let mut select: Option<String> = None;
+        let mut export_clicked = false;
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+            ui.horizontal(|ui| {
+                let current_label = result_label(&self.results_file);
+                let picker_response = widgets::toolbar_popup_button(
+                    ui,
+                    p,
+                    &current_label,
+                    Some(Icon::Results),
+                    false,
+                    format!(
+                        "{} ({})",
+                        crate::i18n::tr("Choose saved result"),
+                        files.len()
+                    ),
+                );
+                let _ = egui::Popup::from_toggle_button_response(&picker_response)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .width(252.0)
+                    .gap(6.0)
+                    .frame(widgets::popup_frame(p))
+                    .show(|ui| {
+                        ui.set_min_width(236.0);
+                        ui.label(
+                            RichText::new(format!(
+                                "{} · {}",
+                                crate::i18n::tr("Saved results"),
+                                files.len()
+                            ))
+                            .size(12.5)
+                            .strong()
+                            .color(p.on_surface),
+                        );
+                        ui.separator();
+                        ScrollArea::vertical()
+                            .id_salt("results_picker")
+                            .max_height(300.0)
+                            .show(ui, |ui| {
+                                for file in &files {
+                                    let selected = *file == self.results_file;
+                                    if ui
+                                        .selectable_label(selected, result_label(file))
+                                        .on_hover_text(format!("Open {file}"))
+                                        .clicked()
+                                    {
+                                        select = Some(file.clone());
+                                        ui.close();
+                                    }
+                                }
+                            });
+                    });
+                widgets::hint_icon(
+                    ui,
+                    p,
+                    "Click a table header to sort · double-click a cell to copy · right-click a cell for copy options",
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if tonal_button_icon(ui, p, Icon::Report, crate::i18n::tr("Export report"))
+                        .clicked()
+                    {
+                        export_clicked = true;
+                    }
+                });
+            });
         });
         if let Some(file) = select {
             self.results_file = file;
         }
-        ui.add_space(8.0);
+        if export_clicked {
+            self.view = View::Report;
+        }
+        ui.add_space(10.0);
         let Some(value) = self.results.get(&self.results_file).cloned() else {
             return;
         };
         let title = humanize(&self.results_file);
-        let heading = if self.results_file == "results.json" {
-            crate::i18n::tr("PLS-SEM results").to_string()
-        } else {
-            title.clone()
-        };
         let sections: Vec<ReportSection> = if self.results_file == "results.json" {
             if let Some(result) = &self.pls_result {
                 report::sections_from_pls(&title, result)
@@ -1091,38 +1222,10 @@ impl SemberyApp {
         } else {
             report::sections_from_json(&title, &value)
         };
-        let mut run_clicked = false;
-        let mut export_clicked = false;
         let mut copied: Option<String> = None;
         ScrollArea::vertical()
             .id_salt("results_scroll")
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(&heading)
-                            .size(18.0)
-                            .strong()
-                            .color(p.on_surface),
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if outlined_button(ui, p, crate::i18n::tr("Export report")).clicked() {
-                            export_clicked = true;
-                        }
-                        if tonal_button_icon(ui, p, Icon::Play, crate::i18n::tr("Run PLS"))
-                            .clicked()
-                        {
-                            run_clicked = true;
-                        }
-                    });
-                });
-                ui.label(
-                    RichText::new(crate::i18n::tr(
-                        "Click a table header to sort · double-click a cell to copy · right-click a cell for copy options",
-                    ))
-                    .size(11.5)
-                    .color(p.on_surface_variant),
-                );
-                ui.add_space(8.0);
                 if sections.is_empty() {
                     widgets::card(p).show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -1162,12 +1265,6 @@ impl SemberyApp {
                     ui.add_space(12.0);
                 }
             });
-        if run_clicked {
-            self.run_pls();
-        }
-        if export_clicked {
-            self.view = View::Report;
-        }
         if copied.is_some() {
             self.status = Some((Tone::Success, "Copied to clipboard.".into()));
         }
@@ -1207,74 +1304,263 @@ impl SemberyApp {
             .unwrap_or_default();
         let mut run_clicked = false;
         let mut kind_changed: Option<AnalysisKind> = None;
-        ScrollArea::vertical().id_salt("analysis_scroll").show(ui, |ui| {
-            widgets::card(p).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(RichText::new(crate::i18n::tr("Analysis launcher")).size(17.0).strong().color(p.on_surface));
-                ui.label(
-                    RichText::new(crate::i18n::tr("Pick an analysis, fill in its parameters and run it. Results are saved beside the project and open in Results."))
-                        .size(13.0)
-                        .color(p.on_surface_variant),
+        let groups = [
+            "Core PLS & validity",
+            "Regression, PROCESS & NCA",
+            "Heterogeneity",
+            "Estimators & CB-SEM",
+            "Utilities & comparison",
+        ];
+        let mut category_changed: Option<usize> = None;
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+            ui.horizontal(|ui| {
+                widgets::search_field(
+                    ui,
+                    p,
+                    "analysis_filter",
+                    &mut self.analysis_filter,
+                    crate::i18n::tr("Search analyses…"),
+                    232.0,
                 );
-                ui.add_space(8.0);
-                let groups = [
-                    "Core PLS & validity",
-                    "Regression, PROCESS & NCA",
-                    "Heterogeneity",
-                    "Estimators & CB-SEM",
-                    "Utilities & comparison",
-                ];
-                for group in groups {
-                    ui.label(
-                        RichText::new(crate::i18n::tr(group))
-                            .size(11.0)
-                            .strong()
-                            .color(p.on_surface_variant),
-                    );
-                    ui.horizontal_wrapped(|ui| {
-                        for kind in AnalysisKind::ALL.iter().filter(|kind| kind.group() == group) {
-                            if widgets::chip(ui, p, kind.label(), self.form.kind == *kind)
-                                .on_hover_text(kind.description())
+                let category_label = if self.analysis_category == 0 {
+                    crate::i18n::tr("All categories").to_string()
+                } else {
+                    crate::i18n::tr(groups[(self.analysis_category - 1).min(groups.len() - 1)])
+                        .to_string()
+                };
+                let category_response = widgets::toolbar_popup_button(
+                    ui,
+                    p,
+                    &category_label,
+                    Some(Icon::Group),
+                    self.analysis_category != 0,
+                    crate::i18n::tr("Filter analyses by category"),
+                );
+                let _ = egui::Popup::from_toggle_button_response(&category_response)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .width(238.0)
+                    .gap(6.0)
+                    .frame(widgets::popup_frame(p))
+                    .show(|ui| {
+                        ui.set_min_width(222.0);
+                        if ui
+                            .selectable_label(self.analysis_category == 0, crate::i18n::tr("All categories"))
+                            .clicked()
+                        {
+                            category_changed = Some(0);
+                            ui.close();
+                        }
+                        ui.separator();
+                        for (index, group) in groups.iter().enumerate() {
+                            if ui
+                                .selectable_label(
+                                    self.analysis_category == index + 1,
+                                    crate::i18n::tr(group),
+                                )
                                 .clicked()
                             {
-                                kind_changed = Some(*kind);
+                                category_changed = Some(index + 1);
+                                ui.close();
                             }
                         }
                     });
-                    ui.add_space(4.0);
-                }
-            });
-            if let Some(kind) = kind_changed {
-                self.form.kind = kind;
-                self.form_error = None;
-            }
-            ui.add_space(14.0);
-            widgets::card(p).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(RichText::new(self.form.kind.label()).size(17.0).strong().color(p.on_surface));
-                ui.label(RichText::new(self.form.kind.description()).size(13.0).color(p.on_surface_variant));
-                ui.add_space(10.0);
-                self.form_fields(ui, p, &constructs, &columns);
-                ui.add_space(12.0);
-                if let Some(error) = self.form_error.clone() {
-                    banner(ui, p, Tone::Error, &error);
-                    ui.add_space(6.0);
-                }
-                ui.horizontal(|ui| {
+                widgets::hint_icon(
+                    ui,
+                    p,
+                    crate::i18n::tr(
+                        "Pick an analysis, fill in its parameters and run it. Results are saved beside the project and open in Results.",
+                    ),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if primary_button_icon(ui, p, Icon::Play, crate::i18n::tr("Run analysis"))
-                        .on_hover_text(crate::i18n::tr("Run analysis (Ctrl+Enter)"))
+                        .on_hover_text(format!(
+                            "{} (Ctrl+Enter) · {} {}",
+                            crate::i18n::tr("Run analysis"),
+                            crate::i18n::tr("Writes"),
+                            self.form.kind.output_file()
+                        ))
                         .clicked()
                     {
                         run_clicked = true;
                     }
-                    ui.label(
-                        RichText::new(format!("{} {}", crate::i18n::tr("Writes"), self.form.kind.output_file()))
-                            .size(12.0)
-                            .color(p.on_surface_variant),
-                    );
                 });
             });
         });
+        if let Some(category) = category_changed {
+            self.analysis_category = category;
+        }
+        ui.add_space(10.0);
+        let needle = self.analysis_filter.trim().to_lowercase();
+        let category_filter = self
+            .analysis_category
+            .checked_sub(1)
+            .map(|index| groups[index.min(groups.len() - 1)]);
+        let matches_filter = |kind: &AnalysisKind| -> bool {
+            if let Some(category) = category_filter {
+                if kind.group() != category {
+                    return false;
+                }
+            }
+            if needle.is_empty() {
+                return true;
+            }
+            kind.label().to_lowercase().contains(&needle)
+                || kind.description().to_lowercase().contains(&needle)
+                || kind.group().to_lowercase().contains(&needle)
+        };
+        let list_width = 266.0;
+        let body_height = ui.available_height();
+        ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(
+                Vec2::new(list_width, body_height),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    widgets::card(p).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(
+                            RichText::new(crate::i18n::tr("Analyses"))
+                                .size(13.0)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        ui.add_space(2.0);
+                        let list_height = (body_height - 96.0).max(240.0);
+                        ScrollArea::vertical()
+                            .id_salt("analysis_picker_scroll")
+                            .max_height(list_height)
+                            .show(ui, |ui| {
+                                let mut any = false;
+                                for group in groups {
+                                    let kinds: Vec<AnalysisKind> = AnalysisKind::ALL
+                                        .iter()
+                                        .copied()
+                                        .filter(|kind| {
+                                            kind.group() == group && matches_filter(kind)
+                                        })
+                                        .collect();
+                                    if kinds.is_empty() {
+                                        continue;
+                                    }
+                                    any = true;
+                                    ui.add_space(6.0);
+                                    ui.label(
+                                        RichText::new(crate::i18n::tr(group))
+                                            .size(10.5)
+                                            .strong()
+                                            .color(p.on_surface_variant),
+                                    );
+                                    ui.add_space(2.0);
+                                    for kind in kinds {
+                                        let selected = self.form.kind == kind;
+                                        let (rect, response) = ui.allocate_exact_size(
+                                            Vec2::new(ui.available_width(), 30.0),
+                                            egui::Sense::click(),
+                                        );
+                                        if response.hovered() {
+                                            ui.ctx()
+                                                .set_cursor_icon(egui::CursorIcon::PointingHand);
+                                        }
+                                        if selected {
+                                            ui.painter().rect_filled(
+                                                rect,
+                                                egui::CornerRadius::same(8),
+                                                p.primary_container,
+                                            );
+                                        } else if response.hovered() {
+                                            ui.painter().rect_filled(
+                                                rect,
+                                                egui::CornerRadius::same(8),
+                                                widgets::mix(p.surface, p.surface_container, 0.8),
+                                            );
+                                        }
+                                        ui.painter().text(
+                                            egui::Pos2::new(rect.left() + 9.0, rect.center().y),
+                                            egui::Align2::LEFT_CENTER,
+                                            kind.label(),
+                                            egui::FontId::proportional(13.0),
+                                            if selected {
+                                                p.on_primary_container
+                                            } else {
+                                                p.on_surface
+                                            },
+                                        );
+                                        let response = response.on_hover_text(kind.description());
+                                        response.widget_info(|| {
+                                            egui::WidgetInfo::labeled(
+                                                egui::Role::Button,
+                                                true,
+                                                kind.label(),
+                                            )
+                                        });
+                                        if response.clicked() {
+                                            crate::sounds::play_tap();
+                                            kind_changed = Some(kind);
+                                        }
+                                    }
+                                }
+                                if !any {
+                                    ui.add_space(8.0);
+                                    ui.label(
+                                        RichText::new(crate::i18n::tr("No matching analyses."))
+                                            .size(12.0)
+                                            .color(p.on_surface_variant),
+                                    );
+                                }
+                            });
+                    });
+                },
+            );
+            ui.add_space(14.0);
+            ui.allocate_ui_with_layout(
+                Vec2::new(ui.available_width(), body_height),
+                Layout::top_down(Align::Min),
+                |ui| {
+                    ScrollArea::vertical()
+                        .id_salt("analysis_form_scroll")
+                        .max_height(body_height)
+                        .show(ui, |ui| {
+                            widgets::card(p).show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(self.form.kind.label())
+                                            .size(17.0)
+                                            .strong()
+                                            .color(p.on_surface),
+                                    );
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "{} {}",
+                                                crate::i18n::tr("Writes"),
+                                                self.form.kind.output_file()
+                                            ))
+                                            .size(11.5)
+                                            .color(p.on_surface_variant),
+                                        );
+                                    });
+                                });
+                                ui.label(
+                                    RichText::new(self.form.kind.description())
+                                        .size(13.0)
+                                        .color(p.on_surface_variant),
+                                );
+                                ui.add_space(10.0);
+                                self.form_fields(ui, p, &constructs, &columns);
+                                if let Some(error) = self.form_error.clone() {
+                                    ui.add_space(10.0);
+                                    banner(ui, p, Tone::Error, &error);
+                                }
+                            });
+                        });
+                },
+            );
+        });
+        if let Some(kind) = kind_changed {
+            self.form.kind = kind;
+            self.form_error = None;
+        }
         if run_clicked {
             let form = self.form.clone();
             if let Some(file) = self.run_form(&form) {

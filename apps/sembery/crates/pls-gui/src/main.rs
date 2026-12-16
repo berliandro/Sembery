@@ -43,8 +43,8 @@ use sounds::SoundEvent;
 use theme::{Palette, ThemeSet};
 use update::UpdateState;
 use widgets::{
-    Icon, Tone, badge, banner, empty_state, field_label, icon_button, mix, nav_item,
-    outlined_button, paint_icon, primary_button_icon, render_table, soft_card, stat_tile,
+    Icon, Tone, badge, banner, empty_state, field_label, icon_button, icon_button_enabled, mix,
+    nav_item, outlined_button, paint_icon, primary_button_icon, render_table, soft_card, stat_tile,
     tonal_button, tonal_button_icon,
 };
 
@@ -346,6 +346,10 @@ pub(crate) struct SemberyApp {
     pub(crate) results_file: String,
     pub(crate) form: AnalysisForm,
     pub(crate) form_error: Option<String>,
+    pub(crate) analysis_filter: String,
+    pub(crate) analysis_category: usize,
+    pub(crate) overview_pls_settings_open: bool,
+    brand_icon: Option<egui::TextureHandle>,
     pub(crate) report_message: Option<(Tone, String)>,
     pub(crate) graph_dialog_open: bool,
     pub(crate) graph_override_background: bool,
@@ -690,6 +694,10 @@ impl SemberyApp {
             results_file: String::new(),
             form: AnalysisForm::default(),
             form_error: None,
+            analysis_filter: String::new(),
+            analysis_category: 0,
+            overview_pls_settings_open: false,
+            brand_icon: None,
             report_message: None,
             graph_dialog_open: args.iter().any(|argument| argument == "--graph-export"),
             graph_override_background: false,
@@ -706,6 +714,11 @@ impl SemberyApp {
             exit_after_screenshot: parse_arg(&args, "--screenshot").is_some(),
         };
         app.apply_preferences_to(&cc.egui_ctx);
+        app.brand_icon = Some(cc.egui_ctx.load_texture(
+            "sembery_brand_icon",
+            icon::app_icon_color_image(),
+            egui::TextureOptions::LINEAR,
+        ));
         let mut project_loaded = false;
         if let Some(project) =
             parse_arg(&args, "--project").or_else(|| positional_project_arg(&args))
@@ -2825,6 +2838,7 @@ impl SemberyApp {
         let mut open_config = false;
         let mut open_url: Option<String> = None;
         let open = self.prefs_open;
+        let brand_icon = self.brand_icon.clone();
         let (_, _) = widgets::animated_modal(
             ctx,
             Id::unique("settings_modal"),
@@ -3090,6 +3104,7 @@ impl SemberyApp {
                                                             tr(level.label()),
                                                             self.prefs.animation_level == level,
                                                         )
+                                                        .on_hover_text(tr(level.description()))
                                                         .clicked()
                                                         {
                                                             self.prefs.animation_level = level;
@@ -3176,33 +3191,6 @@ impl SemberyApp {
                                                         );
                                                     }
                                                 });
-                                                ui.add_space(10.0);
-                                                ui.label(
-                                                    RichText::new(tr("Animation level details"))
-                                                        .size(12.0)
-                                                        .strong()
-                                                        .color(p.on_surface),
-                                                );
-                                                ui.add_space(2.0);
-                                                egui::Grid::new("motion_level_details")
-                                                    .num_columns(2)
-                                                    .spacing([14.0, 6.0])
-                                                    .show(ui, |ui| {
-                                                        for level in AnimationLevel::ALL {
-                                                            ui.label(
-                                                                RichText::new(tr(level.label()))
-                                                                    .size(12.0)
-                                                                    .strong()
-                                                                    .color(p.on_surface),
-                                                            );
-                                                            ui.label(
-                                                                RichText::new(tr(level.description()))
-                                                                    .size(11.5)
-                                                                    .color(p.on_surface_variant),
-                                                            );
-                                                            ui.end_row();
-                                                        }
-                                                    });
                                             }
                                             SettingsCategory::Sound => {
                                                 settings_section(
@@ -3223,12 +3211,21 @@ impl SemberyApp {
                                                     changed = true;
                                                 }
                                                 ui.add_space(14.0);
-                                                settings_section(
-                                                    ui,
-                                                    p,
-                                                    tr("Sounds per event"),
-                                                    tr("Choose a clip for each event, or None to silence it. Play previews work even while notifications are off."),
-                                                );
+                                                ui.horizontal(|ui| {
+                                                    ui.vertical(|ui| {
+                                                        settings_section(
+                                                            ui,
+                                                            p,
+                                                            tr("Sounds per event"),
+                                                            tr("Choose a clip for each event, or None to silence it. Preview works even while notifications are off."),
+                                                        );
+                                                    });
+                                                    widgets::hint_icon(
+                                                        ui,
+                                                        p,
+                                                        tr("Clips: Kenney Interface Sounds (CC0 1.0), bundled in the app. No attribution required."),
+                                                    );
+                                                });
                                                 for (index, event) in SoundEvent::ALL.iter().copied().enumerate() {
                                                     let current = match event {
                                                         SoundEvent::Tap => self.prefs.sound_tap.clone(),
@@ -3270,17 +3267,14 @@ impl SemberyApp {
                                                         ui.with_layout(
                                                             Layout::right_to_left(Align::Center),
                                                             |ui| {
-                                                                let play_clicked = if current.is_some() {
-                                                                    outlined_button(ui, p, tr("Play"))
-                                                                        .clicked()
-                                                                } else {
-                                                                    let _ = widgets::disabled_button(
-                                                                        ui,
-                                                                        p,
-                                                                        tr("Play"),
-                                                                    );
-                                                                    false
-                                                                };
+                                                                let play_clicked = icon_button_enabled(
+                                                                    ui,
+                                                                    p,
+                                                                    Icon::Play,
+                                                                    tr("Preview sound"),
+                                                                    current.is_some(),
+                                                                )
+                                                                .clicked();
                                                                 if let Some(picked) = widgets::dropdown(
                                                                     ui,
                                                                     p,
@@ -3331,12 +3325,6 @@ impl SemberyApp {
                                                     });
                                                     ui.add_space(6.0);
                                                 }
-                                                ui.add_space(4.0);
-                                                ui.label(
-                                                    RichText::new(tr("Clips: Kenney Interface Sounds (CC0 1.0), bundled in the app. No attribution required."))
-                                                        .size(11.5)
-                                                        .color(p.on_surface_variant),
-                                                );
                                             }
                                             SettingsCategory::Language => {
                                                 settings_section(
@@ -3359,13 +3347,12 @@ impl SemberyApp {
                                                             changed = true;
                                                         }
                                                     }
+                                                    widgets::hint_icon(
+                                                        ui,
+                                                        p,
+                                                        tr("Statistical notation (PLS-SEM, AVE, HTMT, R², p) stays in standard form in every language."),
+                                                    );
                                                 });
-                                                ui.add_space(8.0);
-                                                ui.label(
-                                                    RichText::new(tr("Statistical notation (PLS-SEM, AVE, HTMT, R², p) stays in standard form in every language."))
-                                                        .size(12.0)
-                                                        .color(p.on_surface_variant),
-                                                );
                                             }
                                             SettingsCategory::Editor => {
                                                 settings_section(
@@ -3503,25 +3490,22 @@ impl SemberyApp {
                                             }
                                             SettingsCategory::About => {
                                                 ui.horizontal(|ui| {
-                                                    let (rect, _) = ui.allocate_exact_size(
-                                                        Vec2::splat(46.0),
-                                                        Sense::hover(),
-                                                    );
-                                                    ui.painter().rect_filled(
-                                                        rect,
-                                                        CornerRadius::same(13),
-                                                        p.primary,
-                                                    );
-                                                    paint_icon(
-                                                        ui.painter(),
-                                                        Rect::from_center_size(
-                                                            rect.center(),
-                                                            Vec2::splat(26.0),
-                                                        ),
-                                                        Icon::Model,
-                                                        p.on_primary,
-                                                        1.9,
-                                                    );
+                                                    if let Some(texture) = &brand_icon {
+                                                        ui.add(
+                                                            egui::Image::new(
+                                                                egui::load::SizedTexture::new(
+                                                                    texture.id(),
+                                                                    Vec2::splat(46.0),
+                                                                ),
+                                                            )
+                                                            .corner_radius(CornerRadius::same(13)),
+                                                        );
+                                                    } else {
+                                                        let _ = ui.allocate_exact_size(
+                                                            Vec2::splat(46.0),
+                                                            Sense::hover(),
+                                                        );
+                                                    }
                                                     ui.vertical(|ui| {
                                                         ui.label(
                                                             RichText::new(format!(
@@ -3867,12 +3851,6 @@ impl SemberyApp {
                                                             );
                                                         });
                                                 }
-                                                ui.add_space(8.0);
-                                                ui.label(
-                                                    RichText::new(tr("UI sounds: Kenney Interface Sounds, CC0 1.0. License: MIT OR Apache-2.0."))
-                                                        .size(11.5)
-                                                        .color(p.on_surface_variant),
-                                                );
                                             }
                                         }
                                     });
@@ -4286,11 +4264,19 @@ impl SemberyApp {
 
     fn nav_rail(&mut self, ui: &mut Ui, p: &Palette) {
         let brand = ui.horizontal(|ui| {
-            let (rect, _) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
-            ui.painter()
-                .rect_filled(rect, CornerRadius::same(12), p.primary);
-            let icon_rect = Rect::from_center_size(rect.center(), Vec2::splat(22.0));
-            paint_icon(ui.painter(), icon_rect, Icon::Model, p.on_primary, 1.9);
+            if let Some(texture) = &self.brand_icon {
+                ui.add(
+                    egui::Image::new(egui::load::SizedTexture::new(
+                        texture.id(),
+                        Vec2::splat(40.0),
+                    ))
+                    .corner_radius(CornerRadius::same(12)),
+                );
+            } else {
+                let (rect, _) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
+                ui.painter()
+                    .rect_filled(rect, CornerRadius::same(12), p.primary);
+            }
             ui.add_space(2.0);
             ui.vertical(|ui| {
                 ui.add_space(1.0);
@@ -4469,7 +4455,6 @@ impl SemberyApp {
         let mut save_as_clicked = false;
         let mut open_clicked = false;
         let mut help_clicked = false;
-        let mut settings_clicked = false;
         let mut update_clicked = false;
         let update_chip = match &self.last_update_seen {
             UpdateState::Available(info) => Some((format!("Update v{}", info.version), false)),
@@ -4489,6 +4474,7 @@ impl SemberyApp {
                 );
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
                 if ready {
                     if primary_button_icon(ui, p, Icon::Play, tr("Run PLS"))
                         .on_hover_text(tr("Run the PLS-SEM algorithm (Ctrl+Enter)"))
@@ -4499,31 +4485,34 @@ impl SemberyApp {
                 } else {
                     let _ = widgets::disabled_button(ui, p, tr("Run PLS"));
                 }
-                if ready
-                    && outlined_button(ui, p, tr("Save"))
-                        .on_hover_text(tr(
-                            "Save project (Ctrl+S) · Shift+click: Save as (Ctrl+Shift+S)",
-                        ))
-                        .clicked()
-                {
-                    if ui.input(|input| input.modifiers.shift) {
-                        save_as_clicked = true;
-                    } else {
-                        save_clicked = true;
-                    }
-                }
-                if outlined_button(ui, p, tr("Open"))
-                    .on_hover_text(tr("Open project (Ctrl+O)"))
+                if ready {
+                    if icon_button(
+                        ui,
+                        p,
+                        Icon::Save,
+                        tr("Save project (Ctrl+S) · Shift+click: Save as (Ctrl+Shift+S)"),
+                    )
                     .clicked()
-                {
+                    {
+                        if ui.input(|input| input.modifiers.shift) {
+                            save_as_clicked = true;
+                        } else {
+                            save_clicked = true;
+                        }
+                    }
+                } else {
+                    let _ = widgets::icon_button_enabled(
+                        ui,
+                        p,
+                        Icon::Save,
+                        tr("Save project (open a project first)"),
+                        false,
+                    );
+                }
+                if icon_button(ui, p, Icon::Open, tr("Open project (Ctrl+O)")).clicked() {
                     open_clicked = true;
                 }
-                if tonal_button_icon(ui, p, Icon::Gear, tr("Settings"))
-                    .on_hover_text(tr("Open Settings (Ctrl+,)"))
-                    .clicked()
-                {
-                    settings_clicked = true;
-                }
+                widgets::toolbar_divider(ui, p);
                 if icon_button(ui, p, Icon::Help, tr("Keyboard shortcuts (F1)")).clicked() {
                     help_clicked = true;
                 }
@@ -4564,12 +4553,8 @@ impl SemberyApp {
         if update_clicked && matches!(self.last_update_seen, UpdateState::Ready(..)) {
             let ctx = ui.ctx().clone();
             self.apply_update_and_restart(&ctx);
-        } else if settings_clicked || update_clicked {
-            self.open_settings(if update_clicked {
-                SettingsCategory::About
-            } else {
-                self.settings_category
-            });
+        } else if update_clicked {
+            self.open_settings(SettingsCategory::About);
         }
     }
 
@@ -4739,10 +4724,10 @@ impl SemberyApp {
             .keys()
             .map(|file| (file.clone(), humanize(file)))
             .collect();
-        let mut run_clicked = false;
         let mut launcher_clicked = false;
         let mut export_clicked = false;
         let mut open_result: Option<String> = None;
+        let mut open_results_all = false;
         let mut open_clicked = false;
         let mut import_clicked = false;
         let mut open_view: Option<View> = None;
@@ -4770,22 +4755,38 @@ impl SemberyApp {
                     });
                 });
                 ui.add_space(10.0);
-                ui.horizontal_wrapped(|ui| {
-                    if primary_button_icon(ui, p, Icon::Play, tr("Run PLS")).clicked() {
-                        run_clicked = true;
-                    }
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
                     if tonal_button_icon(ui, p, Icon::Chart, tr("Open analysis launcher")).clicked() {
                         launcher_clicked = true;
                     }
                     if outlined_button(ui, p, tr("Report & export")).clicked() {
                         export_clicked = true;
                     }
-                    if outlined_button(ui, p, tr("Import data file")).clicked() {
-                        import_clicked = true;
-                    }
-                    if outlined_button(ui, p, tr("Open project folder")).clicked() {
-                        open_clicked = true;
-                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let more_response = icon_button(
+                            ui,
+                            p,
+                            Icon::More,
+                            tr("More project actions"),
+                        );
+                        let _ = egui::Popup::from_toggle_button_response(&more_response)
+                            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                            .width(216.0)
+                            .gap(6.0)
+                            .frame(widgets::popup_frame(p))
+                            .show(|ui| {
+                                ui.set_min_width(200.0);
+                                if ui.button(tr("Import data file…")).clicked() {
+                                    import_clicked = true;
+                                    ui.close();
+                                }
+                                if ui.button(tr("Open project folder")).clicked() {
+                                    open_clicked = true;
+                                    ui.close();
+                                }
+                            });
+                    });
                 });
             });
             ui.add_space(14.0);
@@ -4865,9 +4866,8 @@ impl SemberyApp {
                         &mut columns[1],
                         p,
                         &saved_files,
-                        &mut run_clicked,
-                        &mut launcher_clicked,
                         &mut open_result,
+                        &mut open_results_all,
                     );
                 });
             } else {
@@ -4877,28 +4877,65 @@ impl SemberyApp {
                     ui,
                     p,
                     &saved_files,
-                    &mut run_clicked,
-                    &mut launcher_clicked,
                     &mut open_result,
+                    &mut open_results_all,
                 );
             }
             ui.add_space(14.0);
             let mut settings_changed = false;
+            let mut toggle_pls_settings = false;
+            let pls_open = self.overview_pls_settings_open;
+            let pls_summary = self.project.as_ref().map(|project| {
+                format!(
+                    "{} · tol {:.0e} · max {} · {}",
+                    match project.options.weighting {
+                        WeightingScheme::Path => tr("Path weighting"),
+                        WeightingScheme::Factor => tr("Factor weighting"),
+                        WeightingScheme::Pca => "PCA",
+                    },
+                    project.options.tolerance,
+                    project.options.max_iterations,
+                    if project.options.standardize {
+                        tr("standardised")
+                    } else {
+                        tr("raw")
+                    }
+                )
+            });
             widgets::card(p).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.label(
-                    RichText::new(tr("PLS algorithm settings"))
-                        .size(15.0)
-                        .strong()
-                        .color(p.on_surface),
-                );
-                ui.label(
-                    RichText::new(tr("Applied the next time the model is estimated."))
-                        .size(12.5)
-                        .color(p.on_surface_variant),
-                );
+                ui.horizontal(|ui| {
+                    let arrow = if pls_open { "▾" } else { "▸" };
+                    let toggle = ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new(format!("{arrow} {}", tr("PLS algorithm settings")))
+                                    .size(15.0)
+                                    .strong()
+                                    .color(p.on_surface),
+                            )
+                            .frame(false),
+                        )
+                        .on_hover_text(tr("Show or hide PLS algorithm settings"));
+                    if toggle.clicked() {
+                        toggle_pls_settings = true;
+                    }
+                    if let Some(summary) = &pls_summary {
+                        ui.label(
+                            RichText::new(summary)
+                                .size(11.5)
+                                .color(p.on_surface_variant),
+                        );
+                    }
+                    widgets::hint_icon(
+                        ui,
+                        p,
+                        tr("Applied the next time the model is estimated."),
+                    );
+                });
+                if pls_open {
                 if let Some(project) = self.project.as_mut() {
-                    ui.add_space(6.0);
+                    ui.add_space(8.0);
                     ui.horizontal_wrapped(|ui| {
                         ui.vertical(|ui| {
                             field_label(ui, p, tr("Weighting scheme"));
@@ -4970,16 +5007,20 @@ impl SemberyApp {
                         });
                     });
                 }
+                }
             });
+            if toggle_pls_settings {
+                self.overview_pls_settings_open = !self.overview_pls_settings_open;
+            }
             if settings_changed {
                 self.mark_dirty();
             }
         });
-        if run_clicked {
-            self.run_pls();
-        }
         if launcher_clicked {
             self.view = View::Analysis;
+        }
+        if open_results_all {
+            self.view = View::Results;
         }
         if export_clicked {
             self.view = View::Report;
@@ -5092,135 +5133,295 @@ impl SemberyApp {
                 other => other.to_string(),
             }
         });
-        ui.horizontal_wrapped(|ui| {
-            badge(ui, p, &format!("{n} rows"), Tone::Info);
-            badge(ui, p, &format!("{} columns", columns.len()), Tone::Info);
-            if let Some(strategy) = strategy {
-                badge(ui, p, &format!("Missing values: {strategy}"), Tone::Info);
-            }
-        });
-        ui.add_space(8.0);
         let mut import_clicked = false;
         let mut export_clicked = false;
-        ui.horizontal_wrapped(|ui| {
-            if outlined_button(ui, p, tr("Import data file")).clicked() {
-                import_clicked = true;
-            }
-            if outlined_button(ui, p, tr("Export CSV")).clicked() {
-                export_clicked = true;
-            }
-            ui.add_space(4.0);
-            egui::ComboBox::from_id_salt("data_summary")
-                .selected_text(if self.data_summary_column.is_empty() {
-                    "Column summary: none".to_string()
-                } else {
-                    format!("Summary: {}", self.data_summary_column)
-                })
-                .width(190.0)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.data_summary_column, String::new(), tr("None"));
-                    for column in &columns {
-                        ui.selectable_value(&mut self.data_summary_column, column.clone(), column);
-                    }
-                });
-            egui::ComboBox::from_id_salt("data_sort")
-                .selected_text(if self.data_sort_column.is_empty() {
-                    "Sort: dataset order".to_string()
-                } else {
-                    format!("Sort: {}", self.data_sort_column)
-                })
-                .width(170.0)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.data_sort_column,
-                        String::new(),
-                        tr("Dataset order"),
-                    );
-                    for column in &columns {
-                        ui.selectable_value(&mut self.data_sort_column, column.clone(), column);
-                    }
-                });
-            ui.checkbox(
-                &mut self.data_sort_asc,
-                RichText::new(tr("Ascending"))
-                    .size(12.5)
-                    .color(p.on_surface),
-            );
-        });
-        ui.add_space(4.0);
-        let mut clear_filter = false;
-        ui.horizontal_wrapped(|ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut self.data_filter)
-                    .desired_width(220.0)
-                    .hint_text(tr("Filter rows...")),
-            );
-            if !self.data_filter.is_empty() && outlined_button(ui, p, "Clear filter").clicked() {
-                clear_filter = true;
-            }
-            ui.menu_button(tr("Columns"), |ui| {
-                ui.set_min_width(210.0);
-                for column in &columns {
-                    let mut visible = !self.hidden_columns.contains(column);
-                    if ui.checkbox(&mut visible, column).changed() {
-                        if visible {
-                            self.hidden_columns.retain(|item| item != column);
-                        } else {
-                            self.hidden_columns.push(column.clone());
-                        }
-                    }
-                }
-                ui.separator();
-                if ui.button(tr("Show all columns")).clicked() {
-                    self.hidden_columns.clear();
-                    ui.close();
-                }
-            });
-            if !self.hidden_columns.is_empty() {
-                badge(
-                    ui,
-                    p,
-                    &format!("{} hidden", self.hidden_columns.len()),
-                    Tone::Info,
-                );
-            }
-        });
-        if clear_filter {
-            self.data_filter.clear();
-        }
-        ui.add_space(4.0);
+        let mut reset_view = false;
         let mut use_group = false;
         let mut generate_groups = false;
         let mut clear_groups = false;
-        ui.horizontal_wrapped(|ui| {
-            field_label(ui, p, tr("Data groups"));
-            egui::ComboBox::from_id_salt("data_group_source")
-                .selected_text(self.data_group_source.clone())
-                .width(150.0)
-                .show_ui(ui, |ui| {
-                    for column in &columns {
-                        ui.selectable_value(&mut self.data_group_source, column.clone(), column);
-                    }
+        let hidden_count = self.hidden_columns.len();
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+            ui.horizontal(|ui| {
+                widgets::search_field(
+                    ui,
+                    p,
+                    "data_filter",
+                    &mut self.data_filter,
+                    tr("Search rows…"),
+                    216.0,
+                );
+                // Columns popover (Airtable-style hide/show fields, kept open
+                // while toggling so several columns can be changed at once).
+                let columns_response = widgets::toolbar_popup_button(
+                    ui,
+                    p,
+                    tr("Columns"),
+                    Some(Icon::Columns),
+                    hidden_count > 0,
+                    if hidden_count > 0 {
+                        format!(
+                            "{} of {} columns shown · click to show or hide columns",
+                            columns.len().saturating_sub(hidden_count),
+                            columns.len()
+                        )
+                    } else {
+                        format!("Show or hide columns ({} total)", columns.len())
+                    },
+                );
+                let _ = egui::Popup::from_toggle_button_response(&columns_response)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .width(238.0)
+                    .gap(6.0)
+                    .frame(widgets::popup_frame(p))
+                    .show(|ui| {
+                        ui.set_min_width(222.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(tr("Visible columns"))
+                                    .size(12.5)
+                                    .strong()
+                                    .color(p.on_surface),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if hidden_count > 0
+                                    && ui
+                                        .add(
+                                            egui::Button::new(
+                                                RichText::new(tr("Show all"))
+                                                    .size(12.0)
+                                                    .color(p.primary),
+                                            )
+                                            .frame(false),
+                                        )
+                                        .clicked()
+                                {
+                                    self.hidden_columns.clear();
+                                }
+                            });
+                        });
+                        ui.separator();
+                        ScrollArea::vertical()
+                            .id_salt("data_columns_popup")
+                            .max_height(270.0)
+                            .show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 2.0;
+                                for column in &columns {
+                                    let mut visible = !self.hidden_columns.contains(column);
+                                    if ui
+                                        .checkbox(
+                                            &mut visible,
+                                            RichText::new(column).size(12.5).color(p.on_surface),
+                                        )
+                                        .changed()
+                                    {
+                                        if visible {
+                                            self.hidden_columns.retain(|item| item != column);
+                                        } else if !self.hidden_columns.contains(column) {
+                                            self.hidden_columns.push(column.clone());
+                                        }
+                                    }
+                                }
+                            });
+                    });
+                // Sort popover: one place for column, direction and reset.
+                let sort_active = !self.data_sort_column.is_empty();
+                let sort_response = widgets::toolbar_popup_button(
+                    ui,
+                    p,
+                    tr("Sort"),
+                    Some(Icon::Sort),
+                    sort_active,
+                    if sort_active {
+                        format!(
+                            "Sorted by {} ({})",
+                            self.data_sort_column,
+                            if self.data_sort_asc {
+                                "ascending"
+                            } else {
+                                "descending"
+                            }
+                        )
+                    } else {
+                        tr("Sort rows by a column").to_string()
+                    },
+                );
+                let _ = egui::Popup::from_toggle_button_response(&sort_response)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .width(226.0)
+                    .gap(6.0)
+                    .frame(widgets::popup_frame(p))
+                    .show(|ui| {
+                        ui.set_min_width(210.0);
+                        ui.label(
+                            RichText::new(tr("Sort rows"))
+                                .size(12.5)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        ui.horizontal(|ui| {
+                            if widgets::chip(ui, p, tr("Ascending"), self.data_sort_asc).clicked() {
+                                self.data_sort_asc = true;
+                            }
+                            if widgets::chip(ui, p, tr("Descending"), !self.data_sort_asc)
+                                .clicked()
+                            {
+                                self.data_sort_asc = false;
+                            }
+                        });
+                        ui.separator();
+                        ScrollArea::vertical()
+                            .id_salt("data_sort_popup")
+                            .max_height(250.0)
+                            .show(ui, |ui| {
+                                if ui
+                                    .selectable_label(
+                                        self.data_sort_column.is_empty(),
+                                        tr("Dataset order"),
+                                    )
+                                    .clicked()
+                                {
+                                    self.data_sort_column.clear();
+                                    self.data_page = 0;
+                                }
+                                for column in &columns {
+                                    if ui
+                                        .selectable_label(
+                                            self.data_sort_column == *column,
+                                            column,
+                                        )
+                                        .clicked()
+                                    {
+                                        self.data_sort_column = column.clone();
+                                        self.data_page = 0;
+                                    }
+                                }
+                            });
+                    });
+                // Group popover: group column, balanced group generation and reset.
+                let group_active = self.generated_group_column.is_some();
+                let group_response = widgets::toolbar_popup_button(
+                    ui,
+                    p,
+                    tr("Group"),
+                    Some(Icon::Group),
+                    group_active,
+                    if let Some(name) = &self.generated_group_column {
+                        format!("Grouped by {name}")
+                    } else {
+                        tr("Create or clear data groups").to_string()
+                    },
+                );
+                let _ = egui::Popup::from_toggle_button_response(&group_response)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .width(244.0)
+                    .gap(6.0)
+                    .frame(widgets::popup_frame(p))
+                    .show(|ui| {
+                        ui.set_min_width(228.0);
+                        ui.label(
+                            RichText::new(tr("Group column"))
+                                .size(12.5)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        ScrollArea::vertical()
+                            .id_salt("data_group_popup")
+                            .max_height(150.0)
+                            .show(ui, |ui| {
+                                for column in &columns {
+                                    if ui
+                                        .selectable_label(
+                                            self.data_group_source == *column,
+                                            column,
+                                        )
+                                        .clicked()
+                                    {
+                                        self.data_group_source = column.clone();
+                                    }
+                                }
+                            });
+                        ui.add_space(2.0);
+                        if outlined_button(ui, p, tr("Use as group column")).clicked() {
+                            use_group = true;
+                        }
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(tr("Groups"))
+                                    .size(12.0)
+                                    .color(p.on_surface_variant),
+                            );
+                            ui.add(
+                                egui::DragValue::new(&mut self.data_group_count)
+                                    .range(2..=6)
+                                    .speed(0.1),
+                            );
+                            if tonal_button(ui, p, tr("Generate groups")).clicked() {
+                                generate_groups = true;
+                            }
+                        });
+                        if let Some(name) = &self.generated_group_column {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(format!("{name} active"))
+                                        .size(11.5)
+                                        .color(p.success),
+                                );
+                                if outlined_button(ui, p, tr("Clear groups")).clicked() {
+                                    clear_groups = true;
+                                }
+                            });
+                        }
+                    });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let more_response = icon_button(ui, p, Icon::More, tr("More data actions"));
+                    let _ = egui::Popup::from_toggle_button_response(&more_response)
+                        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                        .width(220.0)
+                        .gap(6.0)
+                        .frame(widgets::popup_frame(p))
+                        .show(|ui| {
+                            ui.set_min_width(204.0);
+                            if ui.button(tr("Import data file…")).clicked() {
+                                import_clicked = true;
+                                ui.close();
+                            }
+                            if ui.button(tr("Export CSV…")).clicked() {
+                                export_clicked = true;
+                                ui.close();
+                            }
+                            ui.separator();
+                            if ui.button(tr("Reset table view")).clicked() {
+                                reset_view = true;
+                                ui.close();
+                            }
+                            if let Some(strategy) = &strategy {
+                                ui.separator();
+                                ui.label(
+                                    RichText::new(format!("Missing values: {strategy}"))
+                                        .size(11.5)
+                                        .color(p.on_surface_variant),
+                                );
+                            }
+                        });
+                    widgets::hint_icon(
+                        ui,
+                        p,
+                        "Click a row to select · Shift+click range · Ctrl+click toggle · Double-click copies a cell · Right-click for actions · Click a header to sort · Shift+click a header for summary",
+                    );
                 });
-            if outlined_button(ui, p, tr("Use as group column")).clicked() {
-                use_group = true;
-            }
-            ui.label(
-                RichText::new(tr("Groups"))
-                    .size(12.0)
-                    .color(p.on_surface_variant),
-            );
-            ui.add(egui::DragValue::new(&mut self.data_group_count).range(2..=6));
-            if outlined_button(ui, p, tr("Generate groups")).clicked() {
-                generate_groups = true;
-            }
-            if outlined_button(ui, p, tr("Clear groups")).clicked() {
-                clear_groups = true;
-            }
-            if let Some(name) = &self.generated_group_column {
-                badge(ui, p, &format!("{name} active"), Tone::Success);
-            }
+            });
         });
+        if reset_view {
+            self.data_filter.clear();
+            self.data_sort_column.clear();
+            self.data_sort_asc = true;
+            self.data_summary_column.clear();
+            self.hidden_columns.clear();
+            self.data_page = 0;
+        }
+        ui.add_space(8.0);
         // Visible columns, row filter and sorting.
         let visible_columns: Vec<usize> = columns
             .iter()
@@ -5259,18 +5460,21 @@ impl SemberyApp {
                 let mean = sum / count as f64;
                 let min = values.iter().copied().fold(f64::INFINITY, f64::min);
                 let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-                ui.horizontal_wrapped(|ui| {
-                    badge(
-                        ui,
-                        p,
-                        &format!("{}: n={}", self.data_summary_column, count),
-                        Tone::Info,
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(format!(
+                            "{} · {}: n={count} · mean {mean:.3} · min {min:.3} · max {max:.3} · sum {sum:.3}",
+                            tr("Column summary"),
+                            self.data_summary_column
+                        ))
+                        .size(12.0)
+                        .color(p.on_surface_variant),
                     );
-                    badge(ui, p, &format!("mean {:.3}", mean), Tone::Info);
-                    badge(ui, p, &format!("min {:.3}", min), Tone::Info);
-                    badge(ui, p, &format!("max {:.3}", max), Tone::Info);
-                    badge(ui, p, &format!("sum {:.3}", sum), Tone::Info);
+                    if icon_button(ui, p, Icon::Close, tr("Clear column summary")).clicked() {
+                        self.data_summary_column.clear();
+                    }
                 });
+                ui.add_space(4.0);
             }
         }
         let per_page = self.data_rows_per_page.max(1);
@@ -5280,98 +5484,17 @@ impl SemberyApp {
         }
         let start = (self.data_page * per_page).min(filtered_count);
         let end = (start + per_page).min(filtered_count);
-        ui.add_space(6.0);
         let mut prev = false;
         let mut next = false;
         let mut new_per_page = self.data_rows_per_page;
-        ui.horizontal_wrapped(|ui| {
-            if outlined_button(ui, p, tr("Previous")).clicked() {
-                prev = true;
-            }
-            if outlined_button(ui, p, tr("Next")).clicked() {
-                next = true;
-            }
-            let range_text = if filtered_count == 0 {
-                format!("No rows of {n}")
-            } else if filtered_count == n {
-                format!(
-                    "Rows {}–{} of {n} · page {} of {pages}",
-                    start + 1,
-                    end,
-                    self.data_page + 1
-                )
-            } else {
-                format!(
-                    "Rows {}–{} of {filtered_count} filtered ({n} total) · page {} of {pages}",
-                    start + 1,
-                    end,
-                    self.data_page + 1
-                )
-            };
-            ui.label(
-                RichText::new(range_text)
-                    .size(12.5)
-                    .color(p.on_surface_variant),
-            );
-            egui::ComboBox::from_id_salt("rows_per_page")
-                .selected_text(new_per_page.to_string())
-                .width(72.0)
-                .show_ui(ui, |ui| {
-                    for option in [25usize, 50, 100] {
-                        ui.selectable_value(&mut new_per_page, option, option.to_string());
-                    }
-                });
-            ui.label(
-                RichText::new(tr("rows per page"))
-                    .size(12.5)
-                    .color(p.on_surface_variant),
-            );
-        });
-        if prev && self.data_page > 0 {
-            self.data_page -= 1;
-        }
-        if next && self.data_page + 1 < pages {
-            self.data_page += 1;
-        }
-        if new_per_page != self.data_rows_per_page {
-            self.data_rows_per_page = new_per_page;
-            self.data_page = 0;
-            self.prefs.rows_per_page = new_per_page;
-            self.store_preferences();
-        }
         let mut copy_selected_rows = false;
         let mut clear_row_selection = false;
-        if !self.data_selected_rows.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                badge(
-                    ui,
-                    p,
-                    &format!("{} selected", self.data_selected_rows.len()),
-                    Tone::Info,
-                );
-                if outlined_button(ui, p, tr("Copy selected")).clicked() {
-                    copy_selected_rows = true;
-                }
-                if outlined_button(ui, p, tr("Clear selection")).clicked() {
-                    clear_row_selection = true;
-                }
-            });
-        }
-        ui.label(
-            RichText::new(
-                "Click a row to select · Shift+click selects a range · Ctrl+click toggles · Double-click copies a cell · Right-click for actions · Click a header to sort · Shift+click a header for column summary",
-            )
-            .size(11.5)
-            .color(p.on_surface_variant),
-        );
-        ui.add_space(6.0);
         let mut row_action: Option<DataRowAction> = None;
         let mut header_action: Option<DataHeaderAction> = None;
         let mut sort_click: Option<(String, bool)> = None;
         let mut summary_click: Option<usize> = None;
         widgets::card(p).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let max_height = (ui.available_height() - 20.0).max(220.0);
             if filtered_count == 0 {
                 ui.label(
                     RichText::new(tr("No rows match the current filter."))
@@ -5380,6 +5503,7 @@ impl SemberyApp {
                 );
                 return;
             }
+            let max_height = (ui.available_height() - 58.0).max(200.0);
             let header_font = FontId::proportional(11.5);
             let cell_font = FontId::monospace(12.5);
             let row_num_width = 60.0;
@@ -5735,7 +5859,92 @@ impl SemberyApp {
                         }
                     }
                 });
+            ui.add_space(6.0);
+            ui.separator();
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                if self.data_selected_rows.is_empty() {
+                    let range_text = if filtered_count == n {
+                        format!(
+                            "Rows {}–{} of {n} · page {} of {pages}",
+                            start + 1,
+                            end,
+                            self.data_page + 1
+                        )
+                    } else {
+                        format!(
+                            "Rows {}–{} of {filtered_count} filtered ({n} total) · page {} of {pages}",
+                            start + 1,
+                            end,
+                            self.data_page + 1
+                        )
+                    };
+                    ui.label(
+                        RichText::new(range_text)
+                            .size(12.0)
+                            .color(p.on_surface_variant),
+                    );
+                } else {
+                    ui.label(
+                        RichText::new(format!("{} selected", self.data_selected_rows.len()))
+                            .size(12.5)
+                            .strong()
+                            .color(p.on_surface),
+                    );
+                    if tonal_button(ui, p, tr("Copy selected")).clicked() {
+                        copy_selected_rows = true;
+                    }
+                    if outlined_button(ui, p, tr("Clear selection")).clicked() {
+                        clear_row_selection = true;
+                    }
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    let page_size_response = widgets::toolbar_popup_button(
+                        ui,
+                        p,
+                        &format!("{} / page", new_per_page),
+                        None,
+                        false,
+                        tr("Rows per page"),
+                    );
+                    let _ = egui::Popup::from_toggle_button_response(&page_size_response)
+                        .width(140.0)
+                        .gap(4.0)
+                        .frame(widgets::popup_frame(p))
+                        .show(|ui| {
+                            ui.set_min_width(124.0);
+                            for option in [25usize, 50, 100] {
+                                if ui
+                                    .selectable_label(new_per_page == option, option.to_string())
+                                    .clicked()
+                                {
+                                    new_per_page = option;
+                                    ui.close();
+                                }
+                            }
+                        });
+                    if outlined_button(ui, p, tr("Next")).clicked() {
+                        next = true;
+                    }
+                    if outlined_button(ui, p, tr("Previous")).clicked() {
+                        prev = true;
+                    }
+                });
+            });
         });
+        if prev && self.data_page > 0 {
+            self.data_page -= 1;
+        }
+        if next && self.data_page + 1 < pages {
+            self.data_page += 1;
+        }
+        if new_per_page != self.data_rows_per_page {
+            self.data_rows_per_page = new_per_page;
+            self.data_page = 0;
+            self.prefs.rows_per_page = new_per_page;
+            self.store_preferences();
+        }
         if let Some((column, ascending)) = sort_click {
             self.data_sort_column = column;
             self.data_sort_asc = ascending;
@@ -5862,130 +6071,185 @@ impl SemberyApp {
             .map(|dir| collect_report_sections(dir, &title))
             .unwrap_or_default();
         let result_files: Vec<String> = self.results.keys().cloned().collect();
-        let mut export: Option<&str> = None;
+        let mut export: Option<&'static str> = None;
         let mut open_folder = false;
         let mut open_result: Option<String> = None;
         let mut copied: Option<String> = None;
-        ScrollArea::vertical().id_salt("report_scroll").show(ui, |ui| {
-            widgets::card(p).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(
-                    RichText::new(tr("Report export"))
-                        .size(17.0)
-                        .strong()
-                        .color(p.on_surface),
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+            ui.horizontal(|ui| {
+                let included_label = format!(
+                    "{} ({})",
+                    tr("Included results"),
+                    result_files.len()
                 );
+                let included_response = widgets::toolbar_popup_button(
+                    ui,
+                    p,
+                    &included_label,
+                    Some(Icon::Results),
+                    false,
+                    tr("Saved result files included in this report"),
+                );
+                let _ = egui::Popup::from_toggle_button_response(&included_response)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .width(264.0)
+                    .gap(6.0)
+                    .frame(widgets::popup_frame(p))
+                    .show(|ui| {
+                        ui.set_min_width(248.0);
+                        ui.label(
+                            RichText::new(format!(
+                                "{} · {}",
+                                tr("Included results"),
+                                result_files.len()
+                            ))
+                            .size(12.5)
+                            .strong()
+                            .color(p.on_surface),
+                        );
+                        ui.separator();
+                        if result_files.is_empty() {
+                            ui.label(
+                                RichText::new(tr("No saved analyses yet. Run PLS or any analysis first."))
+                                    .size(12.0)
+                                    .color(p.on_surface_variant),
+                            );
+                        } else {
+                            ScrollArea::vertical()
+                                .id_salt("report_results_popup")
+                                .max_height(300.0)
+                                .show(ui, |ui| {
+                                    for file in &result_files {
+                                        if ui
+                                            .selectable_label(false, humanize(file))
+                                            .on_hover_text(tr("Open saved result in Results"))
+                                            .clicked()
+                                        {
+                                            open_result = Some(file.clone());
+                                            ui.close();
+                                        }
+                                    }
+                                });
+                        }
+                    });
                 ui.label(
-                    RichText::new(
-                        "The report collects the core PLS tables and every saved analysis file in the project folder. Exports are written next to the project as report.*",
-                    )
-                    .size(13.0)
+                    RichText::new(format!(
+                        "{} {}",
+                        sections.len(),
+                        tr("report sections")
+                    ))
+                    .size(12.0)
                     .color(p.on_surface_variant),
                 );
-                ui.add_space(8.0);
-                ui.horizontal_wrapped(|ui| {
-                    if primary_button_icon(ui, p, Icon::Download, tr("HTML report")).clicked() {
-                        export = Some("html");
-                    }
-                    if tonal_button(ui, p, tr("Markdown")).clicked() {
-                        export = Some("md");
-                    }
-                    if tonal_button(ui, p, tr("CSV tables")).clicked() {
-                        export = Some("csv");
-                    }
-                    if outlined_button(ui, p, tr("Excel workbook")).clicked() {
-                        export = Some("xlsx");
-                    }
-                    if outlined_button(ui, p, tr("Word document")).clicked() {
-                        export = Some("docx");
-                    }
-                    if outlined_button(ui, p, tr("Export all formats")).clicked() {
-                        export = Some("all");
-                    }
-                });
-                ui.add_space(6.0);
-                ui.horizontal_wrapped(|ui| {
-                    badge(ui, p, &format!("{} report sections", sections.len()), Tone::Info);
-                    badge(
+                widgets::hint_icon(
+                    ui,
+                    p,
+                    tr(
+                        "The report collects the core PLS tables and every saved analysis file in the project folder. Exports are written next to the project as report.* · Click a table header to sort · double-click a cell to copy · right-click a cell for copy options",
+                    ).to_string(),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let export_response = primary_button_icon(
                         ui,
                         p,
-                        &format!("{} saved result files", result_files.len()),
-                        Tone::Info,
+                        Icon::Download,
+                        tr("Export report"),
                     );
-                    if outlined_button(ui, p, "Open project folder").clicked() {
+                    let _ = egui::Popup::from_toggle_button_response(&export_response)
+                        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+                        .width(214.0)
+                        .gap(6.0)
+                        .frame(widgets::popup_frame(p))
+                        .show(|ui| {
+                            ui.set_min_width(198.0);
+                            for (label, format) in [
+                                ("HTML report", "html"),
+                                ("Markdown", "md"),
+                                ("CSV tables", "csv"),
+                                ("Excel workbook", "xlsx"),
+                                ("Word document", "docx"),
+                            ] {
+                                if ui.button(tr(label)).clicked() {
+                                    export = Some(format);
+                                    ui.close();
+                                }
+                            }
+                            ui.separator();
+                            if ui.button(tr("Export all formats")).clicked() {
+                                export = Some("all");
+                                ui.close();
+                            }
+                        });
+                    if icon_button(ui, p, Icon::Open, tr("Open project folder")).clicked() {
                         open_folder = true;
                     }
                 });
+            });
+        });
+        ui.add_space(10.0);
+        ScrollArea::vertical()
+            .id_salt("report_scroll")
+            .show(ui, |ui| {
                 if let Some((tone, message)) = &self.report_message {
-                    ui.add_space(8.0);
                     match tone {
                         Tone::Error => banner(ui, p, Tone::Error, message),
                         Tone::Success => banner(ui, p, Tone::Success, message),
                         Tone::Info => banner(ui, p, Tone::Info, message),
                     }
+                    ui.add_space(10.0);
                 }
-            });
-            ui.add_space(14.0);
-            widgets::card(p).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(
-                    RichText::new(tr("Included results"))
-                        .size(15.0)
-                        .strong()
-                        .color(p.on_surface),
-                );
-                if result_files.is_empty() {
-                    ui.label(
-                        RichText::new(tr("No saved analyses yet. Run PLS or any analysis first."))
+                if sections.is_empty() {
+                    widgets::card(p).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(
+                            RichText::new(tr(
+                                "No report sections yet. Run PLS or any analysis first.",
+                            ))
                             .size(13.0)
                             .color(p.on_surface_variant),
-                    );
-                } else {
-                    ui.horizontal_wrapped(|ui| {
-                        for file in &result_files {
-                            if widgets::chip(ui, p, &humanize(file), false)
-                                .on_hover_text(tr("Open saved result in Results"))
-                                .clicked()
-                            {
-                                open_result = Some(file.clone());
-                            }
-                        }
+                        );
                     });
                 }
-            });
-            if !sections.is_empty() {
-                ui.add_space(14.0);
-                widgets::card(p).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
+                const PREVIEW_SECTIONS: usize = 5;
+                for (index, section) in sections.iter().take(PREVIEW_SECTIONS).enumerate() {
+                    widgets::card(p).show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(
+                            RichText::new(&section.title)
+                                .size(15.0)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        if let Some(note) = &section.note {
+                            ui.label(RichText::new(note).size(12.5).color(p.on_surface_variant));
+                        }
+                        ui.add_space(4.0);
+                        if let Some(text) = render_table(
+                            ui,
+                            p,
+                            &format!("report_table_{index}"),
+                            &section.headers,
+                            &section.rows,
+                            if index == 0 { 10 } else { 6 },
+                        ) {
+                            copied = Some(text);
+                        }
+                    });
+                    ui.add_space(12.0);
+                }
+                if sections.len() > PREVIEW_SECTIONS {
                     ui.label(
-                        RichText::new(format!("Preview · {}", sections[0].title))
-                            .size(15.0)
-                            .strong()
-                            .color(p.on_surface),
-                    );
-                    if let Some(note) = &sections[0].note {
-                        ui.label(RichText::new(note).size(12.5).color(p.on_surface_variant));
-                    }
-                    ui.label(
-                        RichText::new(tr(
-                            "Click a header to sort · double-click a cell to copy · right-click a cell for copy options",
+                        RichText::new(format!(
+                            "Showing {PREVIEW_SECTIONS} of {} sections · export the report to include every section.",
+                            sections.len()
                         ))
-                        .size(11.5)
+                        .size(12.0)
                         .color(p.on_surface_variant),
                     );
-                    if let Some(text) = render_table(
-                        ui,
-                        p,
-                        "report_preview",
-                        &sections[0].headers,
-                        &sections[0].rows,
-                        12,
-                    ) {
-                        copied = Some(text);
-                    }
-                });
-            }
-        });
+                    ui.add_space(8.0);
+                }
+            });
         if let (Some(format), Some(dir)) = (export, dir) {
             match export_report(&dir, &title, format, None) {
                 Ok(paths) => {
@@ -6373,24 +6637,71 @@ impl SemberyApp {
     }
 
     fn status_bar(&mut self, ui: &mut Ui, p: &Palette) {
+        let mut dismiss_status = false;
+        let status_message = if self.screenshot_path.is_some() {
+            None
+        } else {
+            self.status.clone()
+        };
         ui.horizontal(|ui| {
-            let ready_text = if let (Some(project), Some(dataset)) = (&self.project, &self.dataset)
-            {
-                format!(
-                    "{} · {} observations · {} constructs · {} paths",
-                    project.name,
-                    dataset.n_obs(),
-                    project.model.constructs.len(),
-                    project.model.paths.len()
+            if let Some((tone, message)) = status_message {
+                let (icon, color) = match tone {
+                    Tone::Success => (Icon::Check, p.success),
+                    Tone::Info => (Icon::Info, p.primary),
+                    Tone::Error => (Icon::Warning, p.error),
+                };
+                let (rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                paint_icon(
+                    ui.painter(),
+                    Rect::from_center_size(rect.center(), Vec2::splat(13.0)),
+                    icon,
+                    color,
+                    1.8,
+                );
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(&message)
+                            .size(11.5)
+                            .color(p.on_surface),
+                    )
+                    .truncate(),
                 )
+                .on_hover_text(&message);
+                let close = ui
+                    .add(
+                        egui::Label::new(
+                            RichText::new("×")
+                                .size(14.0)
+                                .color(p.on_surface_variant),
+                        )
+                        .sense(Sense::click()),
+                    )
+                    .on_hover_text(tr("Dismiss message"));
+                if close.clicked() {
+                    dismiss_status = true;
+                }
             } else {
-                "Ready · Open a project or drop a file".to_string()
-            };
-            ui.label(
-                RichText::new(ready_text)
-                    .size(11.5)
-                    .color(p.on_surface_variant),
-            );
+                let ready_text =
+                    if let (Some(project), Some(dataset)) = (&self.project, &self.dataset) {
+                        format!(
+                            "{} · {} observations · {} constructs · {} paths",
+                            project.name,
+                            dataset.n_obs(),
+                            project.model.constructs.len(),
+                            project.model.paths.len()
+                        )
+                    } else {
+                        "Ready · Open a project or drop a file".to_string()
+                    };
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(ready_text)
+                            .size(11.5)
+                            .color(p.on_surface_variant),
+                    )
+                    .truncate(),
+                );
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if self.view == View::Model {
                     let zoom_response = ui
@@ -6506,6 +6817,9 @@ impl SemberyApp {
                 }
             });
         });
+        if dismiss_status {
+            self.status = None;
+        }
     }
 
     fn screenshot_tick(&mut self, ctx: &egui::Context) {
@@ -6745,11 +7059,9 @@ fn model_summary_card(
                 .color(p.on_surface),
         );
         ui.label(
-            RichText::new(tr(
-                "Constructs on the canvas and their structural relationships. Click a construct or path to open it in Model.",
-            ))
-            .size(12.5)
-            .color(p.on_surface_variant),
+            RichText::new(tr("Click a construct or path to open it in Model."))
+                .size(12.0)
+                .color(p.on_surface_variant),
         );
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
@@ -6830,9 +7142,7 @@ fn model_summary_card(
                             )
                             .on_hover_text("Open this path in Model"),
                     };
-                    if from_response.hovered()
-                        || to_response.hovered()
-                        || value_response.hovered()
+                    if from_response.hovered() || to_response.hovered() || value_response.hovered()
                     {
                         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                     }
@@ -6851,60 +7161,64 @@ fn quick_actions_card(
     ui: &mut Ui,
     p: &Palette,
     saved_files: &[(String, String)],
-    run_clicked: &mut bool,
-    launcher_clicked: &mut bool,
     open_result: &mut Option<String>,
+    view_results: &mut bool,
 ) {
     widgets::card(p).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(
-            RichText::new(tr("Saved analyses"))
-                .size(15.0)
-                .strong()
-                .color(p.on_surface),
-        );
-        ui.label(
-            RichText::new(tr(
-                "Jump back into any result that was saved for this project.",
-            ))
-            .size(12.5)
-            .color(p.on_surface_variant),
-        );
-        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(tr("Saved analyses"))
+                    .size(15.0)
+                    .strong()
+                    .color(p.on_surface),
+            );
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(
+                    RichText::new(saved_files.len().to_string())
+                        .size(11.5)
+                        .color(p.on_surface_variant),
+                );
+            });
+        });
+        ui.add_space(6.0);
         if saved_files.is_empty() {
             ui.label(
-                RichText::new(tr(
-                    "Nothing saved yet. Run PLS or open the analysis launcher.",
-                ))
-                .size(13.0)
-                .color(p.on_surface_variant),
+                RichText::new(tr("No saved results yet."))
+                    .size(12.5)
+                    .color(p.on_surface_variant),
             );
-            ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| {
-                if tonal_button_icon(ui, p, Icon::Play, "Run PLS").clicked() {
-                    *run_clicked = true;
-                }
-                if outlined_button(ui, p, "Open launcher").clicked() {
-                    *launcher_clicked = true;
-                }
-            });
         } else {
             ui.horizontal_wrapped(|ui| {
-                for (file, label) in saved_files.iter().take(12) {
+                for (file, label) in saved_files.iter().take(8) {
                     if widgets::chip(ui, p, label, false)
-                        .on_hover_text("Open saved result in Results")
+                        .on_hover_text(tr("Open saved result in Results"))
                         .clicked()
                     {
                         *open_result = Some(file.clone());
                     }
                 }
             });
-            if saved_files.len() > 12 {
-                ui.label(
-                    RichText::new(format!("… and {} more", saved_files.len() - 12))
-                        .size(12.0)
-                        .color(p.on_surface_variant),
-                );
+            if saved_files.len() > 8 {
+                ui.add_space(4.0);
+                if ui
+                    .add(
+                        egui::Button::new(
+                            RichText::new(format!(
+                                "{} {} \u{2192}",
+                                tr("View all"),
+                                saved_files.len()
+                            ))
+                            .size(12.0)
+                            .color(p.primary),
+                        )
+                        .frame(false),
+                    )
+                    .on_hover_text(tr("Open Results to browse every saved result"))
+                    .clicked()
+                {
+                    *view_results = true;
+                }
             }
         }
     });
@@ -7041,23 +7355,6 @@ impl eframe::App for SemberyApp {
                 bottom: 16,
             }))
             .show(ui, |ui| {
-                if let Some((tone, message)) = self.status.clone() {
-                    ui.horizontal(|ui| {
-                        ui.allocate_ui_with_layout(
-                            Vec2::new(ui.available_width() - 40.0, 20.0),
-                            Layout::left_to_right(Align::Center),
-                            |ui| match tone {
-                                Tone::Error => banner(ui, &p, Tone::Error, &message),
-                                Tone::Success => banner(ui, &p, Tone::Success, &message),
-                                Tone::Info => banner(ui, &p, Tone::Info, &message),
-                            },
-                        );
-                        if icon_button(ui, &p, Icon::Close, tr("Dismiss message")).clicked() {
-                            self.status = None;
-                        }
-                    });
-                    ui.add_space(8.0);
-                }
                 let view_seconds = motion::view_seconds();
                 let progress = if view_seconds > 0.0 && self.screenshot_path.is_none() {
                     (((now - self.view_changed_at) as f32) / view_seconds).clamp(0.0, 1.0)

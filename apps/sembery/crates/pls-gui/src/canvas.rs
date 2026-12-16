@@ -1320,18 +1320,11 @@ pub fn show(
         }
     }
 
-    // Interaction hint in the bottom-left corner.
+    // Single quiet interaction hint; full modifier list lives in tooltips/F1.
     painter.text(
-        Pos2::new(canvas_rect.left() + 16.0, canvas_rect.bottom() - 27.0),
+        Pos2::new(canvas_rect.left() + 16.0, canvas_rect.bottom() - 16.0),
         Align2::LEFT_CENTER,
-        "Drag: pan · Space/middle-drag: pan · Wheel: zoom · Shift+drag: box select",
-        FontId::proportional(10.5),
-        p.on_surface_variant,
-    );
-    painter.text(
-        Pos2::new(canvas_rect.left() + 16.0, canvas_rect.bottom() - 13.0),
-        Align2::LEFT_CENTER,
-        "Click: select · Shift/Ctrl+click: multi-select · Ctrl+Shift+click: connected · Alt+drag: duplicate · Double-click: add/rename",
+        "Drag: pan · Shift+drag: box select · Wheel: zoom · Double-click: add/rename · Right-click: actions",
         FontId::proportional(10.5),
         p.on_surface_variant,
     );

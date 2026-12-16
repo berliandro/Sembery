@@ -42,7 +42,18 @@ pub enum Icon {
     Globe,
     Monitor,
     Keyboard,
+    Search,
+    Save,
+    Columns,
+    Sort,
+    Group,
+    More,
+    Eye,
 }
+
+/// Standard control height shared by toolbar buttons, icon buttons, popup
+/// triggers and search fields.
+pub const CONTROL_HEIGHT: f32 = 36.0;
 
 pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32, width: f32) {
     let w = rect.width();
@@ -381,6 +392,92 @@ pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color3
             }
             line(p(0.28, 0.6), p(0.72, 0.6));
         }
+        Icon::Search => {
+            painter.circle_stroke(p(0.43, 0.43), 0.24 * w, sw);
+            line(p(0.61, 0.61), p(0.85, 0.85));
+        }
+        Icon::Save => {
+            painter.line(
+                vec![
+                    p(0.16, 0.84),
+                    p(0.16, 0.16),
+                    p(0.68, 0.16),
+                    p(0.84, 0.32),
+                    p(0.84, 0.84),
+                    p(0.16, 0.84),
+                ],
+                sw,
+            );
+            painter.rect_stroke(
+                Rect::from_min_max(p(0.32, 0.16), p(0.62, 0.38)),
+                CornerRadius::same(1),
+                sw,
+                StrokeKind::Inside,
+            );
+            painter.rect_stroke(
+                Rect::from_min_max(p(0.28, 0.56), p(0.72, 0.84)),
+                CornerRadius::same(1),
+                sw,
+                StrokeKind::Inside,
+            );
+        }
+        Icon::Columns => {
+            for x in [0.16, 0.44, 0.72] {
+                painter.rect_stroke(
+                    Rect::from_min_max(p(x, 0.16), p(x + 0.16, 0.84)),
+                    CornerRadius::same(1),
+                    sw,
+                    StrokeKind::Inside,
+                );
+            }
+        }
+        Icon::Sort => {
+            line(p(0.3, 0.16), p(0.3, 0.84));
+            line(p(0.18, 0.3), p(0.3, 0.16));
+            line(p(0.42, 0.3), p(0.3, 0.16));
+            line(p(0.7, 0.84), p(0.7, 0.16));
+            line(p(0.58, 0.7), p(0.7, 0.84));
+            line(p(0.82, 0.7), p(0.7, 0.84));
+        }
+        Icon::Group => {
+            for y in [0.24, 0.5, 0.76] {
+                painter.rect_filled(
+                    Rect::from_min_max(p(0.16, y - 0.055), p(0.34, y + 0.055)),
+                    CornerRadius::same(1),
+                    color,
+                );
+                line(p(0.46, y), p(0.86, y));
+            }
+        }
+        Icon::More => {
+            dot(0.22, 0.5, 0.085);
+            dot(0.5, 0.5, 0.085);
+            dot(0.78, 0.5, 0.085);
+        }
+        Icon::Eye => {
+            let upper: Vec<Pos2> = (0..=16)
+                .map(|index| {
+                    let t = index as f32 / 16.0;
+                    p(
+                        0.08 + 0.84 * t,
+                        0.5 - 0.26 * (std::f32::consts::PI * t).sin(),
+                    )
+                })
+                .collect();
+            let lower: Vec<Pos2> = (0..=16)
+                .map(|index| {
+                    let t = index as f32 / 16.0;
+                    p(
+                        0.08 + 0.84 * t,
+                        0.5 + 0.26 * (std::f32::consts::PI * t).sin(),
+                    )
+                })
+                .collect();
+            painter.line(upper, sw);
+            painter.line(lower, sw);
+            painter.circle_stroke(p(0.5, 0.5), 0.12 * w, sw);
+            painter.circle_filled(p(0.5, 0.5), 0.055 * w, color);
+        }
         Icon::ZoomIn | Icon::ZoomOut | Icon::Fit => {
             if icon == Icon::Fit {
                 for (cx, cy, dx, dy) in [
@@ -637,35 +734,405 @@ fn button_impl(
 }
 
 pub fn primary_button_icon(ui: &mut Ui, p: &Palette, icon: Icon, label: &str) -> Response {
-    button_impl(ui, p, Some(icon), label, ButtonStyle::Primary, true, 38.0)
+    button_impl(
+        ui,
+        p,
+        Some(icon),
+        label,
+        ButtonStyle::Primary,
+        true,
+        CONTROL_HEIGHT,
+    )
 }
 
 pub fn tonal_button(ui: &mut Ui, p: &Palette, label: &str) -> Response {
-    button_impl(ui, p, None, label, ButtonStyle::Tonal, true, 34.0)
+    button_impl(ui, p, None, label, ButtonStyle::Tonal, true, CONTROL_HEIGHT)
 }
 
 pub fn tonal_button_icon(ui: &mut Ui, p: &Palette, icon: Icon, label: &str) -> Response {
-    button_impl(ui, p, Some(icon), label, ButtonStyle::Tonal, true, 36.0)
+    button_impl(
+        ui,
+        p,
+        Some(icon),
+        label,
+        ButtonStyle::Tonal,
+        true,
+        CONTROL_HEIGHT,
+    )
 }
 
 pub fn outlined_button(ui: &mut Ui, p: &Palette, label: &str) -> Response {
-    button_impl(ui, p, None, label, ButtonStyle::Outlined, true, 34.0)
+    button_impl(
+        ui,
+        p,
+        None,
+        label,
+        ButtonStyle::Outlined,
+        true,
+        CONTROL_HEIGHT,
+    )
 }
 
 pub fn outlined_button_icon(ui: &mut Ui, p: &Palette, icon: Icon, label: &str) -> Response {
-    button_impl(ui, p, Some(icon), label, ButtonStyle::Outlined, true, 36.0)
+    button_impl(
+        ui,
+        p,
+        Some(icon),
+        label,
+        ButtonStyle::Outlined,
+        true,
+        CONTROL_HEIGHT,
+    )
 }
 
 pub fn danger_button(ui: &mut Ui, p: &Palette, icon: Option<Icon>, label: &str) -> Response {
-    button_impl(ui, p, icon, label, ButtonStyle::Danger, true, 34.0)
+    button_impl(
+        ui,
+        p,
+        icon,
+        label,
+        ButtonStyle::Danger,
+        true,
+        CONTROL_HEIGHT,
+    )
 }
 
 pub fn disabled_button(ui: &mut Ui, p: &Palette, label: &str) -> Response {
-    button_impl(ui, p, None, label, ButtonStyle::Outlined, false, 34.0)
+    button_impl(
+        ui,
+        p,
+        None,
+        label,
+        ButtonStyle::Outlined,
+        false,
+        CONTROL_HEIGHT,
+    )
+}
+
+/// Subtle vertical rule for separating logical toolbar groups.
+pub fn toolbar_divider(ui: &mut Ui, p: &Palette) {
+    ui.add_space(2.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, 22.0), Sense::hover());
+    ui.painter().line_segment(
+        [rect.center_top(), rect.center_bottom()],
+        Stroke::new(1.0, p.outline_variant),
+    );
+    ui.add_space(2.0);
+}
+
+/// Frame used for all toolbar and overflow popovers.
+pub fn popup_frame(p: &Palette) -> egui::Frame {
+    egui::Frame::NONE
+        .fill(p.surface)
+        .stroke(Stroke::new(1.0, p.outline_variant))
+        .corner_radius(CornerRadius::same(14))
+        .inner_margin(Margin::same(8))
+        .shadow(p.card_shadow())
+}
+
+/// Toolbar popover trigger: a 36px pill with optional leading icon and a
+/// trailing chevron. Callers attach an `egui::Popup` to the returned response.
+pub fn toolbar_popup_button(
+    ui: &mut Ui,
+    p: &Palette,
+    label: &str,
+    icon: Option<Icon>,
+    active: bool,
+    tooltip: impl Into<String>,
+) -> Response {
+    let tooltip: String = tooltip.into();
+    let font = FontId::proportional(13.5);
+    let text_width = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font.clone(), p.on_surface)
+        .size()
+        .x;
+    let leading = if icon.is_some() { 22.0 } else { 0.0 };
+    let width = (text_width + 18.0 + leading + 22.0).max(64.0);
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, CONTROL_HEIGHT), Sense::click());
+    let popup_id = egui::Popup::default_response_id(&response);
+    let is_open = egui::Popup::is_id_open(ui.ctx(), popup_id);
+    let hover_t = animate_bool(ui, response.id.with("popup_btn_hover"), response.hovered());
+    if response.hovered() || is_open {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    let fill = if active {
+        mix(p.primary_container, p.primary, 0.10 * hover_t)
+    } else {
+        mix(
+            p.surface,
+            p.surface_high,
+            hover_t.max(if is_open { 1.0 } else { 0.0 }),
+        )
+    };
+    let border = if active || is_open || response.has_focus() {
+        p.primary
+    } else {
+        mix(p.outline_variant, p.outline, hover_t)
+    };
+    let painter = ui.painter().clone();
+    painter.rect_filled(rect, CornerRadius::same(10), fill);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(10),
+        Stroke::new(
+            if active || is_open || response.has_focus() {
+                1.4
+            } else {
+                1.0
+            },
+            border,
+        ),
+        StrokeKind::Inside,
+    );
+    let text_color = if active {
+        p.on_primary_container
+    } else {
+        p.on_surface
+    };
+    let mut text_left = rect.left() + 11.0;
+    if let Some(icon) = icon {
+        paint_icon(
+            &painter,
+            Rect::from_center_size(
+                Pos2::new(rect.left() + 20.0, rect.center().y),
+                Vec2::splat(16.0),
+            ),
+            icon,
+            if active {
+                p.primary
+            } else {
+                p.on_surface_variant
+            },
+            1.7,
+        );
+        text_left += leading;
+    }
+    painter.text(
+        Pos2::new(text_left, rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        font,
+        text_color,
+    );
+    let cx = rect.right() - 14.0;
+    let cy = rect.center().y;
+    let direction = if is_open { -1.0 } else { 1.0 };
+    painter.line_segment(
+        [
+            Pos2::new(cx - 4.5, cy - 2.0 * direction),
+            Pos2::new(cx, cy + 2.5 * direction),
+        ],
+        Stroke::new(1.5, p.on_surface_variant),
+    );
+    painter.line_segment(
+        [
+            Pos2::new(cx, cy + 2.5 * direction),
+            Pos2::new(cx + 4.5, cy - 2.0 * direction),
+        ],
+        Stroke::new(1.5, p.on_surface_variant),
+    );
+    let response = if tooltip.is_empty() {
+        response
+    } else {
+        response.on_hover_text(tooltip)
+    };
+    // (tooltip is owned so callers can pass formatted strings)
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
+    if response.clicked() {
+        crate::sounds::play_tap();
+    }
+    response
+}
+
+/// Icon-only toggle button (36px) with a pressed/active state and tooltip.
+pub fn toolbar_toggle_button(
+    ui: &mut Ui,
+    p: &Palette,
+    icon: Icon,
+    tooltip: &str,
+    active: bool,
+) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(CONTROL_HEIGHT), Sense::click());
+    let hover_t = animate_bool(
+        ui,
+        response.id.with("toolbar_toggle_hover"),
+        response.hovered(),
+    );
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    let painter = ui.painter().clone();
+    if active || hover_t > 0.01 {
+        let fill = if active {
+            mix(p.primary_container, p.primary, 0.10 * hover_t)
+        } else {
+            mix(p.surface, p.surface_high, hover_t)
+        };
+        painter.rect_filled(
+            rect,
+            CornerRadius::same(10),
+            if active && hover_t <= 0.01 {
+                fill
+            } else {
+                Color32::from_rgba_unmultiplied(
+                    fill.r(),
+                    fill.g(),
+                    fill.b(),
+                    if active { 255 } else { (hover_t * 255.0) as u8 },
+                )
+            },
+        );
+    }
+    if active || response.has_focus() {
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(10),
+            Stroke::new(
+                if response.has_focus() { 1.6 } else { 1.2 },
+                if active { p.primary } else { p.outline_variant },
+            ),
+            StrokeKind::Inside,
+        );
+    }
+    paint_icon(
+        &painter,
+        Rect::from_center_size(rect.center(), Vec2::splat(18.0)),
+        icon,
+        if active {
+            p.primary
+        } else {
+            p.on_surface_variant
+        },
+        1.7,
+    );
+    let response = response.on_hover_text(tooltip);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, tooltip));
+    if response.clicked() {
+        crate::sounds::play_tap();
+    }
+    response
+}
+
+/// Small non-interactive hint icon; shows `tooltip` on hover so gesture and
+/// copy hints stay discoverable without occupying a permanent line.
+pub fn hint_icon(ui: &mut Ui, p: &Palette, tooltip: impl Into<String>) -> Response {
+    let tooltip: String = tooltip.into();
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
+    let color = if response.hovered() {
+        p.primary
+    } else {
+        p.on_surface_variant
+    };
+    paint_icon(
+        ui.painter(),
+        Rect::from_center_size(rect.center(), Vec2::splat(15.0)),
+        Icon::Info,
+        color,
+        1.6,
+    );
+    let response = response.on_hover_text(tooltip.as_str());
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, tooltip.clone()));
+    response
+}
+
+/// Rounded 36px search/filter field with leading search icon and clear button.
+/// Returns the inner `TextEdit` response (changed/focused state).
+pub fn search_field(
+    ui: &mut Ui,
+    p: &Palette,
+    id_salt: &str,
+    value: &mut String,
+    hint: &str,
+    width: f32,
+) -> Response {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, CONTROL_HEIGHT), Sense::hover());
+    let text_id = ui.make_persistent_id(("search_text", &id_salt));
+    let focused = ui.memory(|memory| memory.has_focus(text_id));
+    let painter = ui.painter().clone();
+    painter.rect_filled(rect, CornerRadius::same(10), p.input_bg);
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(10),
+        Stroke::new(
+            if focused { 1.5 } else { 1.0 },
+            if focused {
+                p.primary
+            } else {
+                p.outline_variant
+            },
+        ),
+        StrokeKind::Inside,
+    );
+    paint_icon(
+        &painter,
+        Rect::from_center_size(
+            Pos2::new(rect.left() + 17.0, rect.center().y),
+            Vec2::splat(15.0),
+        ),
+        Icon::Search,
+        p.on_surface_variant,
+        1.6,
+    );
+    let has_value = !value.is_empty();
+    let text_rect = Rect::from_min_max(
+        Pos2::new(rect.left() + 32.0, rect.top()),
+        Pos2::new(
+            rect.right() - if has_value { 30.0 } else { 8.0 },
+            rect.bottom(),
+        ),
+    );
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(text_rect)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    let response = child.add(
+        egui::TextEdit::singleline(value)
+            .id(text_id)
+            .frame(egui::Frame::NONE)
+            .desired_width(f32::INFINITY)
+            .font(FontId::proportional(13.0))
+            .text_color(p.on_surface)
+            .margin(Margin::symmetric(0, 6))
+            .hint_text(RichText::new(hint).size(13.0).color(p.on_surface_variant)),
+    );
+    if has_value {
+        let clear_rect = Rect::from_center_size(
+            Pos2::new(rect.right() - 16.0, rect.center().y),
+            Vec2::splat(20.0),
+        );
+        let clear_response = ui.interact(
+            clear_rect,
+            ui.make_persistent_id(("search_clear", &id_salt)),
+            Sense::click(),
+        );
+        if clear_response.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            painter.circle_filled(clear_rect.center(), 9.0, p.surface_container);
+        }
+        paint_icon(
+            &painter,
+            Rect::from_center_size(clear_rect.center(), Vec2::splat(11.0)),
+            Icon::Close,
+            if clear_response.hovered() {
+                p.on_surface
+            } else {
+                p.on_surface_variant
+            },
+            1.6,
+        );
+        if clear_response.clicked() {
+            value.clear();
+            crate::sounds::play_tap();
+        }
+        clear_response.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Clear search"));
+    }
+    response
 }
 
 pub fn icon_button(ui: &mut Ui, p: &Palette, icon: Icon, tooltip: &str) -> Response {
-    let (rect, response) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(CONTROL_HEIGHT), Sense::click());
     let hover_t = animate_bool(ui, response.id.with("icon_hover"), response.hovered());
     if response.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
