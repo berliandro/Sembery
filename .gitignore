@@ -41,3 +41,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 *.log
+
+# --- Local packaging outputs ---
+apps/sembery/dist/

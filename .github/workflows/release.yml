@@ -10,8 +10,10 @@ permissions:
 
 jobs:
   windows:
-    name: Windows release binaries
+    name: Windows release binaries and per-user installer
     runs-on: windows-latest
+    env:
+      HAS_WINDOWS_SIGNING_CERT: ${{ secrets.WINDOWS_PFX_BASE64 != '' }}
     defaults:
       run:
         working-directory: apps/sembery
@@ -25,7 +27,26 @@ jobs:
           cache-workspaces: "apps/sembery -> target"
       - name: Build release binaries
         run: cargo build --release --locked -p pls-cli -p pls-gui
-      - name: Package Windows zip and checksums
+      - name: Sign executables (optional; needs WINDOWS_PFX_BASE64 secret)
+        if: env.HAS_WINDOWS_SIGNING_CERT == 'true'
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "sembery-signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX_BASE64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe was not found in the Windows SDK" }
+          foreach ($file in @("target/release/sembery.exe", "target/release/sembery-gui.exe")) {
+            & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td SHA256 $file
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for $file" }
+          }
+          Remove-Item $pfx -Force
+      - name: Signing skipped notice
+        if: env.HAS_WINDOWS_SIGNING_CERT != 'true'
+        run: Write-Host "::notice::WINDOWS_PFX_BASE64 is not configured; publishing unsigned binaries. See docs/CODE_SIGNING.md for SmartScreen guidance."
+      - name: Package Windows zip
         run: |
           $dist = "dist"
           New-Item -ItemType Directory -Force -Path $dist | Out-Null
@@ -39,14 +60,57 @@ jobs:
           Copy-Item "examples/corporate_reputation" (Join-Path $stage "examples/corporate_reputation") -Recurse
           $zip = Join-Path $dist "sembery-${{ github.ref_name }}-windows-x86_64.zip"
           Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
-          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
-          "$hash  $(Split-Path -Leaf $zip)" | Set-Content -Path (Join-Path $dist "SHA256SUMS.txt") -Encoding ascii
-          Get-ChildItem $dist | Select-Object Name, Length
+      - name: Install Inno Setup 7.1.1 (pinned and checksum-verified)
+        run: |
+          $url = "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe"
+          $exe = Join-Path $env:RUNNER_TEMP "innosetup-7.1.1-x64.exe"
+          curl.exe -fsSL --retry 3 -o $exe $url
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
+          if ($hash -ne "8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0") {
+            throw "Inno Setup checksum mismatch: $hash"
+          }
+          $dir = Join-Path $env:RUNNER_TEMP "inno7"
+          $p = Start-Process -FilePath $exe -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=$dir") -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Inno Setup install failed ($($p.ExitCode))" }
+      - name: Build per-user installer (no admin / no UAC)
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $iscc = Join-Path $env:RUNNER_TEMP "inno7\ISCC.exe"
+          & $iscc "/DAppVersion=$version" "installer\sembery.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compile failed ($LASTEXITCODE)" }
+      - name: Sign installer (optional; needs WINDOWS_PFX_BASE64 secret)
+        if: env.HAS_WINDOWS_SIGNING_CERT == 'true'
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "sembery-signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX_BASE64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe was not found in the Windows SDK" }
+          $setup = "dist\sembery-${{ github.ref_name }}-windows-x86_64-setup.exe"
+          & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td SHA256 $setup
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed for the installer" }
+          Remove-Item $pfx -Force
+      - name: Generate checksums for zip and installer
+        run: |
+          $dist = "dist"
+          $files = Get-ChildItem $dist -File |
+            Where-Object { $_.Name -match '^sembery-v.*-windows-x86_64(-setup)?\.(zip|exe)$' } |
+            Sort-Object Name
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLower()
+            "$hash  $($file.Name)"
+          }
+          $lines | Set-Content -Path (Join-Path $dist "SHA256SUMS.txt") -Encoding ascii
+          Get-Content (Join-Path $dist "SHA256SUMS.txt")
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3.0.6
         with:
           files: |
             apps/sembery/dist/sembery-*.zip
+            apps/sembery/dist/sembery-*-setup.exe
             apps/sembery/dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
           generate_release_notes: true

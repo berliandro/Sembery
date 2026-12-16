@@ -200,7 +200,8 @@ pub(crate) struct SemberyApp {
     zoom_save_pending: bool,
     update_state: Arc<Mutex<UpdateState>>,
     last_update_seen: UpdateState,
-    auto_update_checked: bool,
+    pending_update_apply: Option<String>,
+    auto_stage_started: Option<String>,
     close_confirm_open: bool,
     allow_close: bool,
     geometry_dirty: bool,
@@ -452,7 +453,8 @@ impl SemberyApp {
             zoom_save_pending: false,
             update_state: Arc::new(Mutex::new(UpdateState::Idle)),
             last_update_seen: UpdateState::Idle,
-            auto_update_checked: false,
+            pending_update_apply: None,
+            auto_stage_started: None,
             close_confirm_open: false,
             allow_close: false,
             geometry_dirty: false,
@@ -674,39 +676,134 @@ impl SemberyApp {
     }
 
     fn start_update_check(&mut self) {
+        if self.update_snapshot().is_busy() {
+            return;
+        }
+        self.auto_stage_started = None;
+        self.pending_update_apply = None;
         update::check_async(env!("CARGO_PKG_VERSION"), Arc::clone(&self.update_state));
         diagnostics::log("update", "checking GitHub Releases");
     }
 
-    fn tick_update(&mut self) {
-        let state = self.update_snapshot();
-        if state != self.last_update_seen {
-            self.last_update_seen = state.clone();
-            if matches!(
-                state,
-                UpdateState::UpToDate | UpdateState::Available(_) | UpdateState::Failed(_)
-            ) {
-                self.prefs.last_update_check = Some(diagnostics::now_secs());
-                self.persist_preferences();
-                match &state {
-                    UpdateState::Available(info) => {
-                        diagnostics::log("update", &format!("update available: v{}", info.version));
-                    }
-                    UpdateState::UpToDate => diagnostics::log("update", "up to date"),
-                    UpdateState::Failed(error) => {
-                        diagnostics::log("update", &format!("check failed: {error}"));
-                    }
-                    UpdateState::Checking | UpdateState::Idle => {}
+    fn start_update_install(&mut self) {
+        let UpdateState::Available(info) = self.update_snapshot() else {
+            return;
+        };
+        let version = info.version.clone();
+        self.pending_update_apply = Some(version.clone());
+        self.auto_stage_started = Some(version);
+        diagnostics::log("update", &format!("starting update to v{}", info.version));
+        update::stage_async(info, Arc::clone(&self.update_state));
+    }
+
+    fn apply_update_and_restart(&mut self, ctx: &egui::Context) {
+        let UpdateState::Ready(info, staged_dir) = self.update_snapshot() else {
+            return;
+        };
+        if self.dirty {
+            if self.project_file.is_some() {
+                self.save_project(false);
+                if self.dirty || self.save_conflict.is_some() {
+                    self.pending_update_apply = None;
+                    self.status = Some((
+                        Tone::Error,
+                        tr("Save the project before restarting to update.").into(),
+                    ));
+                    return;
                 }
+            } else {
+                self.pending_update_apply = None;
+                self.status = Some((
+                    Tone::Error,
+                    tr("Save the project before restarting to update.").into(),
+                ));
+                return;
             }
         }
-        if !self.auto_update_checked && self.screenshot_path.is_none() {
-            self.auto_update_checked = true;
-            if self.prefs.check_updates {
-                let stale = self
-                    .prefs
-                    .last_update_check
-                    .is_none_or(|stamp| diagnostics::now_secs().saturating_sub(stamp) > 24 * 3600);
+        match update::spawn_apply_helper(&staged_dir, &info.version, self.project_file.as_deref()) {
+            Ok(()) => {
+                self.pending_update_apply = None;
+                if let Ok(mut guard) = self.update_state.lock() {
+                    *guard = UpdateState::Applying(info.version.clone());
+                }
+                self.status = Some((
+                    Tone::Info,
+                    format!("Restarting to update to v{}…", info.version),
+                ));
+                self.allow_close = true;
+                self.save_exit_state();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Err(error) => {
+                self.pending_update_apply = None;
+                diagnostics::log("update", &format!("could not start update helper: {error}"));
+                self.status = Some((Tone::Error, error));
+            }
+        }
+    }
+
+    fn tick_update(&mut self, ctx: &egui::Context) {
+        let state = self.update_snapshot();
+        if state != self.last_update_seen {
+            let previous = std::mem::replace(&mut self.last_update_seen, state.clone());
+            match &state {
+                UpdateState::Available(info) => {
+                    diagnostics::log("update", &format!("update available: v{}", info.version));
+                    self.prefs.last_update_check = Some(diagnostics::now_secs());
+                    self.persist_preferences();
+                }
+                UpdateState::UpToDate => {
+                    diagnostics::log("update", "up to date");
+                    self.prefs.last_update_check = Some(diagnostics::now_secs());
+                    self.persist_preferences();
+                }
+                UpdateState::Failed(error) => {
+                    if previous == UpdateState::Checking {
+                        self.prefs.last_update_check = Some(diagnostics::now_secs());
+                        self.persist_preferences();
+                        diagnostics::log("update", &format!("check failed: {error}"));
+                    } else {
+                        diagnostics::log("update", &format!("update failed: {error}"));
+                    }
+                }
+                UpdateState::Downloading(version) => {
+                    diagnostics::log("update", &format!("downloading v{version}"));
+                }
+                UpdateState::Verifying(version) => {
+                    diagnostics::log("update", &format!("verifying SHA-256 for v{version}"));
+                }
+                UpdateState::Ready(info, _) => {
+                    diagnostics::log("update", &format!("v{} verified and staged", info.version));
+                }
+                UpdateState::Applying(version) => {
+                    diagnostics::log("update", &format!("applying v{version}"));
+                }
+                UpdateState::Checking | UpdateState::Idle => {}
+            }
+        }
+        if let UpdateState::Available(info) = self.update_snapshot() {
+            if self.prefs.auto_update
+                && self.auto_stage_started.as_deref() != Some(info.version.as_str())
+                && self.pending_update_apply.is_none()
+            {
+                self.auto_stage_started = Some(info.version.clone());
+                diagnostics::log("update", &format!("auto-staging v{}", info.version));
+                update::stage_async(info, Arc::clone(&self.update_state));
+            }
+        }
+        if let UpdateState::Ready(info, _) = self.update_snapshot() {
+            if self.pending_update_apply.as_deref() == Some(info.version.as_str()) {
+                self.apply_update_and_restart(ctx);
+                return;
+            }
+        }
+        if self.prefs.auto_update && self.screenshot_path.is_none() {
+            let state = self.update_snapshot();
+            if !state.is_busy() && !matches!(state, UpdateState::Ready(..)) {
+                let interval_seconds = u64::from(self.prefs.update_interval_hours.max(1)) * 3600;
+                let stale = self.prefs.last_update_check.is_none_or(|stamp| {
+                    diagnostics::now_secs().saturating_sub(stamp) >= interval_seconds
+                });
                 if stale {
                     self.start_update_check();
                 }
@@ -2264,11 +2361,7 @@ impl SemberyApp {
             self.reset_confirm = false;
         }
         let old_theme = self.prefs.theme;
-        let update_snapshot = self
-            .update_state
-            .lock()
-            .map(|guard| guard.clone())
-            .unwrap_or(UpdateState::Idle);
+        let update_snapshot = self.last_update_seen.clone();
         let screen = ctx.content_rect();
         let width = (screen.width() - 56.0).clamp(600.0, 840.0);
         let height = (screen.height() - 56.0).clamp(460.0, 660.0);
@@ -2279,6 +2372,8 @@ impl SemberyApp {
         let mut arm_reset = false;
         let mut clear_recent = false;
         let mut check_now = false;
+        let mut install_update = false;
+        let mut restart_for_update = false;
         let mut copied_diagnostics = false;
         let mut open_log = false;
         let mut open_config = false;
@@ -2994,18 +3089,56 @@ impl SemberyApp {
                                                     ui,
                                                     p,
                                                     tr("Updates"),
-                                                    tr("Checks the public GitHub Releases page. No account, identifiers or telemetry are sent."),
+                                                    tr("Checks the public GitHub Releases page. Updates download, are verified with SHA-256 and install into your per-user app folder without admin rights or UAC."),
                                                 );
                                                 if ui
                                                     .checkbox(
-                                                        &mut self.prefs.check_updates,
-                                                        RichText::new(tr("Check for updates automatically"))
+                                                        &mut self.prefs.auto_update,
+                                                        RichText::new(tr("Auto-update"))
                                                             .size(13.0)
                                                             .color(p.on_surface),
                                                     )
                                                     .changed()
                                                 {
                                                     changed = true;
+                                                }
+                                                ui.label(
+                                                    RichText::new(tr("Automatically checks in the background, downloads and verifies new versions, and prepares them for a one-click restart. On by default."))
+                                                        .size(11.5)
+                                                        .color(p.on_surface_variant),
+                                                );
+                                                if self.prefs.auto_update {
+                                                    ui.add_space(2.0);
+                                                    ui.horizontal(|ui| {
+                                                        field_label(ui, p, tr("Check for updates"));
+                                                        let interval_labels = [
+                                                            tr("Every hour"),
+                                                            tr("Every 6 hours"),
+                                                            tr("Every 12 hours"),
+                                                            tr("Every 24 hours"),
+                                                            tr("Every 3 days"),
+                                                            tr("Every 7 days"),
+                                                        ];
+                                                        let selected = crate::prefs::UPDATE_INTERVALS
+                                                            .iter()
+                                                            .position(|hours| {
+                                                                *hours
+                                                                    == self.prefs.update_interval_hours
+                                                            })
+                                                            .unwrap_or(3);
+                                                        if let Some(index) = widgets::dropdown(
+                                                            ui,
+                                                            p,
+                                                            &interval_labels,
+                                                            selected,
+                                                            176.0,
+                                                            false,
+                                                        ) {
+                                                            self.prefs.update_interval_hours =
+                                                                crate::prefs::UPDATE_INTERVALS[index];
+                                                            changed = true;
+                                                        }
+                                                    });
                                                 }
                                                 ui.add_space(4.0);
                                                 match &update_snapshot {
@@ -3047,15 +3180,102 @@ impl SemberyApp {
                                                             .strong()
                                                             .color(p.primary),
                                                         );
-                                                        if tonal_button(ui, p, tr("Open release page")).clicked() {
-                                                            open_url = Some(info.url.clone());
-                                                        }
+                                                        ui.add_space(2.0);
+                                                        ui.horizontal_wrapped(|ui| {
+                                                            if primary_button_icon(
+                                                                ui,
+                                                                p,
+                                                                Icon::Download,
+                                                                tr("Update & restart"),
+                                                            )
+                                                            .clicked()
+                                                            {
+                                                                install_update = true;
+                                                            }
+                                                            if tonal_button(
+                                                                ui,
+                                                                p,
+                                                                tr("Open release page"),
+                                                            )
+                                                            .clicked()
+                                                            {
+                                                                open_url = Some(info.url.clone());
+                                                            }
+                                                        });
+                                                    }
+                                                    UpdateState::Downloading(version) => {
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "{} v{}…",
+                                                                tr("Downloading"),
+                                                                version
+                                                            ))
+                                                            .size(12.0)
+                                                            .color(p.primary),
+                                                        );
+                                                    }
+                                                    UpdateState::Verifying(version) => {
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "{} v{}…",
+                                                                tr("Verifying SHA-256 checksum for"),
+                                                                version
+                                                            ))
+                                                            .size(12.0)
+                                                            .color(p.primary),
+                                                        );
+                                                    }
+                                                    UpdateState::Ready(info, _) => {
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "{} v{} {}",
+                                                                tr("Update"),
+                                                                info.version,
+                                                                tr("is verified and ready to install.")
+                                                            ))
+                                                            .size(12.5)
+                                                            .strong()
+                                                            .color(p.success),
+                                                        );
+                                                        ui.add_space(2.0);
+                                                        ui.horizontal_wrapped(|ui| {
+                                                            if primary_button_icon(
+                                                                ui,
+                                                                p,
+                                                                Icon::Refresh,
+                                                                tr("Restart & update"),
+                                                            )
+                                                            .clicked()
+                                                            {
+                                                                restart_for_update = true;
+                                                            }
+                                                            if tonal_button(
+                                                                ui,
+                                                                p,
+                                                                tr("Open release page"),
+                                                            )
+                                                            .clicked()
+                                                            {
+                                                                open_url = Some(info.url.clone());
+                                                            }
+                                                        });
+                                                    }
+                                                    UpdateState::Applying(version) => {
+                                                        ui.label(
+                                                            RichText::new(format!(
+                                                                "{} v{}…",
+                                                                tr("Restarting to install"),
+                                                                version
+                                                            ))
+                                                            .size(12.0)
+                                                            .color(p.primary),
+                                                        );
                                                     }
                                                     UpdateState::Failed(error) => {
                                                         ui.label(
                                                             RichText::new(format!(
                                                                 "{} {error}",
-                                                                tr("Update check failed:")
+                                                                tr("Update failed:")
                                                             ))
                                                             .size(12.0)
                                                             .color(p.error),
@@ -3063,7 +3283,24 @@ impl SemberyApp {
                                                     }
                                                 }
                                                 ui.horizontal_wrapped(|ui| {
-                                                    if outlined_button(ui, p, tr("Check now")).clicked() {
+                                                    let busy = update_snapshot.is_busy()
+                                                        || matches!(
+                                                            update_snapshot,
+                                                            UpdateState::Ready(..)
+                                                        );
+                                                    if busy {
+                                                        let _ = widgets::disabled_button(
+                                                            ui,
+                                                            p,
+                                                            tr("Check now"),
+                                                        );
+                                                    } else if outlined_button(
+                                                        ui,
+                                                        p,
+                                                        tr("Check now"),
+                                                    )
+                                                    .clicked()
+                                                    {
                                                         check_now = true;
                                                     }
                                                     if let Some(stamp) = self.prefs.last_update_check {
@@ -3243,6 +3480,12 @@ impl SemberyApp {
             self.recent.clear();
             self.persist_recent();
             self.status = Some((Tone::Info, tr("Recent projects cleared.").into()));
+        }
+        if install_update {
+            self.start_update_install();
+        }
+        if restart_for_update {
+            self.apply_update_and_restart(ctx);
         }
         if check_now {
             self.start_update_check();
@@ -3690,8 +3933,12 @@ impl SemberyApp {
         let mut help_clicked = false;
         let mut settings_clicked = false;
         let mut update_clicked = false;
-        let update_version = match &self.last_update_seen {
-            UpdateState::Available(info) => Some(info.version.clone()),
+        let update_chip = match &self.last_update_seen {
+            UpdateState::Available(info) => Some((format!("Update v{}", info.version), false)),
+            UpdateState::Ready(info, _) => Some((format!("Restart for v{}", info.version), true)),
+            UpdateState::Downloading(version) | UpdateState::Verifying(version) => {
+                Some((format!("Updating v{version}…"), false))
+            }
             _ => None,
         };
         ui.horizontal(|ui| {
@@ -3736,9 +3983,14 @@ impl SemberyApp {
                 if icon_button(ui, p, Icon::Help, tr("Keyboard shortcuts (F1)")).clicked() {
                     help_clicked = true;
                 }
-                if let Some(version) = update_version {
-                    if widgets::chip(ui, p, &format!("Update v{version}"), false)
-                        .on_hover_text(tr("Open Settings → About & updates"))
+                if let Some((label, ready_to_restart)) = update_chip {
+                    let tooltip = if ready_to_restart {
+                        tr("Restart Sembery to finish updating")
+                    } else {
+                        tr("Open Settings → About & updates")
+                    };
+                    if widgets::chip(ui, p, &label, ready_to_restart)
+                        .on_hover_text(tooltip)
                         .clicked()
                     {
                         update_clicked = true;
@@ -3762,7 +4014,10 @@ impl SemberyApp {
         {
             self.shortcuts_open = !self.shortcuts_open;
         }
-        if settings_clicked || update_clicked {
+        if update_clicked && matches!(self.last_update_seen, UpdateState::Ready(..)) {
+            let ctx = ui.ctx().clone();
+            self.apply_update_and_restart(&ctx);
+        } else if settings_clicked || update_clicked {
             self.open_settings(if update_clicked {
                 SettingsCategory::About
             } else {
@@ -5294,7 +5549,7 @@ impl eframe::App for SemberyApp {
         self.tick_auto_recalculate();
         self.tick_autosave();
         self.tick_capture();
-        self.tick_update();
+        self.tick_update(&ctx);
         self.track_window_geometry(&ctx);
         let desired_title = self.window_title();
         if desired_title != self.last_window_title {
@@ -5501,6 +5756,9 @@ fn print_help() {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|argument| argument == "--apply-update") {
+        std::process::exit(update::run_apply_update_cli(&args));
+    }
     if args
         .iter()
         .any(|argument| argument == "--version" || argument == "-V")

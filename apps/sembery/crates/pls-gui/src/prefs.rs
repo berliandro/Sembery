@@ -37,7 +37,8 @@ pub struct Preferences {
     pub autosave: bool,
     pub reopen_last_project: bool,
     pub restore_window: bool,
-    pub check_updates: bool,
+    pub auto_update: bool,
+    pub update_interval_hours: u32,
     pub last_update_check: Option<u64>,
     // Window geometry (stored in OS logical pixels at 100% zoom)
     pub window_size: Option<[f32; 2]>,
@@ -67,7 +68,8 @@ impl Default for Preferences {
             autosave: true,
             reopen_last_project: false,
             restore_window: true,
-            check_updates: true,
+            auto_update: true,
+            update_interval_hours: 24,
             last_update_check: None,
             window_size: None,
             window_position: None,
@@ -78,6 +80,19 @@ impl Default for Preferences {
 
 fn round_step(value: f32, step: f32) -> f32 {
     (value / step).round() * step
+}
+
+pub const UPDATE_INTERVALS: [u32; 6] = [1, 6, 12, 24, 72, 168];
+
+fn sanitize_update_interval(hours: u32) -> u32 {
+    match hours {
+        0..=3 => 1,
+        4..=9 => 6,
+        10..=18 => 12,
+        19..=48 => 24,
+        49..=120 => 72,
+        _ => 168,
+    }
 }
 
 fn sanitize_sound(event: SoundEvent, value: Option<String>) -> Option<String> {
@@ -103,6 +118,7 @@ impl Preferences {
             38..=74 => 50,
             _ => 100,
         };
+        self.update_interval_hours = sanitize_update_interval(self.update_interval_hours);
         self.window_size = self.window_size.and_then(|size| {
             (size[0].is_finite()
                 && size[1].is_finite()
@@ -175,6 +191,16 @@ impl Preferences {
                         object.insert("ui_scale".into(), serde_json::json!(1.0));
                     }
                     object.remove("animations");
+                    // Migrate v1.2/v1.3 `check_updates` to `auto_update`.
+                    if !object.contains_key("auto_update") {
+                        if let Some(legacy) = object
+                            .get("check_updates")
+                            .and_then(|entry| entry.as_bool())
+                        {
+                            object.insert("auto_update".into(), serde_json::Value::Bool(legacy));
+                        }
+                    }
+                    object.remove("check_updates");
                 }
                 match serde_json::from_value::<Self>(value) {
                     Ok(prefs) => prefs.sanitized(),
@@ -291,6 +317,32 @@ mod tests {
         let prefs: Preferences = serde_json::from_value(value).unwrap();
         assert_eq!(prefs.animation_level, AnimationLevel::Off);
         assert_eq!(prefs.theme, ThemeSet::Nightfall);
+    }
+
+    #[test]
+    fn legacy_check_updates_migrates_to_auto_update() {
+        let mut value = serde_json::json!({ "check_updates": false });
+        let object = value.as_object_mut().unwrap();
+        if !object.contains_key("auto_update") {
+            if let Some(legacy) = object
+                .get("check_updates")
+                .and_then(|entry| entry.as_bool())
+            {
+                object.insert("auto_update".into(), serde_json::Value::Bool(legacy));
+            }
+        }
+        object.remove("check_updates");
+        let prefs: Preferences = serde_json::from_value::<Preferences>(value)
+            .unwrap()
+            .sanitized();
+        assert!(!prefs.auto_update);
+        assert_eq!(prefs.update_interval_hours, 24);
+        let prefs = Preferences {
+            update_interval_hours: 500,
+            ..Preferences::default()
+        }
+        .sanitized();
+        assert_eq!(prefs.update_interval_hours, 168);
     }
 
     #[test]

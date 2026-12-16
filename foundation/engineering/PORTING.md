@@ -37,7 +37,23 @@ approximations remain.
   theme transition (`motion.rs`), interface zoom slider with a detached-island
   drag micro-animation (`widgets::zoom_slider`/`ZoomSliderState`,
   `AnimationLevel::zoom_release_seconds`), localization expanded to 526 keys
-  and the `--sound-menu-open` verification flag.
+  and the `--sound-menu-open` verification flag. v1.4.0 additions: in-app
+  self-updater in `update.rs`/`main.rs`/`prefs.rs` (release asset parsing,
+  `UpdateState` machine, auto-update toggle default on with interval
+  1/6/12/24/72/168 h and legacy `check_updates` migration, `stage_async`
+  download via system `curl.exe`, pure-Rust `sha256_hex`/`sha256_file` compared
+  to `SHA256SUMS.txt`, safe `zip` extraction under
+  `%LOCALAPPDATA%\Sembery\updates\v<version>\app`, save-before-restart guard,
+  install-dir writability probe, `apply_update_and_restart` +
+  `spawn_apply_helper` copying the app to `sembery-updater.exe` and spawning
+  `--apply-update --staged <dir> --target <dir> --pid <pid> --version <v>
+  [--project <path>]`; helper entry at top of `main()` waits for the PID,
+  backs up, replaces files via temp + rename with retries/rollback, keeps
+  unrelated user files, cleans staging and relaunches the GUI with the
+  project), localization expanded to 548 keys, the per-user Inno Setup script
+  `apps/sembery/installer/sembery.iss`, release workflow zip + installer +
+  `SHA256SUMS.txt` with pinned Inno Setup 7.1.1 and optional PFX signing hook,
+  and `docs/CODE_SIGNING.md` (SmartScreen/signing guidance).
 
 ## Algorithm mapping
 
@@ -120,9 +136,10 @@ approximations remain.
   default (Settings > Sound toggle); non-Windows no-op; no runtime fetch; no new
   dependencies (still only `lewton 0.10` + `ogg 0.8`).
 - Localization: `i18n.rs` global `tr` lookup, `Lang::{En, Id}` (default English),
-  526 dictionary entries with English fallback (492 in v1.2.0; v1.3.0 adds
-  the Sounds per event section title/description and the 32 sound option
-  labels). Coverage includes shell/chrome,
+  548 dictionary entries with English fallback (492 in v1.2.0; 526 in v1.3.0
+  with the Sounds per event section title/description and 32 sound option
+  labels; v1.4.0 adds 22 entries for Auto-update, interval labels, updater
+  states/buttons and the save guard). Coverage includes shell/chrome,
   settings/dialogs/shortcuts/overview/data/report chrome, Model view/toolbar/
   inspector, Results, Analysis launcher/form labels/descriptions and validation
   errors (`views.rs`, `analysis.rs`, `main.rs`); English fallback remains for
@@ -137,7 +154,11 @@ approximations remain.
   sound selections (validated per event; None preserved; unknown id resets to the
   event default; Reset all restores the default selections), relative `ui_scale`
   (0.75–1.75), `font_scale` (0.8–1.4), high contrast, snap/grid, rows per page,
-  autosave, reopen-last, restore-window, initial update-check state, window size
+  autosave, reopen-last, restore-window, auto-update toggle `auto_update`
+  (default true; legacy `check_updates` migrates in `Preferences::load`) and
+  check interval `update_interval_hours` (values [1, 6, 12, 24, 72, 168],
+  default 24, sanitized to the nearest allowed value by
+  `sanitize_update_interval`; const `UPDATE_INTERVALS`), window size
   (OS logical px at 100% zoom), position and maximized state. Edited in the modal
   Settings window (top-bar Settings button or Ctrl+,) with instant apply and
   auto-save.
@@ -206,15 +227,70 @@ approximations remain.
   an error banner pointing to Settings > About & updates. Settings shows the
   recent log tail, Copy diagnostics (header + last 40 lines), Open log file and
   Open config folder (`explorer /select`, `open`, `xdg-open`).
-- Update check: `update.rs` runs system `curl` on a background thread (no new
-  crate) with `CREATE_NO_WINDOW` on Windows against
-  `https://api.github.com/repos/berliandro/Sembery/releases/latest`
+- Update check and in-app updater: `update.rs` runs system `curl` on a
+  background thread (no new external crate) with `CREATE_NO_WINDOW` on Windows
+  against `https://api.github.com/repos/berliandro/Sembery/releases/latest`
   (`Accept: application/vnd.github+json`, `-A Sembery-UpdateCheck`,
   `--connect-timeout 5`, `--max-time 10`), parses
-  `tag_name`/`html_url`/`published_at` and compares numeric semver (prerelease
-  suffix ignored). Auto-check at startup at most every 24 h when enabled (default
-  true, disabled in screenshot automation), manual Check now, silent auto
-  failures, no telemetry. Requires network access and `curl` on PATH.
+  `tag_name`/`html_url`/`published_at` plus the `assets` array into
+  `UpdateInfo { version, url, published_at, asset_name, zip_url, sums_url }`
+  (Windows zip matched by `sembery-` prefix and `-windows-x86_64.zip` suffix,
+  and `SHA256SUMS.txt`), and compares numeric semver (prerelease suffix
+  ignored). `UpdateState` covers Idle, Checking, UpToDate,
+  Available(UpdateInfo), Downloading(version), Verifying(version),
+  Ready(UpdateInfo, staged_dir), Applying(version), Failed(error); `is_busy()`
+  covers Checking/Downloading/Verifying/Applying. Auto-update (`auto_update`,
+  default on; replaces v1.3 `check_updates`) checks at startup and while running
+  when `last_update_check` is missing or older than `update_interval_hours`
+  (1/6/12/24/72/168 h, default 24; disabled in screenshot automation);
+  last-checked is persisted on UpToDate, Available and check-Failed; manual
+  Check now is disabled while busy or Ready; failures are silent in the
+  background but shown in Settings; no telemetry. `stage_async` downloads
+  `SHA256SUMS.txt` and the zip with system `curl.exe`, verifies pure-Rust
+  SHA-256 (`sha256_hex`/`sha256_file`) case-insensitively against the asset's
+  sums line (mismatch rejected and archive deleted), and extracts safely with
+  the workspace `zip` crate into
+  `%LOCALAPPDATA%\Sembery\updates\v<version>\app` (rejects unsafe paths via
+  `enclosed_name` + only `Normal` components, 350 MB cap, requires both
+  `sembery.exe` and `sembery-gui.exe`, deletes `update.zip`, cleans up on
+  failure). Auto-update ON stages automatically but waits for the user's click
+  on **Restart & update** or the top-bar **Restart for vX** chip; auto-update
+  OFF runs download/verify/stage from **Update & restart** and applies when
+  Ready. `apply_update_and_restart` auto-saves a dirty saved project, blocks
+  restart with "Save the project before restarting to update." when an unsaved
+  new project cannot be saved or a save conflicts, probes the install dir for
+  writability (read-only error suggests the per-user installer), copies the
+  running exe to `updates\sembery-updater.exe` and spawns it with `--apply-update
+  --staged <dir> --target <dir> --pid <pid> --version <v> [--project <path>]`;
+  the helper entry at the top of `main()` waits for the PID to exit (Windows
+  kernel32 `OpenProcess(SYNCHRONIZE)`/`WaitForSingleObject` 30 s/`CloseHandle`
+  + 300 ms grace), backs up target files to `updates/backup-<pid>`, copies
+  staged files to temp `.<name>.sembery-new` then renames over the destination
+  with retries (25 × 120 ms) for file-lock release, rolls back on failure,
+  keeps unrelated user files, removes backup and staged dirs and relaunches
+  `sembery-gui.exe` with optional `--project` (failure shows native
+  `MessageBoxW` on Windows and exits 1). Requires network access, `curl.exe`
+  on PATH and a Release with the named zip asset and `SHA256SUMS.txt`;
+  self-update starts from v1.4.0 onward.
+- Installer and release assets: `apps/sembery/installer/sembery.iss` (Inno Setup
+  7.1.1, compatible with 6.3+) installs per-user to
+  `{localappdata}\Programs\Sembery` with `PrivilegesRequired=lowest` (no
+  admin/UAC), `ArchitecturesAllowed=x64compatible`,
+  `InstallIn64BitMode=x64compatible`, `MinVersion=10.0`, lzma2/max solid,
+  OutputBaseFilename `sembery-v{#AppVersion}-windows-x86_64-setup`, Start Menu
+  group + uninstall shortcuts, optional desktop shortcut (unchecked default),
+  uninstall entry + app icon, and both exes, README, CHANGELOG, licences,
+  `SOUND-CREDITS.md` and the full example project; no file associations.
+  `.github/workflows/release.yml` builds the zip, downloads and SHA-256-verifies
+  the pinned Inno Setup 7.1.1 installer from the official jrsoftware GitHub
+  release, compiles the installer with `/DAppVersion=<tag without v>`, writes
+  `SHA256SUMS.txt` with lower-case hashes for both the zip and the setup exe,
+  and optionally signs both exes and the setup exe with Windows SDK `signtool`
+  (SHA-256 digest, DigiCert RFC 3161 timestamp) when `WINDOWS_PFX_BASE64` /
+  `WINDOWS_PFX_PASSWORD` secrets exist. Unsigned releases show SmartScreen/MOTW
+  prompts until signed and/or reputation builds; see `docs/CODE_SIGNING.md`
+  (current status, secrets setup, EV no longer bypasses SmartScreen since 2024,
+  Store/Azure Artifact Signing/SignPath/OV options).
 - Procedural app icon: `icon.rs` draws a 256×256 RGBA icon with 3× supersampling
   (rounded indigo→teal tile and three-node path glyph) once at startup for
   `ViewportBuilder::with_icon`; no raster files. Release builds use
@@ -231,6 +307,7 @@ approximations remain.
 - Added in v1.0.0/v1.1.0: `calamine 0.40` (Excel/ODS import), `ambers 0.6` + `arrow-array 57` (SPSS .sav/.zsav import), `rust_xlsxwriter 0.106` (Excel report export), `zip 9` (Word .docx export), `rfd 0.15.4` (native file dialogs), `image 0.25` png feature (GUI screenshot verification and graph PNG save), `lewton 0.10` + `ogg 0.8` (pure-Rust Vorbis decode for the bundled CC0 sound clips; `ogg` arrives transitively via `lewton`); sound playback uses the Windows system winmm API directly. The procedural matte texture adds no assets or crates.
 - v1.2.0: no new crates. Window-position validation calls Win32 `EnumDisplayMonitors`, `GetMonitorInfoW` and `GetDpiForSystem` through inline `extern "system"` FFI; the update check invokes system `curl`; the app icon is generated procedurally. `lewton`/`ogg` remain from v1.1 for the bundled sounds.
 - v1.3.0: no new crates. `lewton`/`ogg` remain the only sound dependencies (32 bundled CC0 clips decoded with the same pure-Rust path and Windows winmm playback); the sound dropdown and detached-island zoom slider are procedural egui widgets in `widgets.rs`; no other new assets or crates.
+- v1.4.0: no new external crates. `pls-gui` now also depends on the workspace `zip = "9"` for safe update extraction — already present in the workspace and lockfile for Word `.docx` export (Cargo.lock updated for the dependency edge only). SHA-256 is pure Rust; downloads use system `curl.exe`; the updater helper uses Windows kernel32 FFI for PID wait and `MessageBoxW`; the installer is an Inno Setup script (`installer/sembery.iss`) compiled in CI, not a Rust dependency.
 
 ## Reproducing checks
 
@@ -247,6 +324,8 @@ cargo run -p pls-gui -- --project examples/corporate_reputation/project.json
 #   --ui-scale <0.75-1.75>, --animation-level off|minimal|balanced|dynamic|exaggerated, --settings <category>,
 #   --version, --help; verification/dev: --graph-export, --theme-menu-open, --sound-menu-open,
 #   --flip-preview <theme>:<progress>, --shortcuts
-# pls-gui unit tests: 22 (canvas 2: SVG export, zoom clamp; validation 2; sounds 2: option counts + 32 clip decode; motion 4; prefs 4; diagnostics 2; update 2; icon 1; main geometry 1; widgets zoom 2: detach/pin/reglue + label-press rejection); pls-core 62, pls-io 15, pls-cli reference 1
-# Screenshots: apps/sembery/screenshots/ (v1.3.0 final set, 33 files: 32 refreshed names incl. theme_flip.png non-blocking wave band, settings_sound.png per-event rows, preferences.png zoom slider at rest, plus new settings_sound_menu.png showing None + 8 options; no screenshot of the transient island drag)
+# internal helper entry (not a public flag): --apply-update --staged <dir> --target <dir> --pid <pid> --version <v> [--project <path>]
+# pls-gui unit tests: 28 (canvas 2: SVG export, zoom clamp; diagnostics 2; icon 1; motion 4; prefs 5: incl. legacy check_updates migration; sounds 2: option counts + 32 clip decode; main geometry 1; update 7: version comparison, release JSON with assets, SHA-256 vectors, sums parser, verified extraction/bad hash rejection, local file-URL download/stage, staged-file swap; validation 2; widgets zoom 2: detach/pin/reglue + label-press rejection); pls-core 62, pls-io 15, pls-cli reference 1
+# Screenshots: apps/sembery/screenshots/ (v1.4.0 final set, 33 files: same 33 names as v1.3.0 refreshed incl. settings_about.png with Auto-update checkbox/interval dropdown/Check now, theme_flip.png non-blocking wave band, settings_sound.png per-event rows, settings_sound_menu.png None + 8 options, preferences.png zoom slider at rest; no screenshot of the transient island drag)
+# Localization: 548 entries; installer: apps/sembery/installer/sembery.iss (Inno Setup 7.1.1); signing guidance: docs/CODE_SIGNING.md
 ```

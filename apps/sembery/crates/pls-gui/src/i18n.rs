@@ -827,6 +827,34 @@ pub fn tr(en: &'static str) -> &'static str {
         "Error 7" => "Galat 7",
         "Question 1" => "Tanya 1",
         "Question 2" => "Tanya 2",
+        "Auto-update" => "Pembaruan otomatis",
+        "Checks the public GitHub Releases page. Updates download, are verified with SHA-256 and install into your per-user app folder without admin rights or UAC." => {
+            "Memeriksa halaman GitHub Releases publik. Pembaruan diunduh, diverifikasi dengan SHA-256, dan dipasang ke folder aplikasi per pengguna tanpa hak admin atau UAC."
+        }
+        "Automatically checks in the background, downloads and verifies new versions, and prepares them for a one-click restart. On by default." => {
+            "Memeriksa di latar belakang secara otomatis, mengunduh dan memverifikasi versi baru, lalu menyiapkannya untuk mulai ulang dengan satu klik. Aktif secara bawaan."
+        }
+        "Check for updates" => "Periksa pembaruan",
+        "Every hour" => "Setiap jam",
+        "Every 6 hours" => "Setiap 6 jam",
+        "Every 12 hours" => "Setiap 12 jam",
+        "Every 24 hours" => "Setiap 24 jam",
+        "Every 3 days" => "Setiap 3 hari",
+        "Every 7 days" => "Setiap 7 hari",
+        "Downloading" => "Mengunduh",
+        "Verifying SHA-256 checksum for" => "Memverifikasi checksum SHA-256 untuk",
+        "Update" => "Pembaruan",
+        "is verified and ready to install." => "sudah terverifikasi dan siap dipasang.",
+        "Restart & update" => "Mulai ulang & perbarui",
+        "Restarting to install" => "Memulai ulang untuk memasang",
+        "Update failed:" => "Pembaruan gagal:",
+        "Update & restart" => "Perbarui & mulai ulang",
+        "Restart Sembery to finish updating" => "Mulai ulang Sembery untuk menyelesaikan pembaruan",
+        "Save the project before restarting to update." => {
+            "Simpan proyek sebelum memulai ulang untuk memperbarui."
+        }
+        "Download & install" => "Unduh & pasang",
+        "Retry update" => "Coba perbarui lagi",
         _ => en,
     }
 }

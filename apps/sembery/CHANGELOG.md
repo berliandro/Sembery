@@ -2,6 +2,26 @@
 
 All notable changes to Sembery are recorded here. Versions match the workspace version in `Cargo.toml` and the GitHub Release tag.
 
+## 1.4.0 — 2026-12-16
+
+### In-app updater
+- Release check now parses the latest GitHub Release assets (Windows zip + `SHA256SUMS.txt`) and offers a real per-user self-updater.
+- **Auto-update** toggle in Settings > About & updates (on by default) with a selectable check interval (1 hour, 6/12/24 hours, 3 days, 7 days; stored as `auto_update` and `update_interval_hours`, migrating the old `check_updates` field). Auto-update checks in the background, downloads the new release zip, verifies its SHA-256 against `SHA256SUMS.txt`, safely extracts it into `%LOCALAPPDATA%\Sembery\updates`, and stages it for a one-click restart.
+- With Auto-update off, **Check now** checks manually; **Update & restart** downloads, verifies, stages and restarts in one click with no UAC or confirmation dialogs.
+- Relaunch helper (`--apply-update`, a small copy of the app): waits for the running app to exit, backs up files, atomic-replaces files via temp + rename with rollback on failure, keeps unrelated user files, cleans staging, and relaunches the new version with the current project reopened. Refuses to update when the project has unsaved changes that cannot be saved (existing saved projects are auto-saved first).
+- Install folder writability is checked before restarting; read-only folders show a clear message pointing to the per-user installer.
+- Pure-Rust SHA-256 implementation, safe zip extraction (path traversal rejection, size cap, required executables check), 5 new updater tests covering hash vectors, checksum parsing, verified extraction/checksum mismatch, local file-URL download/stage via curl, and file swap.
+
+### Per-user installer and release assets
+- Added Inno Setup 7 installer script `apps/sembery/installer/sembery.iss`: per-user install to `%LOCALAPPDATA%\Programs\Sembery` with `PrivilegesRequired=lowest` (no UAC), Start Menu shortcut, optional desktop shortcut, uninstall entry, app files, example project, README/CHANGELOG/licences/sound credits.
+- Release workflow now builds and publishes both `sembery-vX.Y.Z-windows-x86_64.zip` and `sembery-vX.Y.Z-windows-x86_64-setup.exe`, plus `SHA256SUMS.txt` covering both assets. Inno Setup 7.1.1 is downloaded from the official jrsoftware release, SHA-256 verified, and installed in the runner.
+- Optional Authenticode signing step in the release workflow: if repository secret `WINDOWS_PFX_BASE64` (and `WINDOWS_PFX_PASSWORD`) is configured, `signtool` signs both executables and the installer with SHA-256 + timestamping before packaging; otherwise signing is skipped with a notice (unsigned release).
+- Added `docs/CODE_SIGNING.md` explaining honestly that an unsigned app/installer will still show SmartScreen warnings, that EV certificates no longer bypass SmartScreen (Microsoft docs, changed 2024), how OV/EV/Azure Artifact Signing/SignPath Foundation/Microsoft Store behave, the Mark-of-the-Web mechanic, and the cleanest next steps.
+
+### Other
+- 22 new localization entries (auto-update, intervals, updater status and buttons); dictionary now 548 entries.
+- `pls-gui` now uses the workspace `zip` crate for safe update extraction. Version 1.4.0.
+
 ## 1.3.0 — 2026-12-16
 
 ### Per-event selectable UI sounds
