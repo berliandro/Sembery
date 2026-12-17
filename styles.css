@@ -15,24 +15,24 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 :root {
-  --canvas: #F6F4FA;
+  --canvas: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-low: #EFECF5;
-  --surface-high: #E7E3F0;
-  --primary: #4A4BD8;
-  --primary-dark: #3738B8;
-  --primary-container: #E2E1FF;
-  --on-primary-container: #1B1B6F;
-  --secondary: #0F766E;
-  --secondary-container: #C9F2EC;
-  --ink: #1B1B23;
-  --text: #1B1B23;
-  --muted: #55535F;
-  --outline: #D9D5E3;
+  --surface-low: #FAF7F6;
+  --surface-high: #F6E5E4;
+  --primary: #C24641;
+  --primary-dark: #A63A36;
+  --primary-container: #F6E5E4;
+  --on-primary-container: #8C302D;
+  --secondary: #C24641;
+  --secondary-container: #F6E5E4;
+  --ink: #221D1C;
+  --text: #221D1C;
+  --muted: #6B5F5D;
+  --outline: #E7DDDC;
   --success: #146C43;
-  --focus: #4A4BD8;
-  --shadow-sm: 0 1px 2px rgba(27, 27, 35, 0.04), 0 8px 22px rgba(27, 27, 35, 0.05);
-  --shadow-md: 0 2px 4px rgba(27, 27, 35, 0.04), 0 18px 44px rgba(27, 27, 35, 0.08);
+  --focus: #C24641;
+  --shadow-sm: 0 1px 2px rgba(34, 29, 28, 0.04), 0 8px 22px rgba(34, 29, 28, 0.05);
+  --shadow-md: 0 2px 4px rgba(34, 29, 28, 0.04), 0 18px 44px rgba(34, 29, 28, 0.08);
   --radius-xl: 28px;
   --radius-lg: 20px;
   --radius-md: 14px;
@@ -126,7 +126,7 @@ button {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(246, 244, 250, 0.92);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid transparent;
@@ -135,7 +135,7 @@ button {
 
 .site-header.scrolled {
   border-bottom-color: var(--outline);
-  box-shadow: 0 6px 22px rgba(27, 27, 35, 0.05);
+  box-shadow: 0 6px 22px rgba(34, 29, 28, 0.05);
 }
 
 .header-inner {
@@ -165,7 +165,7 @@ button {
   border-radius: 12px;
   background: var(--primary);
   color: #fff;
-  box-shadow: 0 6px 16px rgba(27, 27, 35, 0.16);
+  box-shadow: 0 6px 16px rgba(34, 29, 28, 0.16);
 }
 
 .nav {
@@ -246,7 +246,7 @@ button {
 .btn-primary {
   background: var(--primary);
   color: #fff;
-  box-shadow: 0 8px 20px rgba(27, 27, 35, 0.16);
+  box-shadow: 0 8px 20px rgba(34, 29, 28, 0.16);
 }
 
 .btn-primary:hover {
@@ -390,7 +390,7 @@ h3 {
 }
 
 .model-svg .node rect {
-  filter: drop-shadow(0 6px 12px rgba(27, 27, 35, 0.07));
+  filter: drop-shadow(0 6px 12px rgba(34, 29, 28, 0.07));
 }
 
 .visual-meta {
@@ -639,7 +639,7 @@ h3 {
   font-weight: 600;
   font-size: 0.94rem;
   text-decoration: underline;
-  text-decoration-color: rgba(74, 75, 216, 0.4);
+  text-decoration-color: rgba(194, 70, 65, 0.4);
   text-underline-offset: 0.25em;
 }
 
@@ -816,7 +816,7 @@ h3 {
 .contact-panel p {
   max-width: 580px;
   margin: 16px auto 0;
-  color: #ECEBFF;
+  color: #FFF7F6;
   font-size: 1.04rem;
 }
 
@@ -827,7 +827,7 @@ h3 {
 .contact-panel .contact-note {
   margin-top: 18px;
   font-size: 0.86rem;
-  color: #DEDDFF;
+  color: #FFF7F6;
 }
 
 /* Footer */
