@@ -31,6 +31,10 @@ pub struct CanvasView {
     pub zoom: f32,
     /// Last painted canvas rectangle in screen points (used for PNG capture).
     pub last_rect: Option<Rect>,
+    /// Unresisted pan target (clamped boundary) while not dragging.
+    raw_pan: Vec2,
+    /// Spring velocity used to bounce back after rubber-band overscroll.
+    pan_velocity: Vec2,
 }
 
 impl Default for CanvasView {
@@ -39,8 +43,180 @@ impl Default for CanvasView {
             pan: Vec2::ZERO,
             zoom: 1.0,
             last_rect: None,
+            raw_pan: Vec2::ZERO,
+            pan_velocity: Vec2::ZERO,
         }
     }
+}
+
+/// Dynamic logical canvas boundary. The base board holds twelve constructs;
+/// adding more grows the boundary in 30 px-friendly columns/rows, and the
+/// boundary always contains every placed construct with a visible margin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CanvasBounds {
+    pub width: f32,
+    pub height: f32,
+}
+
+impl CanvasBounds {
+    pub fn for_model(constructs: &[ConstructSpec], layout: &BTreeMap<String, [f32; 2]>) -> Self {
+        Self::from_count_and_layout(constructs.len(), layout)
+    }
+
+    pub fn from_count_and_layout(count: usize, layout: &BTreeMap<String, [f32; 2]>) -> Self {
+        let count = count.max(1);
+        let columns = count.div_ceil(3).max(4);
+        let rows = count.div_ceil(4).max(3);
+        let mut width = LOGICAL_WIDTH.max(120.0 + columns as f32 * 195.0);
+        let mut height = LOGICAL_HEIGHT.max(100.0 + rows as f32 * 140.0);
+        for position in layout.values() {
+            width = width.max(position[0] + 100.0);
+            height = height.max(position[1] + 80.0);
+        }
+        Self {
+            width: width.min(6000.0),
+            height: height.min(6000.0),
+        }
+    }
+
+    pub fn clamp_position(&self, position: [f32; 2], snap: bool) -> [f32; 2] {
+        let max_x = (self.width - 85.0).max(85.0);
+        let max_y = (self.height - 55.0).max(55.0);
+        let mut x = position[0].clamp(85.0, max_x);
+        let mut y = position[1].clamp(55.0, max_y);
+        if snap {
+            x = (x / 30.0).round() * 30.0;
+            y = (y / 30.0).round() * 30.0;
+            x = x.clamp(85.0, max_x);
+            y = y.clamp(55.0, max_y);
+        }
+        [x, y]
+    }
+}
+
+#[derive(Clone)]
+struct NodeDragState {
+    pointer_start: Pos2,
+    origins: Vec<(String, [f32; 2])>,
+}
+
+#[derive(Clone, Default)]
+struct CanvasVisualState {
+    positions: BTreeMap<String, [f32; 2]>,
+    velocities: BTreeMap<String, [f32; 2]>,
+    last_time: f64,
+}
+
+#[derive(Clone, Copy, Default)]
+struct PanOverscrollState {
+    active: bool,
+    raw_pan: Vec2,
+}
+
+#[derive(Clone, Copy)]
+struct PanLimits {
+    min: Vec2,
+    max: Vec2,
+}
+
+fn pan_limits(canvas_rect: Rect, scale: f32, bounds: CanvasBounds) -> PanLimits {
+    let logical_center = Vec2::new(LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5);
+    let base_origin = canvas_rect.center() - logical_center * scale;
+    let axis_limits = |origin: f32, world: f32, canvas_min: f32, canvas_max: f32| -> (f32, f32) {
+        let canvas_size = canvas_max - canvas_min;
+        if world > canvas_size + 0.01 {
+            (
+                (canvas_max - (origin + world)).min(0.0),
+                (canvas_min - origin).max(0.0),
+            )
+        } else {
+            (0.0, 0.0)
+        }
+    };
+    let (min_x, max_x) = axis_limits(
+        base_origin.x,
+        bounds.width * scale,
+        canvas_rect.left(),
+        canvas_rect.right(),
+    );
+    let (min_y, max_y) = axis_limits(
+        base_origin.y,
+        bounds.height * scale,
+        canvas_rect.top(),
+        canvas_rect.bottom(),
+    );
+    PanLimits {
+        min: Vec2::new(min_x, min_y),
+        max: Vec2::new(max_x, max_y),
+    }
+}
+
+/// iOS-style rubber-band resistance: movement keeps responding while the
+/// excess past the edge grows, but each further pull moves less (asymptotic
+/// lag) until release springs the view back to the boundary.
+fn rubber_band_axis(value: f32, min: f32, max: f32, dimension: f32) -> f32 {
+    let c = 0.55_f32;
+    let d = (dimension * 0.55).max(48.0);
+    if value < min {
+        let excess = min - value;
+        min - (1.0 - 1.0 / (excess * c / d + 1.0)) * d
+    } else if value > max {
+        let excess = value - max;
+        max + (1.0 - 1.0 / (excess * c / d + 1.0)) * d
+    } else {
+        value
+    }
+}
+
+fn rubber_band_pan(raw: Vec2, limits: PanLimits, canvas_rect: Rect) -> Vec2 {
+    Vec2::new(
+        rubber_band_axis(raw.x, limits.min.x, limits.max.x, canvas_rect.width()),
+        rubber_band_axis(raw.y, limits.min.y, limits.max.y, canvas_rect.height()),
+    )
+}
+
+/// Semi-implicit damped spring step on one axis. Returns true while still
+/// moving toward the target. Sub-steps keep it stable on slow frames.
+fn spring_axis(
+    value: &mut f32,
+    velocity: &mut f32,
+    target: f32,
+    dt: f32,
+    omega: f32,
+    damping_ratio: f32,
+) -> bool {
+    if dt <= 0.00001 {
+        return (*value - target).abs() > 0.04 || velocity.abs() > 0.6;
+    }
+    let steps = ((dt / (1.0 / 240.0)).ceil() as usize).clamp(1, 8);
+    let h = dt / steps as f32;
+    let stiffness = omega * omega;
+    let damping = 2.0 * damping_ratio * omega;
+    for _ in 0..steps {
+        let accel = (target - *value) * stiffness - *velocity * damping;
+        *velocity += accel * h;
+        *value += *velocity * h;
+    }
+    if (*value - target).abs() < 0.04 && velocity.abs() < 0.6 {
+        *value = target;
+        *velocity = 0.0;
+        false
+    } else {
+        true
+    }
+}
+
+fn spring_vec2(value: &mut Vec2, velocity: &mut Vec2, target: Vec2, dt: f32) -> bool {
+    let mut x = value.x;
+    let mut y = value.y;
+    let mut vx = velocity.x;
+    let mut vy = velocity.y;
+    // Boundary bounce: slightly under-damped so the return feels springy but calm.
+    let moving_x = spring_axis(&mut x, &mut vx, target.x, dt, 23.0, 0.82);
+    let moving_y = spring_axis(&mut y, &mut vy, target.y, dt, 23.0, 0.82);
+    *value = Vec2::new(x, y);
+    *velocity = Vec2::new(vx, vy);
+    moving_x || moving_y
 }
 
 impl CanvasView {
@@ -247,6 +423,91 @@ fn draw_tooltip(
     }
 }
 
+/// Updates the painted positions of constructs. With snap-to-grid and motion
+/// enabled, logical positions jump in 30 px steps while painted positions chase
+/// them through a fast, slightly under-damped spring (a subtle magnetic snap).
+/// With motion off (or snap off) positions track the layout exactly.
+fn update_visual_positions(
+    ui: &Ui,
+    constructs: &[ConstructSpec],
+    layout: &BTreeMap<String, [f32; 2]>,
+    snap_to_grid: bool,
+) -> BTreeMap<String, [f32; 2]> {
+    let id = ui.make_persistent_id("canvas_visual_state");
+    let now = ui.input(|input| input.time);
+    let mut state: CanvasVisualState = ui
+        .memory(|memory| memory.data.get_temp(id))
+        .unwrap_or_default();
+    let active = snap_to_grid && crate::motion::active();
+    let dt = if state.last_time > 0.0 {
+        (now - state.last_time).clamp(0.0, 0.05) as f32
+    } else {
+        0.0
+    };
+    state.last_time = now;
+    state
+        .positions
+        .retain(|name, _| constructs.iter().any(|construct| &construct.name == name));
+    state
+        .velocities
+        .retain(|name, _| constructs.iter().any(|construct| &construct.name == name));
+    let speed = if active {
+        crate::motion::speed().clamp(0.5, 1.5)
+    } else {
+        1.0
+    };
+    let omega = 38.0 * speed;
+    let damping = 0.84;
+    let mut animating = false;
+    for construct in constructs {
+        let target = layout
+            .get(&construct.name)
+            .copied()
+            .unwrap_or([LOGICAL_WIDTH / 2.0, LOGICAL_HEIGHT / 2.0]);
+        if !active || !state.positions.contains_key(&construct.name) {
+            state.positions.insert(construct.name.clone(), target);
+            state.velocities.insert(construct.name.clone(), [0.0, 0.0]);
+            continue;
+        }
+        let current = state.positions[&construct.name];
+        let velocity = state
+            .velocities
+            .get(&construct.name)
+            .copied()
+            .unwrap_or([0.0, 0.0]);
+        let distance = ((target[0] - current[0]).powi(2) + (target[1] - current[1]).powi(2)).sqrt();
+        if distance > 280.0 {
+            state.positions.insert(construct.name.clone(), target);
+            state.velocities.insert(construct.name.clone(), [0.0, 0.0]);
+            continue;
+        }
+        let mut x = current[0];
+        let mut y = current[1];
+        let mut vx = velocity[0];
+        let mut vy = velocity[1];
+        let moving_x = spring_axis(&mut x, &mut vx, target[0], dt, omega, damping);
+        let moving_y = spring_axis(&mut y, &mut vy, target[1], dt, omega, damping);
+        if !moving_x {
+            x = target[0];
+            vx = 0.0;
+        }
+        if !moving_y {
+            y = target[1];
+            vy = 0.0;
+        }
+        state.positions.insert(construct.name.clone(), [x, y]);
+        state.velocities.insert(construct.name.clone(), [vx, vy]);
+        if moving_x || moving_y {
+            animating = true;
+        }
+    }
+    if animating {
+        ui.ctx().request_repaint();
+    }
+    ui.memory_mut(|memory| memory.data.insert_temp(id, state.clone()));
+    state.positions
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut Ui,
@@ -331,7 +592,11 @@ pub fn show(
             input.pointer.delta(),
         )
     });
-    let hovered = pointer.is_some_and(|pos| canvas_rect.contains(pos));
+    // Hover only counts when the canvas layer is actually on top at the
+    // pointer: a modal backdrop or an open popup above the canvas must never
+    // leave the grab/move cursor stuck or let canvas gestures run underneath.
+    let hovered = pointer.is_some_and(|pos| canvas_rect.contains(pos))
+        && ui.rect_contains_pointer(canvas_rect);
     let alt_drag_id = ui.make_persistent_id("canvas_alt_drag");
     let box_select_id = ui.make_persistent_id("canvas_box_start");
     let pan_gesture_id = ui.make_persistent_id("canvas_pan_gesture");
@@ -348,6 +613,8 @@ pub fn show(
             let scroll = ui.input(|input| input.smooth_scroll_delta.y);
             if scroll.abs() > 0.05 {
                 view.zoom_at(pointer, canvas_rect, base_scale, (scroll * 0.0018).exp());
+                view.raw_pan = view.pan;
+                view.pan_velocity = Vec2::ZERO;
             }
         }
     }
@@ -379,23 +646,71 @@ pub fn show(
         && !box_drag_gesture
         && alt_drag_state.is_none();
     let panning = manual_panning || background_pan;
-    if manual_panning {
-        view.pan += pointer_delta;
-        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-    } else if background_pan {
-        view.pan += response.drag_delta();
-        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-    }
-
     let scale = base_scale * view.zoom;
+    let bounds = CanvasBounds::for_model(constructs, layout);
+    let limits = pan_limits(canvas_rect, scale, bounds);
+    let pan_state_id = ui.make_persistent_id("canvas_pan_overscroll");
+    let mut pan_state: PanOverscrollState = ui
+        .memory(|memory| memory.data.get_temp(pan_state_id))
+        .unwrap_or_default();
+    let dt = ui.input(|input| input.stable_dt).clamp(0.0, 0.05);
+    if panning {
+        if !pan_state.active {
+            pan_state.active = true;
+            pan_state.raw_pan = view.raw_pan;
+            view.pan_velocity = Vec2::ZERO;
+        }
+        let delta = if manual_panning {
+            pointer_delta
+        } else {
+            response.drag_delta()
+        };
+        pan_state.raw_pan += delta;
+        view.raw_pan = pan_state.raw_pan;
+        view.pan = rubber_band_pan(pan_state.raw_pan, limits, canvas_rect);
+        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+    } else {
+        if pan_state.active {
+            pan_state.active = false;
+            let target = Vec2::new(
+                pan_state.raw_pan.x.clamp(limits.min.x, limits.max.x),
+                pan_state.raw_pan.y.clamp(limits.min.y, limits.max.y),
+            );
+            pan_state.raw_pan = target;
+            view.raw_pan = target;
+            if !crate::motion::active() {
+                view.pan = target;
+                view.pan_velocity = Vec2::ZERO;
+            }
+        }
+        let target = Vec2::new(
+            view.raw_pan.x.clamp(limits.min.x, limits.max.x),
+            view.raw_pan.y.clamp(limits.min.y, limits.max.y),
+        );
+        view.raw_pan = target;
+        if crate::motion::active() {
+            let moving = spring_vec2(&mut view.pan, &mut view.pan_velocity, target, dt);
+            if moving {
+                ui.ctx().request_repaint();
+            } else {
+                view.pan = target;
+                view.pan_velocity = Vec2::ZERO;
+            }
+        } else {
+            view.pan = target;
+            view.pan_velocity = Vec2::ZERO;
+        }
+    }
+    ui.memory_mut(|memory| memory.data.insert_temp(pan_state_id, pan_state));
+
     let logical_center = Vec2::new(LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5);
     let origin = canvas_rect.center() - logical_center * scale + view.pan;
     let to_screen = |pos: [f32; 2]| -> Pos2 { origin + Vec2::new(pos[0] * scale, pos[1] * scale) };
     let to_logical = |pos: Pos2| -> [f32; 2] {
         let relative = (pos - origin) / scale;
         [
-            relative.x.clamp(85.0, LOGICAL_WIDTH - 85.0),
-            relative.y.clamp(55.0, LOGICAL_HEIGHT - 55.0),
+            relative.x.clamp(85.0, (bounds.width - 85.0).max(85.0)),
+            relative.y.clamp(55.0, (bounds.height - 55.0).max(55.0)),
         ]
     };
     let screen_half = Vec2::new(NODE_WIDTH * 0.5 * scale, NODE_HEIGHT * 0.5 * scale);
@@ -463,13 +778,21 @@ pub fn show(
             layout.insert(construct.name.clone(), position);
         }
     }
+    let bounds = CanvasBounds::for_model(constructs, layout);
 
+    // Interaction centers use the last painted (spring-animated) positions.
+    let visual_state_id = ui.make_persistent_id("canvas_visual_state");
+    let stored_visual: CanvasVisualState = ui
+        .memory(|memory| memory.data.get_temp(visual_state_id))
+        .unwrap_or_default();
     let centers: Vec<Pos2> = constructs
         .iter()
         .map(|construct| {
-            let position = layout
+            let position = stored_visual
+                .positions
                 .get(&construct.name)
                 .copied()
+                .or_else(|| layout.get(&construct.name).copied())
                 .unwrap_or([LOGICAL_WIDTH / 2.0, LOGICAL_HEIGHT / 2.0]);
             to_screen(position)
         })
@@ -477,11 +800,13 @@ pub fn show(
     let index_of = |name: &str| constructs.iter().position(|c| c.name == name);
 
     let mut hovered_node: Option<usize> = None;
-    if let Some(pointer) = pointer {
-        for (index, center) in centers.iter().enumerate() {
-            let rect = Rect::from_center_size(*center, screen_half * 2.0);
-            if rect.contains(pointer) {
-                hovered_node = Some(index);
+    if hovered {
+        if let Some(pointer) = pointer {
+            for (index, center) in centers.iter().enumerate() {
+                let rect = Rect::from_center_size(*center, screen_half * 2.0);
+                if rect.contains(pointer) {
+                    hovered_node = Some(index);
+                }
             }
         }
     }
@@ -489,17 +814,19 @@ pub fn show(
     // Hover detection for paths.
     let mut hovered_path: Option<usize> = None;
     let mut hovered_path_distance = f32::INFINITY;
-    if let Some(pointer) = pointer {
-        for (path_index, path) in paths.iter().enumerate() {
-            let (Some(from), Some(to)) = (index_of(&path.from), index_of(&path.to)) else {
-                continue;
-            };
-            let start = edge_point(centers[from], screen_half, centers[to]);
-            let end = edge_point(centers[to], screen_half, centers[from]);
-            let distance = distance_to_segment(pointer, start, end);
-            if distance < 10.0 && distance < hovered_path_distance {
-                hovered_path_distance = distance;
-                hovered_path = Some(path_index);
+    if hovered {
+        if let Some(pointer) = pointer {
+            for (path_index, path) in paths.iter().enumerate() {
+                let (Some(from), Some(to)) = (index_of(&path.from), index_of(&path.to)) else {
+                    continue;
+                };
+                let start = edge_point(centers[from], screen_half, centers[to]);
+                let end = edge_point(centers[to], screen_half, centers[from]);
+                let distance = distance_to_segment(pointer, start, end);
+                if distance < 10.0 && distance < hovered_path_distance {
+                    hovered_path_distance = distance;
+                    hovered_path = Some(path_index);
+                }
             }
         }
     }
@@ -703,6 +1030,9 @@ pub fn show(
 
     // Node interactions (registered on top of the background).
     let mut drag_updates: Vec<(String, [f32; 2])> = Vec::new();
+    let drag_state_id = ui.make_persistent_id("canvas_node_drag");
+    let mut drag_state: Option<NodeDragState> =
+        ui.memory(|memory| memory.data.get_temp(drag_state_id));
     for (index, construct) in constructs.iter().enumerate() {
         let rect = Rect::from_center_size(centers[index], screen_half * 2.0);
         let node_id = ui.make_persistent_id(("canvas_node", &construct.name));
@@ -810,9 +1140,10 @@ pub fn show(
             });
         }
         if node_response.drag_started_by(PointerButton::Primary) && !panning {
+            let press_origin = ui.input(|input| input.pointer.press_origin());
             if alt_down && !add_path_mode && alt_drag_state.is_none() {
-                let start = node_response
-                    .interact_pointer_pos()
+                let start = press_origin
+                    .or_else(|| node_response.interact_pointer_pos())
                     .or(pointer)
                     .unwrap_or(centers[index]);
                 alt_drag_state = Some(AltDragState {
@@ -825,37 +1156,35 @@ pub fn show(
                 if !selected_set.contains(&construct.name) && !add_path_mode {
                     actions.push(CanvasAction::SelectConstruct(construct.name.clone(), false));
                 }
-            }
-        }
-        if node_response.dragged_by(PointerButton::Primary)
-            && !panning
-            && alt_drag_state.is_none()
-            && !alt_down
-        {
-            let delta = node_response.drag_delta() / scale;
-            let moving: Vec<String> =
-                if selected_set.contains(&construct.name) && selected_set.len() > 1 {
-                    selected_set.to_vec()
-                } else {
-                    vec![construct.name.clone()]
-                };
-            for name in moving {
-                let mut position = layout
-                    .get(&name)
-                    .copied()
-                    .unwrap_or([LOGICAL_WIDTH / 2.0, LOGICAL_HEIGHT / 2.0]);
-                position[0] = (position[0] + delta.x).clamp(85.0, LOGICAL_WIDTH - 85.0);
-                position[1] = (position[1] + delta.y).clamp(55.0, LOGICAL_HEIGHT - 55.0);
-                if snap_to_grid {
-                    position[0] =
-                        ((position[0] / 30.0).round() * 30.0).clamp(85.0, LOGICAL_WIDTH - 85.0);
-                    position[1] =
-                        ((position[1] / 30.0).round() * 30.0).clamp(55.0, LOGICAL_HEIGHT - 55.0);
+                if drag_state.is_none() {
+                    let start = press_origin
+                        .or_else(|| node_response.interact_pointer_pos())
+                        .or(pointer)
+                        .unwrap_or(centers[index]);
+                    let moving = if selected_set.contains(&construct.name) && selected_set.len() > 1
+                    {
+                        selected_set.to_vec()
+                    } else {
+                        vec![construct.name.clone()]
+                    };
+                    let origins = moving
+                        .into_iter()
+                        .map(|name| {
+                            let origin = stored_visual
+                                .positions
+                                .get(&name)
+                                .copied()
+                                .or_else(|| layout.get(&name).copied())
+                                .unwrap_or([LOGICAL_WIDTH / 2.0, LOGICAL_HEIGHT / 2.0]);
+                            (name, origin)
+                        })
+                        .collect();
+                    drag_state = Some(NodeDragState {
+                        pointer_start: start,
+                        origins,
+                    });
                 }
-                layout.insert(name.clone(), position);
-                drag_updates.push((name, position));
             }
-            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         }
         if node_response.double_clicked()
             && !panning
@@ -876,6 +1205,36 @@ pub fn show(
                 ));
             }
         }
+    }
+
+    // Apply node drags from the pointer's total displacement since the drag
+    // started (never by accumulating already-snapped positions). This keeps
+    // the construct glued to the pointer with snap-to-grid on: 30 px snapping
+    // changes the target, while the origin + raw pointer delta stays exact.
+    if let Some(drag) = drag_state.as_ref() {
+        let still_down = ui.input(|input| input.pointer.primary_down());
+        let current = ui
+            .ctx()
+            .pointer_interact_pos()
+            .or(pointer)
+            .unwrap_or(drag.pointer_start);
+        let delta = (current - drag.pointer_start) / scale;
+        for (name, origin) in &drag.origins {
+            let position =
+                bounds.clamp_position([origin[0] + delta.x, origin[1] + delta.y], snap_to_grid);
+            layout.insert(name.clone(), position);
+            drag_updates.push((name.clone(), position));
+        }
+        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+        if still_down {
+            ui.memory_mut(|memory| {
+                memory.data.insert_temp(drag_state_id, drag.clone());
+            });
+        } else {
+            ui.memory_mut(|memory| memory.data.remove::<NodeDragState>(drag_state_id));
+        }
+    } else if !ui.input(|input| input.pointer.primary_down()) {
+        ui.memory_mut(|memory| memory.data.remove::<NodeDragState>(drag_state_id));
     }
     for (name, position) in drag_updates {
         actions.push(CanvasAction::Move(name, position));
@@ -907,13 +1266,16 @@ pub fn show(
         ui.memory_mut(|memory| memory.data.remove::<AltDragState>(alt_drag_id));
     }
 
-    // Recompute centers after drag updates for painting.
+    // Update and paint with the spring-smoothed visual positions (or exact
+    // layout positions when snap animation is off).
+    let visual_positions = update_visual_positions(ui, constructs, layout, snap_to_grid);
     let centers: Vec<Pos2> = constructs
         .iter()
         .map(|construct| {
-            let position = layout
+            let position = visual_positions
                 .get(&construct.name)
                 .copied()
+                .or_else(|| layout.get(&construct.name).copied())
                 .unwrap_or([LOGICAL_WIDTH / 2.0, LOGICAL_HEIGHT / 2.0]);
             to_screen(position)
         })
@@ -1286,10 +1648,13 @@ pub fn show(
                 .get(&construct.name)
                 .copied()
                 .unwrap_or([LOGICAL_WIDTH / 2.0, LOGICAL_HEIGHT / 2.0]);
-            let target = [
-                (base[0] + drag.delta_logical[0]).clamp(85.0, LOGICAL_WIDTH - 85.0),
-                (base[1] + drag.delta_logical[1]).clamp(55.0, LOGICAL_HEIGHT - 55.0),
-            ];
+            let target = bounds.clamp_position(
+                [
+                    base[0] + drag.delta_logical[0],
+                    base[1] + drag.delta_logical[1],
+                ],
+                false,
+            );
             let center = to_screen(target);
             let rect = Rect::from_center_size(center, screen_half * 2.0);
             painter.rect_filled(
@@ -1367,14 +1732,14 @@ pub fn export_svg(
     let mut svg = String::new();
     svg.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     svg.push_str("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"960\" height=\"600\" viewBox=\"0 0 960 600\">\n");
-    svg.push_str("<defs><marker id=\"arrow\" markerWidth=\"10\" markerHeight=\"10\" refX=\"8\" refY=\"3\" orient=\"auto\"><path d=\"M0,0 L8,3 L0,6 z\" fill=\"#5E5C6B\"/></marker></defs>\n");
-    svg.push_str("<rect width=\"960\" height=\"600\" fill=\"#F6F4FA\"/>\n");
-    svg.push_str("<rect x=\"16\" y=\"16\" width=\"928\" height=\"568\" rx=\"20\" fill=\"#FFFFFF\" stroke=\"#D9D5E3\"/>\n");
+    svg.push_str("<defs><marker id=\"arrow\" markerWidth=\"10\" markerHeight=\"10\" refX=\"8\" refY=\"3\" orient=\"auto\"><path d=\"M0,0 L8,3 L0,6 z\" fill=\"#6B5F5D\"/></marker></defs>\n");
+    svg.push_str("<rect width=\"960\" height=\"600\" fill=\"#FAF7F6\"/>\n");
+    svg.push_str("<rect x=\"16\" y=\"16\" width=\"928\" height=\"568\" rx=\"20\" fill=\"#FFFFFF\" stroke=\"#E7DDDC\"/>\n");
     svg.push_str(&format!(
-        "<text x=\"40\" y=\"52\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"20\" font-weight=\"600\" fill=\"#1B1B23\">{}</text>\n",
+        "<text x=\"40\" y=\"52\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"20\" font-weight=\"600\" fill=\"#221D1C\">{}</text>\n",
         xml_escape(project_name)
     ));
-    svg.push_str("<text x=\"40\" y=\"74\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"12\" fill=\"#5E5C6B\">Path model exported from Sembery</text>\n");
+    svg.push_str("<text x=\"40\" y=\"74\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"12\" fill=\"#6B5F5D\">Path model exported from Sembery</text>\n");
     for path in paths {
         let (Some(from), Some(to)) = (positions.get(&path.from), positions.get(&path.to)) else {
             continue;
@@ -1384,7 +1749,7 @@ pub fn export_svg(
         let start = edge_point(a, half, b);
         let end = edge_point(b, half, a);
         svg.push_str(&format!(
-            "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"#5E5C6B\" stroke-width=\"2\" marker-end=\"url(#arrow)\"/>\n",
+            "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"#6B5F5D\" stroke-width=\"2\" marker-end=\"url(#arrow)\"/>\n",
             start.x, start.y, end.x - 1.0, end.y
         ));
         if let Some(result) = result {
@@ -1401,12 +1766,12 @@ pub fn export_svg(
                 let value = result.path_matrix[from_index][to_index];
                 let mid = start + (end - start) * 0.5;
                 svg.push_str(&format!(
-                    "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"56\" height=\"22\" rx=\"9\" fill=\"#FFFFFF\" stroke=\"#D9D5E3\"/>\n",
+                    "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"56\" height=\"22\" rx=\"9\" fill=\"#FFFFFF\" stroke=\"#E9CBC9\"/>\n",
                     mid.x - 28.0,
                     mid.y - 11.0
                 ));
                 svg.push_str(&format!(
-                    "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" font-family=\"Consolas, monospace\" font-size=\"12\" fill=\"#1B1B23\">{:.3}</text>\n",
+                    "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" font-family=\"Consolas, monospace\" font-size=\"12\" fill=\"#221D1C\">{:.3}</text>\n",
                     mid.x,
                     mid.y + 4.0,
                     value
@@ -1428,11 +1793,11 @@ pub fn export_svg(
             Some(result.r2[index])
         });
         svg.push_str(&format!(
-            "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{:.0}\" height=\"{:.0}\" rx=\"16\" fill=\"#FFFFFF\" stroke=\"#4A4BD8\" stroke-width=\"1.8\"/>\n",
+            "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{:.0}\" height=\"{:.0}\" rx=\"16\" fill=\"#FFFFFF\" stroke=\"#C24641\" stroke-width=\"1.8\"/>\n",
             NODE_WIDTH, NODE_HEIGHT
         ));
         svg.push_str(&format!(
-            "<text x=\"{:.1}\" y=\"{:.1}\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"14\" font-weight=\"600\" fill=\"#1B1B23\">{}</text>\n",
+            "<text x=\"{:.1}\" y=\"{:.1}\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"14\" font-weight=\"600\" fill=\"#221D1C\">{}</text>\n",
             x + 14.0,
             y + 25.0,
             xml_escape(&construct.name)
@@ -1442,7 +1807,7 @@ pub fn export_svg(
             Mode::B => "Formative",
         };
         svg.push_str(&format!(
-            "<text x=\"{:.1}\" y=\"{:.1}\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"11\" fill=\"#5E5C6B\">{} {}</text>\n",
+            "<text x=\"{:.1}\" y=\"{:.1}\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"11\" fill=\"#6B5F5D\">{} {}</text>\n",
             x + 14.0,
             y + 44.0,
             match r2 {
@@ -1453,12 +1818,12 @@ pub fn export_svg(
         ));
         if let Some(r2) = r2 {
             svg.push_str(&format!(
-                "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"56\" height=\"17\" rx=\"7\" fill=\"#E2E1FF\"/>\n",
+                "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"56\" height=\"17\" rx=\"7\" fill=\"#F6E5E4\"/>\n",
                 x + NODE_WIDTH - 68.0,
                 y + NODE_HEIGHT - 23.0
             ));
             svg.push_str(&format!(
-                "<text x=\"{:.1}\" y=\"{:.1}\" font-family=\"Consolas, monospace\" font-size=\"10.5\" fill=\"#1B1B6F\">R² {:.2}</text>\n",
+                "<text x=\"{:.1}\" y=\"{:.1}\" font-family=\"Consolas, monospace\" font-size=\"10.5\" fill=\"#221D1C\">R² {:.2}</text>\n",
                 x + NODE_WIDTH - 63.0,
                 y + NODE_HEIGHT - 11.0,
                 r2
@@ -1466,7 +1831,7 @@ pub fn export_svg(
         }
         if !construct.indicators.is_empty() {
             svg.push_str(&format!(
-                "<text x=\"{:.1}\" y=\"{:.1}\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"10.5\" fill=\"#5E5C6B\">{}</text>\n",
+                "<text x=\"{:.1}\" y=\"{:.1}\" font-family=\"Segoe UI, Arial, sans-serif\" font-size=\"10.5\" fill=\"#6B5F5D\">{}</text>\n",
                 x,
                 y + NODE_HEIGHT + 18.0,
                 xml_escape(&construct.indicators.join(" · "))
@@ -1524,5 +1889,99 @@ mod tests {
         view.fit();
         assert_eq!(view.zoom, 1.0);
         assert_eq!(view.pan, Vec2::ZERO);
+    }
+
+    #[test]
+    fn canvas_bounds_grow_with_constructs_and_keep_layout_inside() {
+        let empty = BTreeMap::new();
+        let base = CanvasBounds::from_count_and_layout(6, &empty);
+        assert_eq!(base.width, LOGICAL_WIDTH);
+        assert_eq!(base.height, LOGICAL_HEIGHT);
+        let larger = CanvasBounds::from_count_and_layout(13, &empty);
+        assert!(larger.width > LOGICAL_WIDTH);
+        assert!(larger.height > LOGICAL_HEIGHT);
+        let mut layout = BTreeMap::new();
+        layout.insert("far".to_string(), [1400.0, 900.0]);
+        let fitted = CanvasBounds::from_count_and_layout(2, &layout);
+        assert!(fitted.width >= 1500.0);
+        assert!(fitted.height >= 980.0);
+        // Snapping happens inside the dynamic boundary limits.
+        let clamped = fitted.clamp_position([1400.0, 900.0], true);
+        assert!(clamped[0] % 30.0 == 0.0);
+        assert!(clamped[1] % 30.0 == 0.0);
+        assert!(clamped[0] <= fitted.width - 85.0);
+    }
+
+    #[test]
+    fn rubber_band_lags_incrementally_and_returns_value_inside_bounds() {
+        assert_eq!(rubber_band_axis(50.0, 0.0, 100.0, 400.0), 50.0);
+        let moved = |excess: f32| -rubber_band_axis(-excess, 0.0, 100.0, 400.0);
+        let moved_10 = moved(10.0);
+        let early_step = moved(20.0) - moved(10.0);
+        let late_step = moved(120.0) - moved(110.0);
+        assert!(moved_10 > 0.0);
+        assert!(moved_10 < 10.0);
+        assert!(
+            late_step < early_step,
+            "further pulling must move less: {early_step} vs {late_step}"
+        );
+        assert!(moved(5000.0) < 400.0, "overscroll is asymptotic");
+    }
+
+    #[test]
+    fn spring_axis_moves_smoothly_and_settles() {
+        let mut value = 0.0;
+        let mut velocity = 0.0;
+        assert!(spring_axis(
+            &mut value,
+            &mut velocity,
+            30.0,
+            1.0 / 60.0,
+            38.0,
+            0.84
+        ));
+        assert!(
+            value > 0.0 && value < 30.0,
+            "first frame moves toward target"
+        );
+        let mut moving = true;
+        for _ in 0..120 {
+            moving = spring_axis(&mut value, &mut velocity, 30.0, 1.0 / 60.0, 38.0, 0.84);
+            if !moving {
+                break;
+            }
+        }
+        assert!(!moving);
+        assert!((value - 30.0).abs() < 0.001);
+        assert_eq!(velocity, 0.0);
+
+        // Zero delta-time never integrates stale motion.
+        let mut x = 5.0;
+        let mut v = 0.0;
+        let _ = spring_axis(&mut x, &mut v, 30.0, 0.0, 38.0, 0.84);
+        assert_eq!(x, 5.0);
+        assert_eq!(v, 0.0);
+    }
+
+    #[test]
+    fn pan_limits_keep_base_centered_and_allow_scrolling_expanded_boundary() {
+        let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 700.0));
+        let scale = (rect.width() / LOGICAL_WIDTH)
+            .min(rect.height() / LOGICAL_HEIGHT)
+            .clamp(0.5, 1.15);
+        let base = CanvasBounds {
+            width: LOGICAL_WIDTH,
+            height: LOGICAL_HEIGHT,
+        };
+        let limits = pan_limits(rect, scale, base);
+        assert_eq!(limits.min, Vec2::ZERO);
+        assert_eq!(limits.max, Vec2::ZERO);
+        let expanded = CanvasBounds::from_count_and_layout(13, &BTreeMap::new());
+        let limits = pan_limits(rect, scale, expanded);
+        assert!(limits.min.x < 0.0 || limits.min.y < 0.0);
+        assert!(limits.max.x >= 0.0 && limits.max.y >= 0.0);
+        let over = rubber_band_pan(Vec2::new(-2000.0, -2000.0), limits, rect);
+        assert!(over.x >= limits.min.x - rect.width() * 0.6);
+        assert!(over.y >= limits.min.y - rect.height() * 0.6);
     }
 }

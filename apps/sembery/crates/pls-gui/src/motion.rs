@@ -405,7 +405,11 @@ impl ThemeTransitionMeshes {
                             let distance = ((1.0 - nx) * 0.62 + ny * 0.38).clamp(0.0, 1.0);
                             let hash = tile_hash(col * 2 + triangle_index, row);
                             let jitter = ((hash % 100) as f32 / 100.0 - 0.5) * 0.025;
-                            let start = (distance * stagger_span + jitter).max(0.0);
+                            // Clamp the jittered start so every triangle starts
+                            // before the flip window and therefore finishes by
+                            // progress 1.0 (no late dark slivers under a light
+                            // theme at the end of the transition).
+                            let start = (distance * stagger_span + jitter).clamp(0.0, stagger_span);
                             let local = (progress - start) / flip_span;
                             if local <= 0.0 {
                                 // Not started: the old-UI base quad shows through.
@@ -418,7 +422,7 @@ impl ThemeTransitionMeshes {
                             }
                             let edge = (1.0 - 2.0 * local).abs();
                             let scale_y = edge.max(0.045);
-                            let shade = 0.80 + 0.20 * edge;
+                            let shade = 0.90 + 0.10 * edge;
                             // Front face = outgoing UI slice while turning away;
                             // back face = incoming UI slice while turning in.
                             if local < 0.5 {
@@ -430,6 +434,12 @@ impl ThemeTransitionMeshes {
                                     shade,
                                 );
                             } else {
+                                // Once a tile turns onto its incoming side, lay
+                                // the full new-UI slice first so the outgoing
+                                // (often dark) base texture can never peek around
+                                // the compressed back face as a dark outline or
+                                // seam. The compressed face then fades in over it.
+                                push_textured_triangle(&mut self.new, *triangle, rect, 1.0, shade);
                                 push_textured_triangle(
                                     &mut self.new,
                                     *triangle,
@@ -642,7 +652,7 @@ mod tests {
         meshes.build(rect, plan, mid_progress, ppp, old_tex, new_tex);
         assert!(!meshes.new.is_empty());
         assert!(
-            meshes.new.vertices.len() < cols * rows * 6,
+            meshes.new.vertices.len() < cols * rows * 12,
             "not every triangle has finished mid-wave"
         );
         // Only the narrow active band contributes compressed old front faces.
@@ -666,6 +676,32 @@ mod tests {
         assert!((first.uv.x - uv0.x).abs() < 1e-4);
         assert!((first.uv.y - uv0.y).abs() < 1e-4);
         assert_eq!(first.color, Color32::WHITE);
+    }
+
+    #[test]
+    fn dark_to_light_flip_has_no_old_theme_outlines_near_the_end() {
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(1440.0, 920.0));
+        let plan = AnimationLevel::Exaggerated
+            .theme_transition_plan(1.0)
+            .unwrap();
+        let old_tex = TextureId::Managed(1);
+        let new_tex = TextureId::Managed(2);
+        let ppp = 1.5;
+        let (cols, rows) = flip_grid(rect, ppp, FINE_FLIP_CELL_PX);
+        let mut meshes = ThemeTransitionMeshes::default();
+        for progress in [0.92_f32, 0.95, 0.99] {
+            meshes.build(rect, plan, progress, ppp, old_tex, new_tex);
+            assert_eq!(
+                meshes.old.vertices.len(),
+                4,
+                "no old front faces remain late in the flip ({progress})"
+            );
+            let new_tris = meshes.new.indices.len() / 3;
+            assert!(
+                new_tris >= cols * rows * 2,
+                "every triangle is covered by incoming UI at {progress} (got {new_tris})"
+            );
+        }
     }
 
     #[test]

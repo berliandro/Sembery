@@ -1,37 +1,46 @@
-# Sembery: Design System (Material 3 Minimalist)
+﻿# Sembery: Design System (Material 3 Minimalist)
 
 ## Direction
-Calm, editorial analytics workspace in the Material 3 / Material You idiom. A pale neutral canvas, white tonal surfaces, one confident indigo primary, a quiet teal secondary, pill-shaped tonal controls and 8px spacing rhythm. Classic is the base light set; seven further curated sets share the same roles and layout (see Theme sets). The model canvas is the focal artifact; chrome recedes. No decorative gradients, no glass, no emoji icons. Matte carbon and Meteorite add a procedural matte grain (no image assets, see below). v1.2.0 keeps this visual language while making the desktop shell complete: display-scale-aware zoom, categorized Settings, a five-level motion system, persistent window geometry, diagnostics and an opt-out update check. v1.3.0 polishes the same shell with per-event selectable UI sounds, a non-blocking triangle-flip theme transition and a detached-island interface zoom slider micro-animation. v1.4.0 keeps the same visual language and adds an in-app self-updater (auto-update preference with interval, verified staging, one-click restart) and a per-user, UAC-free installer; see Updater and installer (v1.4.0). v1.5.0 adds no visual changes to the egui interface; it gates distribution (invite-gated installer Activation page, encrypted app pack, signed keyring, DPAPI saved invite key for one-click gated updates) — see Updater and installer (v1.4.0; invite-gated in v1.5.0).
+Calm, editorial analytics workspace in the Material 3 / Material You idiom. A white canvas with warm neutral-blush surfaces, one confident cherry primary, warm ink text, pill-shaped tonal controls and 8px spacing rhythm. The base light set is **Sembery** (renamed from Classic in v1.10.0, cherry palette); seven further curated sets share the same roles and layout (see Theme sets). The model canvas is the focal artifact; chrome recedes. No decorative gradients, no glass, no emoji icons. Matte carbon and Meteorite add a procedural matte grain (no image assets, see below). v1.2.0 keeps this visual language while making the desktop shell complete: display-scale-aware zoom, categorized Settings, a five-level motion system, persistent window geometry, diagnostics and an opt-out update check. v1.3.0 polishes the same shell with per-event selectable UI sounds, a non-blocking triangle-flip theme transition and a detached-island interface zoom slider micro-animation. v1.4.0 keeps the same visual language and adds an in-app self-updater (auto-update preference with interval, verified staging, one-click restart) and a per-user, UAC-free installer; see Updater and installer (v1.4.0). v1.5.0 adds no visual changes to the egui interface; it gates distribution (invite-gated installer Activation page, encrypted app pack, signed keyring, DPAPI saved invite key for one-click gated updates) — see Updater and installer (v1.4.0; invite-gated in v1.5.0).
 
-## Color roles (Classic light theme; other sets reuse the roles)
+## Color roles (Sembery cherry light theme; other sets reuse the roles)
+60-30-10 balance: white dominant, warm neutral-blush secondary surfaces, cherry accent used sparingly for primary actions/selection/focus.
+
 | Role | Token | Hex |
 | --- | --- | --- |
-| Canvas | background | #F6F4FA |
+| Background | bg | #FFFFFF |
 | Card / surface | surface | #FFFFFF |
-| Low container | surface_container | #EFECF5 |
-| High container | surface_high | #E7E3F0 |
-| Primary | primary | #4A4BD8 |
+| Subtle surface / low container | surface_container | #FAF7F6 |
+| High container | surface_high | #F3E9E7 |
+| Input background | input_bg | #FAF7F6 |
+| Primary | primary | #C24641 |
+| Primary hover | primary_hover | #A63A36 |
+| Primary pressed | primary_pressed | #8C302D |
 | On primary | on_primary | #FFFFFF |
-| Primary container | primary_container | #E2E1FF |
-| On primary container | on_primary_container | #1B1B6F |
-| Secondary | secondary | #0F766E |
-| Secondary container | secondary_container | #C9F2EC |
-| On secondary container | on_secondary_container | #06403B |
-| Text | on_surface | #1B1B23 |
-| Secondary text | on_surface_variant | #5E5C6B |
-| Outline | outline_variant | #D9D5E3 |
+| Soft tint / primary container | primary_container | #F6E5E4 |
+| On primary container | on_primary_container | #221D1C |
+| Secondary (text/accent) | secondary | #6B5F5D |
+| Secondary container | secondary_container | #F6E5E4 |
+| On secondary container | on_secondary_container | #221D1C |
+| Ink text | on_surface | #221D1C |
+| Secondary text | on_surface_variant | #6B5F5D |
+| Muted (non-essential UI) | muted | #9A8D8B |
+| Border | outline | #E7DDDC |
+| Border tint (cards/dividers) | outline_variant | #E9CBC9 |
+| Alternate row | row_alt | #FAF7F6 |
+| Navigation hover/active wash | nav_hover | #F6E5E4 |
 | Error | error | #B3261E |
 | Success | success | #146C43 |
 
-Dark theme mirrors the roles: canvas #121218, surface #1B1B23, primary #B9B8FF, on_primary #1D1D6B, primary_container #303070, on_primary_container #E2E1FF, text #E8E5F0, muted #B4B0C4, outline #3A3846.
+Other themes keep their own palettes and roles. Dark Nightfall mirrors the roles: canvas #121218, surface #1B1B23, primary #B9B8FF, on_primary #1D1D6B, primary_container #303070, on_primary_container #E2E1FF, text #E8E5F0, muted #B4B0C4, outline #3A3846.
 
 ### Theme sets (`theme.rs`)
 
-Eight curated sets; v1.2.0 presents them in a Settings > Appearance dropdown with a palette swatch beside the selected set and every option (the top-bar theme cycle button was removed). Legacy CLI `light`/`dark` map to Classic/Nightfall.
+Eight curated sets; v1.2.0 presents them in a Settings > Appearance dropdown with a palette swatch beside the selected set and every option (the top-bar theme cycle button was removed). In v1.10.0 the default set is renamed **Sembery** with the cherry palette above; legacy CLI/serialized `classic` and `light` aliases still map to Sembery, and `dark` maps to Nightfall.
 
 | Set | Character |
 | --- | --- |
-| Classic | Light base set; indigo/teal roles above (legacy light). |
+| Sembery | Light base set (v1.10.0 rename of Classic); cherry/warm-neutral roles above (legacy classic/light). |
 | Ash grey | Muted grey light set. |
 | Matte carbon | Dark carbon set with procedural matte grain. |
 | Nightfall | Dark set mirroring the roles above (legacy dark). |
@@ -42,7 +51,7 @@ Eight curated sets; v1.2.0 presents them in a Settings > Appearance dropdown wit
 
 Matte grain: `widgets.rs::paint_matte_texture` paints deterministic light/dark micro-dots seeded from grid coordinates (no image assets or new dependencies). Under grain themes the root background/panels are transparent so the texture shows through; the canvas can also paint grain. High contrast is a variant on any set (`Palette::high_contrast`): stronger borders, text and shadow. At the Exaggerated animation level, changing the theme plays the flip-tile transition described under Motion and interaction.
 
-Contrast: body and secondary text meet 4.5:1 on their surfaces; primary button text is white on #4A4BD8; selected nav uses primary_container with on_primary_container text.
+Contrast (WCAG 2.1 relative-luminance ratios checked for Sembery): white on primary #C24641 = 4.95:1 (AA normal text), white on hover #A63A36 = 6.40:1, white on pressed #8C302D = 8.15:1; ink #221D1C on white = 16.66:1 and on soft tint #F6E5E4 = 13.68:1; secondary text #6B5F5D on white = 6.14:1 and on #FAF7F6 = 5.76:1. Muted #9A8D8B is 3.20:1 on white (3.00:1 on #FAF7F6), so it is reserved for non-essential/low-emphasis chrome and decorative labels only, never body or required status text; primary text on the soft tint (4.06:1) is likewise limited to large/selected treatments where ink carries the content. Selected nav uses primary_container with on_primary_container text. Primary button hover/pressed use exact palette tokens (other themes derive darkened tokens).
 
 ## Typography
 System proportional sans (egui default family), monospace only for numeric tables and values.
@@ -61,10 +70,10 @@ Scale and weight carry hierarchy, not color alone. Settings > Appearance adjusts
 
 ## Components
 - Navigation rail (236px): embedded VectorCraft brand icon, six destinations (Overview, Data, Model, Results, Analysis, Report) with drawn 18px line icons, current item shown as a tonal pill, a **Settings** item with gear icon and selection highlight, project card at the bottom.
-- Top bar (v1.9.0): view title + subtitle on the leading edge; trailing edge holds icon-only Open folder, Save disk (Shift+click = Save as) and Help actions with tooltips/AccessKit labels, the single primary **Run PLS** action, and the update chip when present (**Update vX** opens Settings > About & updates; "Updating vX…" while busy; highlighted **Restart for vX** when staged). The duplicate top-bar Settings button was removed in v1.9.0; Settings lives in the nav rail (`Ctrl+,`) and status-bar `UI%`. Theme is chosen in Settings > Appearance.
+- Top bar (v1.9.0; project actions v1.10.0): view title + subtitle on the leading edge; trailing edge holds icon-only Open folder, Save disk (Shift+click = Save as), Project actions (`...`: Open project..., Recent projects submenu, Close project) and Help actions with tooltips/AccessKit labels, the single primary **Run PLS** action, and the update chip when present (**Update vX** opens Settings > About & updates; "Updating vX…" while busy; highlighted **Restart for vX** when staged). The duplicate top-bar Settings button was removed in v1.9.0; Settings lives in the nav rail (`Ctrl+,`) and status-bar `UI%`. Theme is chosen in Settings > Appearance.
 - Cards for content groups; tables with quiet alternating rows, strong header text, horizontal scroll when needed.
 - Analysis launcher (v1.9.0): a toolbar with search, category popover, info hint and primary Run analysis; a searchable/grouped left analysis list; and a focused form card with dynamic parameter controls and output-file caption. Results appear in Results.
-- Model canvas: constructs as rounded cards (surface, primary outline when selected, small R² badge when available), indicators as tiny pills underneath, paths as 2px arrows with coefficient pills. Add-path mode is a tonal banner; selection is always visible and mirrored in the inspector. Live validation draws red/amber borders, "!" badges and red error paths, with a compact Problems (N) popover of clickable error/warning items; hover tooltips mention problems. Free placement by default, with optional Snap (30px grid on drag), dot-grid toggle, align selected, box/group drag, auto layout, zoom/pan, hide indicators and 10px arrow-key nudge.
+- Model canvas: constructs as rounded cards (surface, primary outline when selected, small R² badge when available), indicators as tiny pills underneath, paths as 2px arrows with coefficient pills. Add-path mode is a tonal banner; selection is always visible and mirrored in the inspector. Live validation draws red/amber borders, "!" badges and red error paths, with a compact Problems (N) popover of clickable error/warning items; hover tooltips mention problems. Free placement by default, with optional Snap (30px grid on drag), dot-grid toggle, align selected, box/group drag, auto layout, zoom/pan, hide indicators and 10px arrow-key nudge. v1.10.0: the logical boundary grows with the construct count (base 900x520 for up to 12; +195 width per extra 3-column band / +140 height per 4-row band, expanded to contain placed nodes); panning past the boundary uses iOS-style rubber-band resistance and a damped spring bounce-back on release; node drags compute from the pointer press origin plus raw total delta (no snap drift) and, with snap + motion on, chase the 30px target with a subtle fast spring [see `docs/PROJECTS_AND_CANVAS.md`](../../docs/PROJECTS_AND_CANVAS.md).
 - Graph export dialog: Model toolbar `…` overflow **Export graph** opens Copy PNG to clipboard, Save PNG..., Save SVG..., **Override background** (plain white, no dot grid), **Hide indicators in export**. PNG is the cropped current canvas view (screenshot), not a re-rendered scene.
 - Empty, loading, error states: plain text with a concrete next step; errors in an error_container banner.
 
@@ -76,7 +85,7 @@ Scale and weight carry hierarchy, not color alone. Settings > Appearance adjusts
 - Screenshot reminder: 2160x1380 physical pixels at 150% native scale = 1440x920 logical points.
 
 ## Settings architecture (v1.3.0; extended in v1.4.0, v1.5.0, v1.6.0, v1.7.0, v1.8.0 and v1.9.0)
-The small Preferences window was replaced by a modal **Settings** dialog (`egui::Modal` via `widgets.rs::animated_modal`) with a left category rail and scrollable right pane. It applies instantly, auto-saves, and has footer actions **Reset all settings** (inline confirm: second click within 4 s) and **Done**. Escape or the close button closes it. Opening and closing both animate with the current motion level.
+The small Preferences window was replaced by a modal **Settings** dialog (`egui::Modal` via `widgets.rs::animated_modal`) with a left category rail and scrollable right pane. It applies instantly, auto-saves, and has footer actions **Reset all settings** (inline confirm: second click within 4 s) and **Done**. Escape, the close button, or clicking the backdrop closes it (v1.10.0); the backdrop and modal consume clicks so controls behind the dialog are never activated, and slider raw-pointer handling is guarded by top-layer hit-testing so an open dropdown above the GUI-scale row cannot move it. Opening and closing both animate with the current motion level.
 
 | Category | Contents |
 | --- | --- |
@@ -85,7 +94,7 @@ The small Preferences window was replaced by a modal **Settings** dialog (`egui:
 | Sound | Enable sound notifications checkbox (default off); **Sounds per event** section with description and four rows (Tap / Success / Notify / Error): event label + description on the left, custom dropdown (None + 8 bundled clips; popup styled like the theme picker with checkmark, AccessKit label, tap sound) and icon-only **Preview** button on the right (tooltip `Preview sound`). Selecting an option saves preferences immediately and plays a preview; Preview plays the current selection and is disabled when None; previews work even while notifications are off; Kenney Interface Sounds CC0 1.0 credit is on an info tooltip (no attribution required). |
 | Language | English / Bahasa Indonesia chips, fallback note, and an info tooltip noting that statistical notation stays standard. |
 | Editor & data | Snap to grid, show canvas dot grid, rows per page (25 / 50 / 100). |
-| Workspace | Restore window size & position, autosave toggle, reopen most recent project, recent project count + Clear recent projects. |
+| Workspace | Restore window size & position, **Autosave recovery drafts** toggle (v1.10.0: drafts are written to `%APPDATA%\Sembery\recovery`; explicit Save is the only action that replaces the project file), reopen most recent project, recent project count + Clear recent projects. |
 | Shortcuts | Grouped keyboard reference inline (same widget as the F1 modal): General, Clicks & modifiers, Model canvas and Tables. |
 | About & updates | App identity, version and licence; updates section: **Auto-update** checkbox (default ON) with explanatory text (background check, download, SHA-256 verify, staged for one-click restart, no admin/UAC), interval dropdown shown when on (Every hour / Every 6 hours / Every 12 hours / Every 24 hours / Every 3 days / Every 7 days; default Every 24 hours), status text and buttons, **Check now** (disabled while busy or Ready), Last checked UTC; GitHub repository and Report an issue buttons; Diagnostics section (OS/arch/display scale/zoom/config path/log path, Copy diagnostics header + last 40 log lines, Open log file, Open config folder, recent log tail); credits/licence line. Update states: Idle "Not checked yet."; Checking "Checking GitHub Releases…"; UpToDate "You are up to date on v1.5.0"; Available "Update available: vX — you have vY" + primary **Update & restart** + Open release page; Downloading "Downloading vX…"; Verifying "Verifying SHA-256 checksum for vX…"; Ready "Update vX is verified and ready to install." + primary **Restart & update** + Open release page; Applying "Restarting to install vX…"; Failed "Update failed: <error>" in error red. In v1.5.0 the updater is invite-gated: without a saved DPAPI invite key (for example a dev/source build), staging fails with a clear message telling the user to install with the invite-gated installer; revoked/invalid keys fail with "This copy is not authorized for updates: ...". |
 
@@ -224,3 +233,12 @@ Screenshot set under `apps/sembery/screenshots/`: 33 files unchanged from v1.6.0
 - Brand icon: VectorCraft SVG source embedded/pre-rasterized to 256 px PNG, multi-resolution ICO (16–256 px) and precompiled RES linked into both Windows executables; installer SetupIconFile updated. Unit test `embedded_icon_matches_new_brand_mark` validates the embedded PNG; live window/exe icon extraction confirmed the new mark.
 - Live checks: Data search/clear/filter count, Columns multi-toggle popover, status-bar messages replacing the project summary, Analysis search/category filtering, Results picker popover, Report export menu, and selection footer stability were exercised with Windows OS automation on an isolated profile; all 33 screenshots refreshed at 2160×1380 with the clean example.
 - Gates (clean worktree): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked` (pls-core 62, pls-io 15, pls-cli reference 1, pls-dist 6, pls-gui 34) pass. Localization remains 552 entries; no new crates.
+
+### v1.10.0 cherry palette, project recovery, modal/Data/canvas fixes verification
+
+- Research and decisions: [`docs/PROJECTS_AND_CANVAS.md`](../../docs/PROJECTS_AND_CANVAS.md) (Apple HIG menu bar and macOS Menu Bar Menus, Microsoft Support recent files, Krita AutoSave/Backups, Microsoft AutoRecover, Apple UIScrollView/bounces; checked 2026-12-17).
+- Sembery palette and contrast: `theme.rs` unit test asserts every palette token (`sembery_theme_is_cherry_and_keeps_legacy_aliases`); WCAG 2.1 ratios computed: white on primary 4.95:1, hover 6.40:1, pressed 8.15:1, ink 16.66:1, secondary text 6.14:1, muted 3.20:1 (restricted to non-essential chrome). Icon test asserts cherry `#C24641` corner pixels.
+- Live Windows automation (temp copy of clean example, isolated APPDATA): Settings opened from Model with Grab cursor -> arrow over modal blank -> Grab restored after close; theme option overlapping GUI-scale changed theme while `ui_scale` remained 1.0; direct rail click set 1.25; backdrop click over nav Settings closed the modal without activating the nav item; Esc closed it. Snap drag +80 logical points saved `[240,180]`; empty-canvas rubber-band drag moved partially and returned after release. Data row 2 + Shift row 4 = `3 selected`; header click sorted; 1999x160 sheet wheel + Shift+wheel scrolling stayed responsive with stable ~167 MB working set. Autosave left project hash/mtime unchanged while writing one recovery draft; Ctrl+S wrote the project and removed the draft; forced kill + relaunch showed the recovery modal, Recover restored the dragged layout, Save updated the project and removed the draft; Discard & close left project untouched, removed the draft and returned to Overview/welcome with the recent entry, which reopened on click.
+- Theme previews: `--theme sembery --flip-preview nightfall:0.55`, `:0.95`, `:1.0` showed clean light tiles with no dark blocks/old outlines; `:1.0` matched the normal overview. Unit test `dark_to_light_flip_has_no_old_theme_outlines_near_the_end`.
+- Screenshots: all 33 refreshed at 2160x1380 with isolated APPDATA (cherry icon/palette, Sembery theme label, v1.10.0 About, recovery-draft Workspace copy, seam-free theme_flip). Localization 568 entries. Impeccable detector on the 8 changed GUI Rust files returned `[]` (regex-only note: .rs files do not get browser DOM rules; live visuals reviewed via refreshed screenshots and OS automation).
+- Gates (clean worktree of the release commit): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`: pls-core 62, pls-io 16, pls-cli reference 1, pls-dist 6, pls-gui 45.

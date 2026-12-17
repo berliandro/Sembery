@@ -1,4 +1,4 @@
-//! Reusable Material 3 styled widgets and hand-drawn line icons.
+﻿//! Reusable Material 3 styled widgets and hand-drawn line icons.
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Margin, Pos2, Rect, Response,
@@ -622,10 +622,11 @@ fn button_impl(
     let pressed = enabled && response.is_pointer_button_down_on();
     let (fill, border, text_color, icon_color) = match style {
         ButtonStyle::Primary => {
-            let mut fill = mix(p.primary, Color32::BLACK, 0.09 * hover_t);
-            if pressed {
-                fill = mix(fill, Color32::BLACK, 0.12);
-            }
+            let fill = if pressed {
+                p.primary_pressed
+            } else {
+                mix(p.primary, p.primary_hover, hover_t)
+            };
             (fill, Stroke::NONE, p.on_primary, p.on_primary)
         }
         ButtonStyle::Tonal => {
@@ -1982,7 +1983,11 @@ pub fn zoom_slider(
         });
         if let Some(phys) = press_phys {
             let press_logical = Pos2::new(phys.x / ppp, phys.y / ppp);
-            if rail_hit.contains(press_logical) {
+            // Only react when the press actually lands on this control's layer:
+            // an open popup or modal backdrop above the rail owns the click and
+            // must never pass it through to the slider underneath.
+            let on_top_layer = ui.ctx().layer_id_at(press_logical) == Some(ui.layer_id());
+            if on_top_layer && rail_hit.contains(press_logical) {
                 state.dragging = true;
                 state.drag_started_at = now;
                 state.start_ppp = ppp;
@@ -2976,7 +2981,7 @@ mod zoom_tests {
         value: &mut f32,
     ) -> bool {
         let mut changed = false;
-        let palette = ThemeSet::Classic.palette(false);
+        let palette = ThemeSet::Sembery.palette(false);
         let mut output = ctx.run_ui(raw_input(time, events), |ui| {
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)
@@ -3003,7 +3008,7 @@ mod zoom_tests {
         value: &mut f32,
     ) -> bool {
         let mut changed = false;
-        let palette = ThemeSet::Classic.palette(false);
+        let palette = ThemeSet::Sembery.palette(false);
         let mut output = ctx.run_ui(raw_input(time, events), |ui| {
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)

@@ -1,9 +1,10 @@
 //! Embedded Sembery brand icon.
 //!
-//! The source mark lives in `assets/sembery-app-icon.svg` (VectorCraft export).
-//! A 256 px PNG is pre-rasterized from that SVG and embedded so the GUI needs no
-//! SVG rasterizer at runtime; the Windows `.ico` and `.res` next to it provide
-//! the window/taskbar and executable icons.
+//! The source mark lives in `assets/sembery-app-icon.svg` (cherry square) and
+//! the transparent glyph variants live in `sembery-mark-cherry.svg` and
+//! `sembery-mark-white.svg`. A 256 px PNG is pre-rasterized from the square SVG
+//! and embedded so the GUI needs no SVG rasterizer at runtime; the Windows
+//! `.ico` and `.res` next to it provide the window/taskbar and executable icons.
 
 use eframe::egui::{ColorImage, IconData};
 
@@ -55,9 +56,9 @@ mod tests {
                 icon.rgba[index + 3],
             ]
         };
-        // Square full-bleed brand-blue background (114, 134, 246), opaque.
-        assert_eq!(pixel(0, 0), [114, 134, 246, 255]);
-        assert_eq!(pixel(SIZE - 1, SIZE - 1), [114, 134, 246, 255]);
+        // Square full-bleed cherry background (#C24641 = 194, 70, 65), opaque.
+        assert_eq!(pixel(0, 0), [194, 70, 65, 255]);
+        assert_eq!(pixel(SIZE - 1, SIZE - 1), [194, 70, 65, 255]);
         // The white node/path mark covers a large part of the tile.
         let white = icon
             .rgba

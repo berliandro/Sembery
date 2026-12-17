@@ -7,6 +7,7 @@ mod i18n;
 mod icon;
 mod motion;
 mod prefs;
+mod recovery;
 mod sounds;
 mod theme;
 mod update;
@@ -14,8 +15,9 @@ mod validation;
 mod views;
 mod widgets;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -171,6 +173,10 @@ fn file_stamp(path: &Path) -> Option<(u64, u64)> {
     Some((modified.as_secs(), metadata.len()))
 }
 
+fn format_saved_time(unix_secs: u64) -> String {
+    diagnostics::format_utc(unix_secs)
+}
+
 #[derive(Clone)]
 struct Snapshot {
     project: Project,
@@ -223,6 +229,10 @@ struct ThemeTransition {
     plan: motion::ThemeTransitionPlan,
     stage: ThemeTransitionStage,
     settle_frames: u8,
+    /// One covered frame lets egui adopt the incoming theme's style/visuals
+    /// before the incoming UI texture is captured (otherwise native widgets
+    /// such as striped grids could keep one frame of old-theme colors).
+    new_settle_frames: u8,
     deadline: f64,
     started: f64,
     old_slot: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
@@ -240,6 +250,7 @@ impl ThemeTransition {
             plan,
             stage: ThemeTransitionStage::CapturingOld,
             settle_frames: 0,
+            new_settle_frames: 0,
             deadline: 0.0,
             started: 0.0,
             old_slot: Arc::new(Mutex::new(None)),
@@ -275,6 +286,39 @@ impl ThemeTransition {
     }
 }
 
+#[derive(Clone, Debug)]
+enum PendingCloseAction {
+    Quit,
+    CloseProject,
+    OpenProject(PathBuf),
+    ImportData(PathBuf),
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct DataRowsKey {
+    revision: u64,
+    filter: String,
+    hidden_columns: Vec<String>,
+    sort_column: String,
+    sort_asc: bool,
+}
+
+struct DataRowsCache {
+    key: DataRowsKey,
+    rows: Rc<Vec<usize>>,
+    row_set: Rc<HashSet<usize>>,
+    generation: u64,
+}
+
+struct DataWidthCache {
+    rows_generation: u64,
+    revision: u64,
+    visible_columns: Vec<usize>,
+    start: usize,
+    end: usize,
+    widths: Vec<f32>,
+}
+
 pub(crate) struct SemberyApp {
     pub(crate) project_file: Option<PathBuf>,
     pub(crate) project_path_input: String,
@@ -298,6 +342,10 @@ pub(crate) struct SemberyApp {
     pending_update_apply: Option<String>,
     auto_stage_started: Option<String>,
     close_confirm_open: bool,
+    close_confirm_action: PendingCloseAction,
+    recovery_entries: Vec<recovery::RecoveryEntry>,
+    recovery_open: bool,
+    recovery_file: Option<PathBuf>,
     allow_close: bool,
     geometry_dirty: bool,
     last_geometry_save: Option<Instant>,
@@ -313,6 +361,10 @@ pub(crate) struct SemberyApp {
     pub(crate) data_selected_rows: BTreeSet<usize>,
     pub(crate) data_row_anchor: Option<usize>,
     data_context_column: Option<usize>,
+    data_revision: u64,
+    data_rows_cache: Option<DataRowsCache>,
+    data_rows_generation: u64,
+    data_width_cache: Option<DataWidthCache>,
     pub(crate) hidden_columns: Vec<String>,
     pub(crate) data_group_count: usize,
     pub(crate) data_group_source: String,
@@ -441,6 +493,44 @@ fn apply_row_selection(
         selection.insert(clicked);
         *anchor = Some(clicked);
     }
+}
+
+/// Column indices intersecting the horizontal scroll viewport. `offsets`
+/// holds `n + 1` cumulative x positions starting at 0.
+fn visible_column_range(
+    offsets: &[f32],
+    content_left: f32,
+    clip_left: f32,
+    clip_right: f32,
+) -> std::ops::Range<usize> {
+    let count = offsets.len().saturating_sub(1);
+    let first = (0..count)
+        .find(|&index| content_left + offsets[index + 1] >= clip_left - 4.0)
+        .unwrap_or(count);
+    let last_exclusive = (first..count)
+        .find(|&index| content_left + offsets[index] > clip_right + 4.0)
+        .unwrap_or(count);
+    first..last_exclusive
+}
+
+/// Row indices intersecting the vertical scroll viewport, including one row
+/// of buffer above/below so fast wheel/trackpad scrolling never shows a gap.
+fn visible_row_range(
+    body_top: f32,
+    clip_top: f32,
+    clip_bottom: f32,
+    row_height: f32,
+    total_rows: usize,
+) -> std::ops::Range<usize> {
+    if total_rows == 0 || row_height <= 0.5 {
+        return 0..0;
+    }
+    let first = (((clip_top - body_top) / row_height).floor() as i64).clamp(0, total_rows as i64);
+    let last = ((((clip_bottom - body_top) / row_height).ceil() as i64) + 1)
+        .clamp(0, total_rows as i64) as usize;
+    let first = (first as usize).min(total_rows);
+    let last = last.max(first).min(total_rows);
+    first..last
 }
 
 fn data_row_copy_text(dataset: &Dataset, visible_columns: &[usize], row: usize) -> String {
@@ -646,6 +736,10 @@ impl SemberyApp {
             pending_update_apply: None,
             auto_stage_started: None,
             close_confirm_open: false,
+            close_confirm_action: PendingCloseAction::Quit,
+            recovery_entries: Vec::new(),
+            recovery_open: false,
+            recovery_file: None,
             allow_close: false,
             geometry_dirty: false,
             last_geometry_save: None,
@@ -661,6 +755,10 @@ impl SemberyApp {
             data_selected_rows: BTreeSet::new(),
             data_row_anchor: None,
             data_context_column: None,
+            data_revision: 0,
+            data_rows_cache: None,
+            data_rows_generation: 0,
+            data_width_cache: None,
             hidden_columns: Vec::new(),
             data_group_count: 2,
             data_group_source: String::new(),
@@ -737,6 +835,10 @@ impl SemberyApp {
                     app.load_project(path);
                 }
             }
+        }
+        if app.screenshot_path.is_none() {
+            app.recovery_entries = recovery::scan(&Preferences::config_dir());
+            app.recovery_open = !app.recovery_entries.is_empty();
         }
         if args.iter().any(|argument| argument == "--graph-export") {
             app.graph_dialog_open = true;
@@ -883,6 +985,7 @@ impl SemberyApp {
                         transition.started = now;
                         transition.deadline = now + 1.5;
                         transition.stage = ThemeTransitionStage::CapturingNew;
+                        transition.new_settle_frames = 1;
                         ctx.request_repaint();
                     } else if now > transition.deadline {
                         if self.prefs.theme != transition.to {
@@ -903,6 +1006,10 @@ impl SemberyApp {
                 }
             }
             ThemeTransitionStage::CapturingNew => {
+                if transition.new_settle_frames > 0 {
+                    transition.new_settle_frames -= 1;
+                    ctx.request_repaint();
+                }
                 let image = transition
                     .new_slot
                     .lock()
@@ -959,6 +1066,7 @@ impl SemberyApp {
             || self.graph_dialog_open
             || self.save_conflict.is_some()
             || self.close_confirm_open
+            || self.recovery_open
     }
 
     fn open_settings(&mut self, category: SettingsCategory) {
@@ -1228,14 +1336,144 @@ impl SemberyApp {
         if self.dirty || self.close_confirm_open {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if !self.close_confirm_open {
+                self.close_confirm_action = PendingCloseAction::Quit;
                 self.close_confirm_open = true;
                 self.prefs_open = false;
                 self.shortcuts_open = false;
                 self.graph_dialog_open = false;
+                self.recovery_open = false;
             }
             return;
         }
         self.save_exit_state();
+    }
+
+    fn invalidate_data_caches(&mut self) {
+        self.data_revision = self.data_revision.wrapping_add(1);
+        self.data_rows_cache = None;
+        self.data_width_cache = None;
+    }
+
+    fn clear_document_state(&mut self) {
+        self.project = None;
+        self.dataset = None;
+        self.project_file = None;
+        self.project_path_input.clear();
+        self.project_dir = None;
+        self.results.clear();
+        self.pls_result = None;
+        self.results_file.clear();
+        self.view = View::Overview;
+        self.selected_construct = None;
+        self.selected_set.clear();
+        self.selected_path = None;
+        self.add_path_mode = false;
+        self.connect_from = None;
+        self.rename_buffer.clear();
+        self.rename_focus = false;
+        self.new_construct_name.clear();
+        self.canvas_view.fit();
+        self.show_indicators = true;
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.data_page = 0;
+        self.data_filter.clear();
+        self.data_selected_rows.clear();
+        self.data_row_anchor = None;
+        self.data_context_column = None;
+        self.hidden_columns.clear();
+        self.data_summary_column.clear();
+        self.data_sort_column.clear();
+        self.data_sort_asc = true;
+        self.data_group_source.clear();
+        self.generated_group_column = None;
+        self.data_group_count = 2;
+        self.form = AnalysisForm::default();
+        self.form_error = None;
+        self.report_message = None;
+        self.overview_pls_settings_open = false;
+        self.graph_dialog_open = false;
+        self.graph_override_background = false;
+        self.save_conflict = None;
+        self.loaded_stamp = None;
+        self.dirty = false;
+        self.model_dirty = false;
+        self.dirty_since = None;
+        self.last_autosave = None;
+        self.auto_recalculate = false;
+        self.recovery_file = None;
+        self.close_confirm_open = false;
+        self.close_confirm_action = PendingCloseAction::Quit;
+        self.invalidate_data_caches();
+    }
+
+    fn unload_project(&mut self) {
+        self.clear_document_state();
+        self.status = Some((
+            Tone::Info,
+            "Project closed. Open a recent project or choose another file.".into(),
+        ));
+    }
+
+    fn request_close_project(&mut self) {
+        if self.project.is_none() {
+            return;
+        }
+        if self.dirty {
+            self.close_confirm_action = PendingCloseAction::CloseProject;
+            self.begin_close_confirm();
+        } else {
+            self.unload_project();
+        }
+    }
+
+    fn request_open_project(&mut self, path: PathBuf) {
+        if self.project.is_some() && self.dirty {
+            self.close_confirm_action = PendingCloseAction::OpenProject(path);
+            self.begin_close_confirm();
+        } else {
+            self.load_project(path);
+        }
+    }
+
+    fn request_import_data(&mut self, path: PathBuf) {
+        if self.project.is_some() && self.dirty {
+            self.close_confirm_action = PendingCloseAction::ImportData(path);
+            self.begin_close_confirm();
+        } else {
+            self.import_data_file(path);
+        }
+    }
+
+    fn begin_close_confirm(&mut self) {
+        self.close_confirm_open = true;
+        self.prefs_open = false;
+        self.shortcuts_open = false;
+        self.graph_dialog_open = false;
+        self.recovery_open = false;
+    }
+
+    fn finish_close_action(&mut self, action: PendingCloseAction, ctx: &egui::Context) {
+        match action {
+            PendingCloseAction::Quit => {
+                if let Some(path) = self.recovery_file.take() {
+                    recovery::remove_snapshot(&path);
+                }
+                self.allow_close = true;
+                self.save_exit_state();
+                diagnostics::log("app", "closing after confirming unsaved changes");
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            PendingCloseAction::CloseProject => {
+                self.unload_project();
+            }
+            PendingCloseAction::OpenProject(path) => {
+                self.load_project(path);
+            }
+            PendingCloseAction::ImportData(path) => {
+                self.import_data_file(path);
+            }
+        }
     }
 
     pub(crate) fn is_ready(&self) -> bool {
@@ -1313,6 +1551,8 @@ impl SemberyApp {
                 self.report_message = None;
                 self.init_form_defaults();
                 self.loaded_stamp = stamp;
+                self.recovery_file = None;
+                self.invalidate_data_caches();
                 if let Some(path) = self.project_file.clone() {
                     self.remember_recent(&path);
                 }
@@ -1335,14 +1575,16 @@ impl SemberyApp {
             .add_filter("Sembery project", &["json"])
             .pick_file()
         {
-            self.load_project(path);
+            self.request_open_project(path);
         }
     }
 
-    fn save_project(&mut self, save_as: bool) {
+    /// Explicit Save / Save As. Writes the real project file atomically,
+    /// clears the unsaved flag and removes any recovery draft for it.
+    fn save_project(&mut self, save_as: bool) -> bool {
         if self.project.is_none() {
             self.status = Some((Tone::Error, "Open a project before saving.".into()));
-            return;
+            return false;
         }
         let existing = if save_as {
             None
@@ -1358,19 +1600,20 @@ impl SemberyApp {
         {
             path
         } else {
-            return;
+            return false;
         };
         if !save_as {
             if let (Some(loaded), Some(now)) = (self.loaded_stamp, file_stamp(&path)) {
                 if loaded != now {
                     self.save_conflict = Some(path);
-                    return;
+                    return false;
                 }
             }
         }
+        let previous_file = self.project_file.clone();
         let result = match self.project.as_ref() {
             Some(project) => project.save(&path),
-            None => return,
+            None => return false,
         };
         match result {
             Ok(()) => {
@@ -1380,8 +1623,31 @@ impl SemberyApp {
                 self.dirty_since = None;
                 self.last_autosave = Some(Instant::now());
                 self.loaded_stamp = file_stamp(&path);
+                let old_draft = self.recovery_file.take();
+                if let Some(project) = self.project.as_ref() {
+                    let draft = recovery::snapshot_path(
+                        &Preferences::config_dir(),
+                        Some(&path),
+                        project,
+                        self.project_dir.as_deref(),
+                    );
+                    recovery::remove_snapshot(&draft);
+                    if let Some(previous) = previous_file.as_deref() {
+                        let previous_draft = recovery::snapshot_path(
+                            &Preferences::config_dir(),
+                            Some(previous),
+                            project,
+                            self.project_dir.as_deref(),
+                        );
+                        recovery::remove_snapshot(&previous_draft);
+                    }
+                }
+                if let Some(old_draft) = old_draft {
+                    recovery::remove_snapshot(&old_draft);
+                }
                 self.remember_recent(&path);
                 self.status = Some((Tone::Success, format!("Saved {}.", path.display())));
+                true
             }
             Err(error) => {
                 diagnostics::log(
@@ -1389,6 +1655,7 @@ impl SemberyApp {
                     &format!("failed to save {}: {error}", path.display()),
                 );
                 self.status = Some((Tone::Error, format!("Could not save project: {error}")));
+                false
             }
         }
     }
@@ -1436,7 +1703,7 @@ impl SemberyApp {
             )
             .pick_file()
         {
-            self.import_data_file(path);
+            self.request_import_data(path);
         }
     }
 
@@ -1491,6 +1758,12 @@ impl SemberyApp {
                 let columns = dataset.n_vars();
                 self.dataset = Some(dataset);
                 self.project = Some(project);
+                self.generated_group_column = None;
+                self.loaded_stamp = None;
+                self.save_conflict = None;
+                self.recovery_file = None;
+                self.last_autosave = None;
+                self.invalidate_data_caches();
                 self.init_form_defaults();
                 self.dirty = true;
                 self.dirty_since = Some(Instant::now());
@@ -1522,9 +1795,9 @@ impl SemberyApp {
             .unwrap_or("")
             .to_lowercase();
         match extension.as_str() {
-            "json" => self.load_project(path),
+            "json" => self.request_open_project(path),
             "csv" | "txt" | "tsv" | "xlsx" | "xls" | "xlsm" | "xlsb" | "ods" | "sav" | "zsav" => {
-                self.import_data_file(path)
+                self.request_import_data(path)
             }
             _ => {
                 self.status = Some((
@@ -1703,16 +1976,18 @@ impl SemberyApp {
             let base = source.name.clone();
             let candidate = unique_construct_name(&project.model.constructs, &base);
             let offset = index as f32 * 26.0;
-            let position = if let Some([x, y]) = at {
+            let bounds = canvas::CanvasBounds::from_count_and_layout(
+                project.model.constructs.len() + 1,
+                &project.layout,
+            );
+            let raw_position = if let Some([x, y]) = at {
                 [x + offset, y + offset]
             } else if let Some(original) = project.layout.get(&base).copied() {
-                [
-                    (original[0] + 36.0 + offset).min(LOGICAL_WIDTH - 85.0),
-                    (original[1] + 36.0 + offset).min(LOGICAL_HEIGHT - 55.0),
-                ]
+                [original[0] + 36.0 + offset, original[1] + 36.0 + offset]
             } else {
                 [LOGICAL_WIDTH / 2.0 + offset, LOGICAL_HEIGHT / 2.0 + offset]
             };
+            let position = bounds.clamp_position(raw_position, false);
             let mut clone = source;
             clone.name = candidate.clone();
             project.model.constructs.push(clone);
@@ -1885,39 +2160,44 @@ impl SemberyApp {
         }
     }
 
-    fn tick_autosave(&mut self) {
+    /// Autosave writes a crash-recovery draft inside the app's config folder;
+    /// it never touches the user's project file. Explicit Save remains the
+    /// only action that overwrites the project.
+    fn tick_autosave(&mut self, ctx: &egui::Context) {
         if !self.autosave_enabled || !self.dirty {
             return;
         }
-        let Some(path) = self.project_file.clone() else {
-            return;
-        };
         let Some(since) = self.dirty_since else {
             return;
         };
-        if since.elapsed().as_millis() < 1500 {
+        let elapsed = since.elapsed();
+        if elapsed.as_millis() < 1500 {
+            // The canvas/UI can go idle after an edit; wake up once the draft
+            // delay has passed so recovery autosave still fires.
+            ctx.request_repaint_after(std::time::Duration::from_millis(
+                (1500 - elapsed.as_millis()) as u64 + 15,
+            ));
             return;
         }
-        if let (Some(loaded), Some(now)) = (self.loaded_stamp, file_stamp(&path)) {
-            if loaded != now {
-                self.save_conflict = Some(path);
-                self.dirty_since = Some(Instant::now());
-                return;
-            }
-        }
-        let result = match self.project.as_ref() {
-            Some(project) => project.save(&path),
-            None => return,
+        let Some(project) = self.project.clone() else {
+            return;
         };
-        match result {
-            Ok(()) => {
-                self.dirty = false;
-                self.dirty_since = None;
+        let snapshot = recovery::RecoverySnapshot::new(
+            project,
+            self.project_file.as_deref(),
+            self.project_dir.as_deref(),
+        );
+        let config_dir = Preferences::config_dir();
+        match snapshot.write(&config_dir) {
+            Ok(path) => {
+                self.recovery_file = Some(path);
                 self.last_autosave = Some(Instant::now());
-                self.loaded_stamp = file_stamp(&path);
+                self.dirty_since = None;
             }
-            Err(_) => {
+            Err(error) => {
+                diagnostics::log("file", &format!("recovery draft failed: {error}"));
                 self.dirty_since = Some(Instant::now());
+                ctx.request_repaint_after(std::time::Duration::from_millis(1515));
             }
         }
     }
@@ -2489,10 +2769,11 @@ impl SemberyApp {
                 .get(&source.name)
                 .copied()
                 .unwrap_or([LOGICAL_WIDTH / 2.0, LOGICAL_HEIGHT / 2.0]);
-            let position = [
-                (base[0] + delta[0]).clamp(85.0, LOGICAL_WIDTH - 85.0),
-                (base[1] + delta[1]).clamp(55.0, LOGICAL_HEIGHT - 55.0),
-            ];
+            let bounds = canvas::CanvasBounds::from_count_and_layout(
+                project.model.constructs.len() + 1,
+                &project.layout,
+            );
+            let position = bounds.clamp_position([base[0] + delta[0], base[1] + delta[1]], false);
             let candidate = unique_construct_name(&project.model.constructs, &source.name);
             let mut clone = source;
             clone.name = candidate.clone();
@@ -2800,6 +3081,9 @@ impl SemberyApp {
         } else if open && reload {
             diagnostics::log("file", "save conflict: reload chosen");
             if let Some(path) = self.save_conflict.take() {
+                if let Some(draft) = self.recovery_file.take() {
+                    recovery::remove_snapshot(&draft);
+                }
                 self.load_project(path);
             }
             self.status = Some((Tone::Info, tr("Reloaded project from disk.").into()));
@@ -2839,13 +3123,13 @@ impl SemberyApp {
         let mut open_url: Option<String> = None;
         let open = self.prefs_open;
         let brand_icon = self.brand_icon.clone();
-        let (_, _) = widgets::animated_modal(
+        let (_, backdrop) = widgets::animated_modal(
             ctx,
             Id::unique("settings_modal"),
             open,
             p,
             130,
-            false,
+            true,
             |ui| {
                 ui.set_width(width);
                 ui.set_height(height);
@@ -3435,12 +3719,12 @@ impl SemberyApp {
                                                     ui,
                                                     p,
                                                     tr("Startup & saving"),
-                                                    tr("Autosave writes model changes to an already-saved project after a short pause."),
+                                                    tr("Autosave writes recovery drafts to a separate folder after a short pause. Your project file changes only when you press Save, and unfinished drafts are offered for recovery after a crash."),
                                                 );
                                                 if ui
                                                     .checkbox(
                                                         &mut self.prefs.autosave,
-                                                        RichText::new(tr("Autosave changes to saved projects"))
+                                                        RichText::new(tr("Autosave recovery drafts"))
                                                             .size(13.0)
                                                             .color(p.on_surface),
                                                     )
@@ -3896,7 +4180,7 @@ impl SemberyApp {
         if let Some(category) = category_clicked {
             self.settings_category = category;
         }
-        if close_clicked {
+        if close_clicked || (open && backdrop) {
             self.prefs_open = false;
         }
         if arm_reset {
@@ -3991,6 +4275,10 @@ impl SemberyApp {
     }
 
     pub(crate) fn generate_data_groups(&mut self) {
+        if self.dataset.is_none() {
+            return;
+        }
+        self.invalidate_data_caches();
         let Some(dataset) = self.dataset.as_mut() else {
             return;
         };
@@ -4043,6 +4331,7 @@ impl SemberyApp {
                 }
             }
         }
+        self.invalidate_data_caches();
         if self.form.group_column == name {
             self.form.group_column.clear();
         }
@@ -4150,6 +4439,7 @@ impl SemberyApp {
 
     fn close_confirm_window(&mut self, ctx: &egui::Context, p: &Palette) {
         let open = self.close_confirm_open;
+        let action = self.close_confirm_action.clone();
         let mut save_close = false;
         let mut discard_close = false;
         let mut cancel = false;
@@ -4216,24 +4506,264 @@ impl SemberyApp {
             },
         );
         if save_close {
-            self.save_project(false);
-            if !self.dirty && self.save_conflict.is_none() {
+            let saved = self.save_project(false);
+            if saved {
                 self.close_confirm_open = false;
-                self.allow_close = true;
-                self.save_exit_state();
-                diagnostics::log("app", "closing after saving changes");
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                self.finish_close_action(action, ctx);
             } else if self.save_conflict.is_some() {
                 self.close_confirm_open = false;
             }
         } else if discard_close {
             self.close_confirm_open = false;
-            self.allow_close = true;
-            self.save_exit_state();
-            diagnostics::log("app", "closing without saving changes");
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            if let Some(draft) = self.recovery_file.take() {
+                recovery::remove_snapshot(&draft);
+            }
+            // A saved project can also have an older draft path; remove it so
+            // discarding really discards the unsaved work.
+            if let (Some(project), Some(path)) =
+                (self.project.as_ref(), self.project_file.as_deref())
+            {
+                let draft = recovery::snapshot_path(
+                    &Preferences::config_dir(),
+                    Some(path),
+                    project,
+                    self.project_dir.as_deref(),
+                );
+                recovery::remove_snapshot(&draft);
+            }
+            self.finish_close_action(action, ctx);
         } else if cancel {
             self.close_confirm_open = false;
+            self.close_confirm_action = PendingCloseAction::Quit;
+        }
+    }
+
+    fn recovery_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let open = self.recovery_open && !self.recovery_entries.is_empty();
+        if !open {
+            if self.recovery_open && self.recovery_entries.is_empty() {
+                self.recovery_open = false;
+            }
+            return;
+        }
+        let entries = self.recovery_entries.clone();
+        let mut recover_index: Option<usize> = None;
+        let mut discard_index: Option<usize> = None;
+        let mut later = false;
+        let (_, _) = widgets::animated_modal(
+            ctx,
+            Id::unique("recovery_modal"),
+            open,
+            p,
+            150,
+            false,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(540.0);
+                        ui.label(
+                            RichText::new(tr("Recover unsaved work"))
+                                .size(19.0)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(tr(
+                                "Sembery found autosaved recovery drafts from a session that did not close normally. Recover a draft to keep working; Discard deletes that draft. Saved project files were never overwritten by autosave.",
+                            ))
+                            .size(12.5)
+                            .color(p.on_surface_variant),
+                        );
+                        ui.add_space(12.0);
+                        ScrollArea::vertical()
+                            .id_salt("recovery_list")
+                            .max_height(290.0)
+                            .show(ui, |ui| {
+                                for (index, entry) in entries.iter().enumerate() {
+                                    let snapshot = &entry.snapshot;
+                                    let source = snapshot
+                                        .source_path
+                                        .clone()
+                                        .unwrap_or_else(|| tr("Unsaved project").to_string());
+                                    let stamp = format_saved_time(snapshot.saved_at_unix);
+                                    egui::Frame::NONE
+                                        .fill(p.surface_container)
+                                        .stroke(Stroke::new(1.0, p.outline_variant))
+                                        .corner_radius(CornerRadius::same(12))
+                                        .inner_margin(Margin::same(12))
+                                        .show(ui, |ui| {
+                                            ui.set_width(ui.available_width());
+                                            ui.horizontal(|ui| {
+                                                ui.vertical(|ui| {
+                                                    ui.set_width(272.0);
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            RichText::new(&snapshot.project.name)
+                                                                .size(14.0)
+                                                                .strong()
+                                                                .color(p.on_surface),
+                                                        )
+                                                        .truncate(),
+                                                    );
+                                                    let source_label = ui.add(
+                                                        egui::Label::new(
+                                                            RichText::new(source.clone())
+                                                                .size(11.5)
+                                                                .color(p.on_surface_variant),
+                                                        )
+                                                        .truncate(),
+                                                    );
+                                                    source_label.on_hover_text(source.clone());
+                                                    ui.label(
+                                                        RichText::new(format!(
+                                                            "{} {}",
+                                                            tr("Draft saved"),
+                                                            stamp
+                                                        ))
+                                                        .size(11.0)
+                                                        .color(p.on_surface_variant),
+                                                    );
+                                                });
+                                                ui.with_layout(
+                                                    Layout::right_to_left(Align::Center),
+                                                    |ui| {
+                                                        if outlined_button(
+                                                            ui,
+                                                            p,
+                                                            tr("Discard"),
+                                                        )
+                                                        .clicked()
+                                                        {
+                                                            discard_index = Some(index);
+                                                        }
+                                                        if primary_button_icon(
+                                                            ui,
+                                                            p,
+                                                            Icon::Check,
+                                                            tr("Recover"),
+                                                        )
+                                                        .clicked()
+                                                        {
+                                                            recover_index = Some(index);
+                                                        }
+                                                    },
+                                                );
+                                            });
+                                        });
+                                    ui.add_space(6.0);
+                                }
+                            });
+                        ui.add_space(8.0);
+                        ui.label(
+                            RichText::new(tr(
+                                "You can also review drafts later; they stay in the recovery folder until saved, discarded or recovered.",
+                            ))
+                            .size(11.5)
+                            .color(p.on_surface_variant),
+                        );
+                        ui.add_space(4.0);
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if outlined_button(ui, p, tr("Later")).clicked() {
+                                later = true;
+                            }
+                        });
+                    });
+            },
+        );
+        if later {
+            self.recovery_open = false;
+        }
+        if let Some(index) = discard_index {
+            if let Some(entry) = self.recovery_entries.get(index) {
+                recovery::remove_snapshot(&entry.path);
+            }
+            if index < self.recovery_entries.len() {
+                self.recovery_entries.remove(index);
+            }
+            if self.recovery_entries.is_empty() {
+                self.recovery_open = false;
+            }
+            self.status = Some((Tone::Info, tr("Recovery draft discarded.").into()));
+        }
+        if let Some(index) = recover_index {
+            if let Some(entry) = self.recovery_entries.get(index).cloned() {
+                self.recover_entry(entry);
+            }
+        }
+    }
+
+    fn recover_entry(&mut self, entry: recovery::RecoveryEntry) {
+        match entry.snapshot.load_project_dataset() {
+            Ok((project, dataset)) => {
+                recovery::remove_snapshot(&entry.path);
+                self.recovery_entries.retain(|item| item.path != entry.path);
+                if self.recovery_entries.is_empty() {
+                    self.recovery_open = false;
+                }
+                let source_path = entry.snapshot.source_path.as_deref().map(PathBuf::from);
+                let dir = entry
+                    .snapshot
+                    .project_dir
+                    .as_deref()
+                    .map(PathBuf::from)
+                    .or_else(|| {
+                        source_path
+                            .as_deref()
+                            .and_then(Path::parent)
+                            .map(Path::to_path_buf)
+                    });
+                self.clear_document_state();
+                self.results = dir
+                    .as_ref()
+                    .map(|dir| load_results(dir))
+                    .unwrap_or_default();
+                self.pls_result = dir.as_ref().and_then(|dir| load_pls_result(dir));
+                self.results_file = if self.results.contains_key("results.json") {
+                    "results.json".to_string()
+                } else {
+                    self.results.keys().next().cloned().unwrap_or_default()
+                };
+                self.project_path_input = source_path
+                    .as_ref()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_default();
+                self.loaded_stamp = source_path.as_deref().and_then(file_stamp);
+                self.project_file = source_path;
+                self.project_dir = dir;
+                self.project = Some(project);
+                self.dataset = Some(dataset);
+                self.dirty = true;
+                self.dirty_since = Some(Instant::now());
+                self.last_autosave = Some(Instant::now());
+                self.invalidate_data_caches();
+                self.init_form_defaults();
+                if let Some(path) = self.project_file.clone() {
+                    self.remember_recent(&path);
+                }
+                let name = self
+                    .project
+                    .as_ref()
+                    .map(|project| project.name.clone())
+                    .unwrap_or_default();
+                self.status = Some((
+                    Tone::Success,
+                    format!(
+                        "Recovered recovery draft for {name}. Review it and Save to update the project file."
+                    ),
+                ));
+            }
+            Err(error) => {
+                diagnostics::log(
+                    "file",
+                    &format!("failed to recover draft {}: {error}", entry.path.display()),
+                );
+                self.status = Some((
+                    Tone::Error,
+                    format!("Could not recover that draft: {error}"),
+                ));
+            }
         }
     }
 
@@ -4454,8 +4984,12 @@ impl SemberyApp {
         let mut save_clicked = false;
         let mut save_as_clicked = false;
         let mut open_clicked = false;
+        let mut close_project_clicked = false;
+        let mut recent_clicked: Option<String> = None;
         let mut help_clicked = false;
         let mut update_clicked = false;
+        let recent_projects = self.recent.clone();
+        let has_project = self.project.is_some();
         let update_chip = match &self.last_update_seen {
             UpdateState::Available(info) => Some((format!("Update v{}", info.version), false)),
             UpdateState::Ready(info, _) => Some((format!("Restart for v{}", info.version), true)),
@@ -4512,6 +5046,62 @@ impl SemberyApp {
                 if icon_button(ui, p, Icon::Open, tr("Open project (Ctrl+O)")).clicked() {
                     open_clicked = true;
                 }
+                let project_menu = icon_button(ui, p, Icon::More, tr("Project actions"));
+                let _ = egui::Popup::from_toggle_button_response(&project_menu)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .width(244.0)
+                    .gap(6.0)
+                    .frame(widgets::popup_frame(p))
+                    .show(|ui| {
+                        ui.set_min_width(228.0);
+                        ui.label(
+                            RichText::new(tr("Project"))
+                                .size(11.5)
+                                .strong()
+                                .color(p.on_surface_variant),
+                        );
+                        ui.separator();
+                        if ui.button(tr("Open project…")).clicked() {
+                            open_clicked = true;
+                            ui.close();
+                        }
+                        ui.menu_button(tr("Recent projects"), |ui| {
+                            ui.set_min_width(250.0);
+                            if recent_projects.is_empty() {
+                                ui.add_enabled(false, egui::Button::new(tr("No recent projects")));
+                            }
+                            for entry in &recent_projects {
+                                let exists = Path::new(entry).is_file();
+                                let label = Path::new(entry)
+                                    .file_name()
+                                    .map(|name| name.to_string_lossy().to_string())
+                                    .unwrap_or_else(|| entry.clone());
+                                let button = ui.add_enabled(
+                                    exists,
+                                    egui::Button::new(if exists {
+                                        label
+                                    } else {
+                                        format!("{label} ({})", tr("missing"))
+                                    }),
+                                );
+                                if button.clicked() {
+                                    recent_clicked = Some(entry.clone());
+                                    ui.close();
+                                }
+                            }
+                        });
+                        ui.separator();
+                        if ui
+                            .add_enabled(has_project, egui::Button::new(tr("Close project")))
+                            .on_hover_text(tr(
+                                "Unload this project and return to Overview with recent projects",
+                            ))
+                            .clicked()
+                        {
+                            close_project_clicked = true;
+                            ui.close();
+                        }
+                    });
                 widgets::toolbar_divider(ui, p);
                 if icon_button(ui, p, Icon::Help, tr("Keyboard shortcuts (F1)")).clicked() {
                     help_clicked = true;
@@ -4543,9 +5133,16 @@ impl SemberyApp {
         if open_clicked {
             self.open_dialog();
         }
+        if let Some(path) = recent_clicked {
+            self.request_open_project(PathBuf::from(path));
+        }
+        if close_project_clicked {
+            self.request_close_project();
+        }
         if help_clicked
             && !self.prefs_open
             && !self.close_confirm_open
+            && !self.recovery_open
             && self.save_conflict.is_none()
         {
             self.shortcuts_open = !self.shortcuts_open;
@@ -4615,7 +5212,7 @@ impl SemberyApp {
                                 .strong()
                                 .color(p.on_surface),
                         );
-                        for entry in recent.iter().take(6) {
+                        for entry in recent.iter().take(8) {
                             let exists = Path::new(entry).exists();
                             let label = format!(
                                 "{}  ·  {}",
@@ -4686,7 +5283,7 @@ impl SemberyApp {
                 diagnostics::reveal_path(Path::new(&path));
             }
             if let Some(path) = open_recent {
-                self.load_project(PathBuf::from(path));
+                self.request_open_project(PathBuf::from(path));
             }
             return;
         };
@@ -4729,6 +5326,8 @@ impl SemberyApp {
         let mut open_result: Option<String> = None;
         let mut open_results_all = false;
         let mut open_clicked = false;
+        let mut switch_project_clicked = false;
+        let mut close_project_clicked = false;
         let mut import_clicked = false;
         let mut open_view: Option<View> = None;
         let mut summary_click: Option<ModelSummaryClick> = None;
@@ -4777,12 +5376,21 @@ impl SemberyApp {
                             .frame(widgets::popup_frame(p))
                             .show(|ui| {
                                 ui.set_min_width(200.0);
+                                if ui.button(tr("Open another project…")).clicked() {
+                                    switch_project_clicked = true;
+                                    ui.close();
+                                }
                                 if ui.button(tr("Import data file…")).clicked() {
                                     import_clicked = true;
                                     ui.close();
                                 }
                                 if ui.button(tr("Open project folder")).clicked() {
                                     open_clicked = true;
+                                    ui.close();
+                                }
+                                ui.separator();
+                                if ui.button(tr("Close project")).clicked() {
+                                    close_project_clicked = true;
                                     ui.close();
                                 }
                             });
@@ -5033,6 +5641,12 @@ impl SemberyApp {
                 }
             }
         }
+        if switch_project_clicked {
+            self.open_dialog();
+        }
+        if close_project_clicked {
+            self.request_close_project();
+        }
         if import_clicked {
             self.import_data_dialog();
         }
@@ -5107,8 +5721,40 @@ impl SemberyApp {
         rows
     }
 
+    /// Filtered/sorted row order cached by dataset revision, filter, hidden
+    /// columns and sort. Returns shared handles so scrolling/hovering does not
+    /// recompute or copy the full row index list every frame.
+    fn cached_display_rows(&mut self) -> (Rc<Vec<usize>>, Rc<HashSet<usize>>) {
+        if self.dataset.is_none() {
+            return (Rc::new(Vec::new()), Rc::new(HashSet::new()));
+        }
+        let key = DataRowsKey {
+            revision: self.data_revision,
+            filter: self.data_filter.clone(),
+            hidden_columns: self.hidden_columns.clone(),
+            sort_column: self.data_sort_column.clone(),
+            sort_asc: self.data_sort_asc,
+        };
+        if let Some(cache) = self.data_rows_cache.as_ref() {
+            if cache.key == key {
+                return (Rc::clone(&cache.rows), Rc::clone(&cache.row_set));
+            }
+        }
+        let rows = Rc::new(self.data_display_rows());
+        let row_set = Rc::new(rows.iter().copied().collect::<HashSet<usize>>());
+        self.data_rows_generation = self.data_rows_generation.wrapping_add(1);
+        let generation = self.data_rows_generation;
+        self.data_rows_cache = Some(DataRowsCache {
+            key,
+            rows: Rc::clone(&rows),
+            row_set: Rc::clone(&row_set),
+            generation,
+        });
+        (rows, row_set)
+    }
+
     fn data_view(&mut self, ui: &mut Ui, p: &Palette) {
-        let Some(dataset) = self.dataset.clone() else {
+        if self.dataset.is_none() {
             empty_state(
                 ui,
                 p,
@@ -5116,6 +5762,10 @@ impl SemberyApp {
                 tr("No dataset loaded"),
                 "Open a project with a CSV, Excel or SPSS data file to inspect observations here.",
             );
+            return;
+        }
+        let (rows_filtered, row_set) = self.cached_display_rows();
+        let Some(dataset) = self.dataset.take() else {
             return;
         };
         let n = dataset.n_obs();
@@ -5429,14 +6079,14 @@ impl SemberyApp {
             .filter(|(_, name)| !self.hidden_columns.contains(name))
             .map(|(index, _)| index)
             .collect();
-        let rows_filtered = self.data_display_rows();
         // Selection always tracks rows that are currently shown: filtering rows
         // out drops them from the selection so counts and copies stay honest.
-        self.data_selected_rows
-            .retain(|row| rows_filtered.contains(row));
+        if !self.data_selected_rows.is_empty() {
+            self.data_selected_rows.retain(|row| row_set.contains(row));
+        }
         if self
             .data_row_anchor
-            .is_some_and(|row| !rows_filtered.contains(&row))
+            .is_some_and(|row| !row_set.contains(&row))
         {
             self.data_row_anchor = None;
         }
@@ -5493,21 +6143,32 @@ impl SemberyApp {
         let mut header_action: Option<DataHeaderAction> = None;
         let mut sort_click: Option<(String, bool)> = None;
         let mut summary_click: Option<usize> = None;
-        widgets::card(p).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            if filtered_count == 0 {
-                ui.label(
-                    RichText::new(tr("No rows match the current filter."))
-                        .size(13.0)
-                        .color(p.on_surface_variant),
-                );
-                return;
-            }
-            let max_height = (ui.available_height() - 58.0).max(200.0);
-            let header_font = FontId::proportional(11.5);
-            let cell_font = FontId::monospace(12.5);
-            let row_num_width = 60.0;
-            let mut column_widths: Vec<f32> = Vec::with_capacity(visible_columns.len());
+        let header_font = FontId::proportional(11.5);
+        let cell_font = FontId::monospace(12.5);
+        let row_num_width = 60.0;
+        // Column widths only depend on the visible columns and the current
+        // page/filter/sort. Cache them so hover, scrolling and pointer motion
+        // never re-measure every header/cell with the text layout engine.
+        let rows_generation = self
+            .data_rows_cache
+            .as_ref()
+            .map(|cache| cache.generation)
+            .unwrap_or(0);
+        let widths_cached = self.data_width_cache.as_ref().is_some_and(|cache| {
+            cache.rows_generation == rows_generation
+                && cache.revision == self.data_revision
+                && cache.visible_columns == visible_columns
+                && cache.start == start
+                && cache.end == end
+        });
+        let column_widths: Vec<f32> = if widths_cached {
+            self.data_width_cache
+                .as_ref()
+                .map(|cache| cache.widths.clone())
+                .unwrap_or_default()
+        } else {
+            let mut widths: Vec<f32> = Vec::with_capacity(visible_columns.len());
+            let sample_rows = &rows_filtered[start.min(filtered_count)..end.min(filtered_count)];
             for &column in &visible_columns {
                 let mut width = ui
                     .painter()
@@ -5519,12 +6180,7 @@ impl SemberyApp {
                     .size()
                     .x
                     + 30.0;
-                for &row_index in rows_filtered
-                    .iter()
-                    .skip(start)
-                    .take(end.saturating_sub(start))
-                    .take(80)
-                {
+                for &row_index in sample_rows.iter().take(80) {
                     let cell_text = format_cell(dataset.rows[row_index][column]);
                     let cell_width = ui
                         .painter()
@@ -5534,14 +6190,43 @@ impl SemberyApp {
                         + 28.0;
                     width = width.max(cell_width);
                 }
-                column_widths.push(width.clamp(76.0, 300.0));
+                widths.push(width.clamp(76.0, 300.0));
             }
-            let total_width = row_num_width + column_widths.iter().sum::<f32>() + 16.0;
+            self.data_width_cache = Some(DataWidthCache {
+                rows_generation,
+                revision: self.data_revision,
+                visible_columns: visible_columns.clone(),
+                start,
+                end,
+                widths: widths.clone(),
+            });
+            widths
+        };
+        let mut column_offsets: Vec<f32> = Vec::with_capacity(column_widths.len() + 1);
+        column_offsets.push(0.0);
+        for width in &column_widths {
+            let next = column_offsets.last().copied().unwrap_or(0.0) + *width;
+            column_offsets.push(next);
+        }
+        let total_width = row_num_width + column_widths.iter().sum::<f32>() + 16.0;
+        let selected_rows_snapshot = selected_display_rows.clone();
+        widgets::card(p).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            if filtered_count == 0 {
+                ui.label(
+                    RichText::new(tr("No rows match the current filter."))
+                        .size(13.0)
+                        .color(p.on_surface_variant),
+                );
+                return;
+            }
+            let max_height = (ui.available_height() - 58.0).max(200.0);
             egui::ScrollArea::both()
                 .id_salt("data_scroll")
                 .max_height(max_height)
                 .show(ui, |ui| {
                     ui.set_min_width(total_width);
+                    let clip = ui.clip_rect();
                     let (header_rect, _) =
                         ui.allocate_exact_size(Vec2::new(total_width, 32.0), Sense::hover());
                     let painter = ui.painter().clone();
@@ -5555,10 +6240,19 @@ impl SemberyApp {
                         header_font.clone(),
                         p.on_surface_variant,
                     );
-                    let mut x = header_rect.left() + row_num_width;
-                    for (visible_index, &column) in visible_columns.iter().enumerate() {
+                    let col_range = visible_column_range(
+                        &column_offsets,
+                        header_rect.left() + row_num_width,
+                        clip.left(),
+                        clip.right(),
+                    );
+                    for visible_index in col_range.clone() {
+                        let column = visible_columns[visible_index];
                         let cell = Rect::from_min_size(
-                            Pos2::new(x, header_rect.top()),
+                            Pos2::new(
+                                header_rect.left() + row_num_width + column_offsets[visible_index],
+                                header_rect.top(),
+                            ),
                             Vec2::new(column_widths[visible_index], header_rect.height()),
                         );
                         let response = ui.interact(
@@ -5584,7 +6278,7 @@ impl SemberyApp {
                             );
                         }
                         let arrow = if sorted {
-                            if self.data_sort_asc { " ▲" } else { " ▼" }
+                            if self.data_sort_asc { " ^" } else { " v" }
                         } else {
                             ""
                         };
@@ -5646,15 +6340,38 @@ impl SemberyApp {
                                 ui.close();
                             }
                         });
-                        x += column_widths[visible_index];
                     }
-                    let page_rows = &rows_filtered[start..end];
-                    for (display_index, &row_index) in page_rows.iter().enumerate() {
-                        let (row_rect, row_response) =
-                            ui.allocate_exact_size(Vec2::new(total_width, 28.0), Sense::click());
+                    let page_len = end.saturating_sub(start);
+                    let (body_rect, _) = ui.allocate_exact_size(
+                        Vec2::new(total_width, (page_len as f32 * 28.0).max(1.0)),
+                        Sense::hover(),
+                    );
+                    let row_range = visible_row_range(
+                        body_rect.top(),
+                        clip.top(),
+                        clip.bottom(),
+                        28.0,
+                        page_len,
+                    );
+                    let selected_count = selected_rows_snapshot.len();
+                    let can_hide = visible_columns.len() > 1;
+                    let total_columns_width = column_offsets.last().copied().unwrap_or(0.0);
+                    for local_index in row_range {
+                        let row_index = rows_filtered[start + local_index];
+                        let row_rect = Rect::from_min_size(
+                            Pos2::new(
+                                body_rect.left(),
+                                body_rect.top() + local_index as f32 * 28.0,
+                            ),
+                            Vec2::new(total_width, 28.0),
+                        );
+                        let row_response = ui.interact(
+                            row_rect,
+                            ui.make_persistent_id(("data_row", row_index)),
+                            Sense::click(),
+                        );
                         let selected = self.data_selected_rows.contains(&row_index);
                         let hovered = row_response.hovered();
-                        let painter = ui.painter().clone();
                         if selected {
                             painter.rect_filled(
                                 row_rect.shrink2(Vec2::new(2.0, 1.0)),
@@ -5673,7 +6390,7 @@ impl SemberyApp {
                                 CornerRadius::same(5),
                                 mix(p.surface, p.surface_container, 0.7),
                             );
-                        } else if display_index % 2 == 1 {
+                        } else if local_index % 2 == 1 {
                             painter.rect_filled(
                                 row_rect.shrink2(Vec2::new(2.0, 1.0)),
                                 CornerRadius::same(5),
@@ -5700,10 +6417,15 @@ impl SemberyApp {
                             FontId::monospace(11.5),
                             muted,
                         );
-                        let mut cell_x = row_rect.left() + row_num_width;
-                        for (visible_index, &column) in visible_columns.iter().enumerate() {
+                        for visible_index in col_range.clone() {
+                            let column = visible_columns[visible_index];
                             let cell = Rect::from_min_size(
-                                Pos2::new(cell_x, row_rect.top()),
+                                Pos2::new(
+                                    row_rect.left()
+                                        + row_num_width
+                                        + column_offsets[visible_index],
+                                    row_rect.top(),
+                                ),
                                 Vec2::new(column_widths[visible_index], row_rect.height()),
                             );
                             let value = format_cell(dataset.rows[row_index][column]);
@@ -5716,20 +6438,20 @@ impl SemberyApp {
                                     cell_font.clone(),
                                     text_color,
                                 );
-                            cell_x += column_widths[visible_index];
                         }
                         let pointer_pos = row_response
                             .interact_pointer_pos()
                             .or_else(|| ui.ctx().pointer_hover_pos());
+                        let cells_left = row_rect.left() + row_num_width;
                         let cell_column = |px: f32| -> Option<usize> {
-                            let mut cx = row_rect.left() + row_num_width;
-                            for (visible_index, &column) in visible_columns.iter().enumerate() {
-                                if px >= cx && px < cx + column_widths[visible_index] {
-                                    return Some(column);
-                                }
-                                cx += column_widths[visible_index];
+                            let rel = px - cells_left;
+                            if rel < 0.0 || rel >= total_columns_width {
+                                return None;
                             }
-                            None
+                            let index = column_offsets
+                                .partition_point(|offset| *offset <= rel)
+                                .saturating_sub(1);
+                            visible_columns.get(index).copied()
                         };
                         if row_response.clicked() {
                             let (shift, ctrl) = ui.input(|input| {
@@ -5785,9 +6507,6 @@ impl SemberyApp {
                             .data_context_column
                             .or(hover_column)
                             .or_else(|| visible_columns.first().copied());
-                        let selected_rows: Vec<usize> = selected_display_rows.clone();
-                        let selected_count = selected_rows.len();
-                        let can_hide = visible_columns.len() > 1;
                         let menu_column = clicked_column;
                         let mut row_menu_action: Option<DataRowAction> = None;
                         row_response.context_menu(|ui| {
@@ -5814,7 +6533,7 @@ impl SemberyApp {
                                         .button(format!("Copy selected rows ({selected_count})"))
                                         .clicked()
                                 {
-                                    let text = selected_rows
+                                    let text = selected_rows_snapshot
                                         .iter()
                                         .map(|&row| {
                                             data_row_copy_text(&dataset, &visible_columns, row)
@@ -5824,7 +6543,7 @@ impl SemberyApp {
                                     ui.ctx().copy_text(text.clone());
                                     row_menu_action = Some(DataRowAction::Copied(format!(
                                         "{} rows",
-                                        selected_rows.len()
+                                        selected_rows_snapshot.len()
                                     )));
                                     ui.close();
                                 }
@@ -6036,6 +6755,8 @@ impl SemberyApp {
             self.data_selected_rows.clear();
             self.data_row_anchor = None;
         }
+        // Hand the dataset back before actions that call &mut self helpers.
+        self.dataset = Some(dataset);
         if use_group {
             self.use_group_source();
         }
@@ -6384,14 +7105,21 @@ impl SemberyApp {
             }
         });
         if keys.help {
-            if !self.prefs_open && !self.close_confirm_open && self.save_conflict.is_none() {
+            if !self.prefs_open
+                && !self.close_confirm_open
+                && !self.recovery_open
+                && self.save_conflict.is_none()
+            {
                 self.shortcuts_open = !self.shortcuts_open;
             }
             return;
         }
         if keys.escape && !egui::Popup::is_any_open(ctx) {
-            if self.close_confirm_open {
+            if self.recovery_open {
+                self.recovery_open = false;
+            } else if self.close_confirm_open {
                 self.close_confirm_open = false;
+                self.close_confirm_action = PendingCloseAction::Quit;
             } else if self.save_conflict.is_some() {
                 self.save_conflict = None;
                 self.status = Some((
@@ -6600,16 +7328,29 @@ impl SemberyApp {
                     self.selected_construct.clone().into_iter().collect()
                 };
                 if !names.is_empty() {
+                    let bounds = self
+                        .project
+                        .as_ref()
+                        .map(|project| {
+                            canvas::CanvasBounds::for_model(
+                                &project.model.constructs,
+                                &project.layout,
+                            )
+                        })
+                        .unwrap_or(canvas::CanvasBounds {
+                            width: LOGICAL_WIDTH,
+                            height: LOGICAL_HEIGHT,
+                        });
                     self.push_undo();
                     if let Some(project) = self.project.as_mut() {
                         for name in &names {
                             if let Some(position) = project.layout.get(name).copied() {
                                 project.layout.insert(
                                     name.clone(),
-                                    [
-                                        (position[0] + dx).clamp(85.0, LOGICAL_WIDTH - 85.0),
-                                        (position[1] + dy).clamp(55.0, LOGICAL_HEIGHT - 55.0),
-                                    ],
+                                    bounds.clamp_position(
+                                        [position[0] + dx, position[1] + dy],
+                                        false,
+                                    ),
                                 );
                             } else if let Some(default_position) = canvas::default_layout(
                                 &project.model.constructs,
@@ -6620,12 +7361,10 @@ impl SemberyApp {
                             {
                                 project.layout.insert(
                                     name.clone(),
-                                    [
-                                        (default_position[0] + dx)
-                                            .clamp(85.0, LOGICAL_WIDTH - 85.0),
-                                        (default_position[1] + dy)
-                                            .clamp(55.0, LOGICAL_HEIGHT - 55.0),
-                                    ],
+                                    bounds.clamp_position(
+                                        [default_position[0] + dx, default_position[1] + dy],
+                                        false,
+                                    ),
                                 );
                             }
                         }
@@ -6800,8 +7539,13 @@ impl SemberyApp {
                 }
                 if self.project.is_some() {
                     if self.dirty {
-                        let text = if self.autosave_enabled && self.project_file.is_some() {
-                            "Unsaved changes · autosaving"
+                        let text = if self.autosave_enabled
+                            && self.dirty_since.is_none()
+                            && self.last_autosave.is_some()
+                        {
+                            "Unsaved changes · recovery draft saved"
+                        } else if self.autosave_enabled {
+                            "Unsaved changes · recovery draft pending"
                         } else {
                             "Unsaved changes"
                         };
@@ -7249,6 +7993,11 @@ impl eframe::App for SemberyApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frame_count += 1;
         let ctx = ui.ctx().clone();
+        // A modal owns the cursor: clear any grab/move cursor left over from
+        // the canvas or a previous hover before widgets set their own cursor.
+        if self.any_dialog_open() {
+            ctx.set_cursor_icon(CursorIcon::Default);
+        }
         let root_rect = ui.max_rect();
         let native_scale = ctx.native_pixels_per_point().unwrap_or(self.native_scale);
         if (native_scale - self.native_scale).abs() > 0.001 {
@@ -7289,7 +8038,7 @@ impl eframe::App for SemberyApp {
         self.handle_close_request(&ctx);
         self.tick_status(&ctx);
         self.tick_auto_recalculate();
-        self.tick_autosave();
+        self.tick_autosave(&ctx);
         self.tick_capture();
         self.tick_update(&ctx);
         self.track_window_geometry(&ctx);
@@ -7396,6 +8145,7 @@ impl eframe::App for SemberyApp {
         self.graph_dialog_window(&ctx, &p);
         self.save_conflict_window(&ctx, &p);
         self.close_confirm_window(&ctx, &p);
+        self.recovery_window(&ctx, &p);
 
         // Theme transition overlay: textured slices of the real outgoing and
         // incoming UI flipping in place (or crossfading at lower levels).
@@ -7420,12 +8170,15 @@ impl eframe::App for SemberyApp {
                             ctx.layer_painter(LayerId::new(Order::Debug, Id::unique("theme_flip")));
                         // Capture the incoming UI before the old-UI cover is
                         // painted over it; the framebuffer never reaches the
-                        // display without the old UI on top.
-                        push_screen_capture_callback(
-                            &painter,
-                            root_rect,
-                            Arc::clone(&transition.new_slot),
-                        );
+                        // display without the old UI on top. The first covered
+                        // frame only lets egui adopt the new style.
+                        if transition.new_settle_frames == 0 {
+                            push_screen_capture_callback(
+                                &painter,
+                                root_rect,
+                                Arc::clone(&transition.new_slot),
+                            );
+                        }
                         motion::paint_old_ui_cover(&painter, root_rect, old_tex);
                         ctx.request_repaint();
                     } else {
@@ -7664,5 +8417,30 @@ mod tests {
         ];
         assert_eq!(unique_construct_name(&constructs, "COMP"), "COMP_3");
         assert_eq!(unique_construct_name(&constructs, "LIKE"), "LIKE");
+    }
+
+    #[test]
+    fn visible_column_range_virtualizes_wide_sheets() {
+        let offsets = [0.0, 100.0, 200.0, 300.0, 400.0];
+        assert_eq!(visible_column_range(&offsets, 60.0, 0.0, 250.0), 0..2);
+        assert_eq!(visible_column_range(&offsets, 60.0, 0.0, 258.0), 0..3);
+        assert_eq!(visible_column_range(&offsets, 60.0, 260.0, 460.0), 1..4);
+        assert_eq!(visible_column_range(&offsets, 60.0, 600.0, 800.0), 4..4);
+        assert_eq!(visible_column_range(&[0.0], 0.0, 0.0, 100.0), 0..0);
+    }
+
+    #[test]
+    fn visible_row_range_virtualizes_tall_pages_with_buffer() {
+        // Scrolled partway: row 0 is above the viewport.
+        assert_eq!(visible_row_range(-20.0, 0.0, 56.0, 28.0, 50), 0..4);
+        // Header scrolled away, body starts below clip top.
+        assert_eq!(visible_row_range(100.0, 100.0, 156.0, 28.0, 50), 0..3);
+        // Scrolled deep into the page.
+        let range = visible_row_range(100.0, 268.0, 324.0, 28.0, 50);
+        assert_eq!(range, 6..9);
+        // Clamped to the page bounds.
+        let tail = visible_row_range(100.0, 1260.0, 1400.0, 28.0, 10);
+        assert_eq!(tail, 10..10);
+        assert_eq!(visible_row_range(0.0, 0.0, 100.0, 28.0, 0), 0..0);
     }
 }

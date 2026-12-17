@@ -1,4 +1,4 @@
-//! Persistent user preferences (appearance, motion, sound, workspace,
+﻿//! Persistent user preferences (appearance, motion, sound, workspace,
 //! updates and remembered window geometry).
 
 use std::path::PathBuf;
@@ -49,7 +49,7 @@ pub struct Preferences {
 impl Default for Preferences {
     fn default() -> Self {
         Self {
-            theme: ThemeSet::Classic,
+            theme: ThemeSet::Sembery,
             language: Lang::En,
             ui_scale: 1.0,
             font_scale: 1.0,
@@ -382,7 +382,7 @@ mod tests {
         prefs.window_position = Some([40.0, 50.0]);
         prefs.window_maximized = true;
         prefs.reset_to_defaults();
-        assert_eq!(prefs.theme, ThemeSet::Classic);
+        assert_eq!(prefs.theme, ThemeSet::Sembery);
         assert_eq!(prefs.window_size, Some([1280.0, 800.0]));
         assert_eq!(prefs.window_position, Some([40.0, 50.0]));
         assert!(prefs.window_maximized);

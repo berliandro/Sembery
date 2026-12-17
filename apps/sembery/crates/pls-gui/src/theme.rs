@@ -1,4 +1,4 @@
-//! Theme sets, Material 3 / Material You tokens, procedural matte texture
+﻿//! Theme sets, Material 3 / Material You tokens, procedural matte texture
 //! support, high-contrast adjustment, font scaling and egui styling.
 
 use eframe::egui::{
@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "kebab-case")]
 pub enum ThemeSet {
     #[default]
-    Classic,
+    #[serde(rename = "sembery", alias = "classic")]
+    Sembery,
     AshGrey,
     MatteCarbon,
     Nightfall,
@@ -23,7 +24,7 @@ pub enum ThemeSet {
 
 impl ThemeSet {
     pub const ALL: [ThemeSet; 8] = [
-        ThemeSet::Classic,
+        ThemeSet::Sembery,
         ThemeSet::AshGrey,
         ThemeSet::MatteCarbon,
         ThemeSet::Nightfall,
@@ -36,7 +37,7 @@ impl ThemeSet {
     pub fn parse(text: &str) -> Option<Self> {
         let normalized = text.trim().to_lowercase().replace('_', "-");
         match normalized.as_str() {
-            "classic" | "light" => Some(ThemeSet::Classic),
+            "sembery" | "classic" | "light" => Some(ThemeSet::Sembery),
             "ash-grey" | "ashgrey" | "ash" => Some(ThemeSet::AshGrey),
             "matte-carbon" | "mattecarbon" | "carbon" => Some(ThemeSet::MatteCarbon),
             "nightfall" | "dark" => Some(ThemeSet::Nightfall),
@@ -50,7 +51,7 @@ impl ThemeSet {
 
     pub fn label(self) -> &'static str {
         match self {
-            ThemeSet::Classic => "Classic",
+            ThemeSet::Sembery => "Sembery",
             ThemeSet::AshGrey => "Ash grey",
             ThemeSet::MatteCarbon => "Matte carbon",
             ThemeSet::Nightfall => "Nightfall",
@@ -73,7 +74,7 @@ impl ThemeSet {
 
     pub fn palette(self, high_contrast: bool) -> Palette {
         let palette = match self {
-            ThemeSet::Classic => Palette::classic(),
+            ThemeSet::Sembery => Palette::sembery(),
             ThemeSet::AshGrey => Palette::ash_grey(),
             ThemeSet::MatteCarbon => Palette::matte_carbon(),
             ThemeSet::Nightfall => Palette::nightfall(),
@@ -109,6 +110,8 @@ pub struct Palette {
     pub surface_high: Color32,
     pub input_bg: Color32,
     pub primary: Color32,
+    pub primary_hover: Color32,
+    pub primary_pressed: Color32,
     pub on_primary: Color32,
     pub primary_container: Color32,
     pub on_primary_container: Color32,
@@ -117,6 +120,8 @@ pub struct Palette {
     pub on_secondary_container: Color32,
     pub on_surface: Color32,
     pub on_surface_variant: Color32,
+    /// Low-emphasis text and icon tone (muted hints, placeholders).
+    pub muted: Color32,
     pub outline: Color32,
     pub outline_variant: Color32,
     pub error: Color32,
@@ -176,6 +181,8 @@ impl Palette {
             surface_high,
             input_bg,
             primary,
+            primary_hover: mix(primary, Color32::BLACK, 0.09),
+            primary_pressed: mix(primary, Color32::BLACK, 0.19),
             on_primary,
             primary_container,
             on_primary_container,
@@ -184,6 +191,7 @@ impl Palette {
             on_secondary_container,
             on_surface,
             on_surface_variant,
+            muted: mix(on_surface_variant, outline, 0.35),
             outline,
             outline_variant,
             error,
@@ -203,38 +211,61 @@ impl Palette {
         }
     }
 
-    fn classic() -> Self {
-        Self::build(
-            Color32::from_rgb(0xF6, 0xF4, 0xFA),
+    /// Sembery cherry light palette. White stays dominant (60-30-10: white,
+    /// warm blush neutral surfaces, cherry accent); ink and secondary text
+    /// are warm neutral so they sit naturally beside the accent.
+    fn sembery() -> Self {
+        let mut palette = Self::build(
+            // background (#FFFFFF)
             Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            Color32::from_rgb(0xEF, 0xEC, 0xF5),
-            Color32::from_rgb(0xE7, 0xE3, 0xF0),
-            Color32::from_rgb(0xF3, 0xF1, 0xF8),
-            Color32::from_rgb(0x4A, 0x4B, 0xD8),
+            // surface (#FFFFFF)
             Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            Color32::from_rgb(0xE2, 0xE1, 0xFF),
-            Color32::from_rgb(0x1B, 0x1B, 0x6F),
-            Color32::from_rgb(0x0F, 0x76, 0x6E),
-            Color32::from_rgb(0xC9, 0xF2, 0xEC),
-            Color32::from_rgb(0x06, 0x40, 0x3B),
-            Color32::from_rgb(0x1B, 0x1B, 0x23),
-            Color32::from_rgb(0x5E, 0x5C, 0x6B),
-            Color32::from_rgb(0xB9, 0xB5, 0xC7),
-            Color32::from_rgb(0xD9, 0xD5, 0xE3),
+            // subtle surface (#FAF7F6)
+            Color32::from_rgb(0xFA, 0xF7, 0xF6),
+            // raised warm surface (derived from the soft tint)
+            Color32::from_rgb(0xF3, 0xE9, 0xE7),
+            // input background (#FAF7F6)
+            Color32::from_rgb(0xFA, 0xF7, 0xF6),
+            // primary cherry (#C24641)
+            Color32::from_rgb(0xC2, 0x46, 0x41),
+            // on primary (#FFFFFF)
+            Color32::from_rgb(0xFF, 0xFF, 0xFF),
+            // soft tint / primary container (#F6E5E4)
+            Color32::from_rgb(0xF6, 0xE5, 0xE4),
+            // ink on soft tint (#221D1C)
+            Color32::from_rgb(0x22, 0x1D, 0x1C),
+            // secondary text (#6B5F5D)
+            Color32::from_rgb(0x6B, 0x5F, 0x5D),
+            // secondary container (soft blush)
+            Color32::from_rgb(0xF6, 0xE5, 0xE4),
+            Color32::from_rgb(0x22, 0x1D, 0x1C),
+            // ink (#221D1C)
+            Color32::from_rgb(0x22, 0x1D, 0x1C),
+            // secondary text (#6B5F5D)
+            Color32::from_rgb(0x6B, 0x5F, 0x5D),
+            // border (#E7DDDC)
+            Color32::from_rgb(0xE7, 0xDD, 0xDC),
+            // border tint (#E9CBC9)
+            Color32::from_rgb(0xE9, 0xCB, 0xC9),
             Color32::from_rgb(0xB3, 0x26, 0x1E),
             Color32::from_rgb(0xFC, 0xE8, 0xE6),
             Color32::from_rgb(0x6B, 0x14, 0x0F),
             Color32::from_rgb(0x14, 0x6C, 0x43),
             Color32::from_rgb(0xD7, 0xF3, 0xE4),
             Color32::from_rgb(0x08, 0x3A, 0x22),
-            Color32::from_rgb(0x0E, 0x8A, 0x7E),
+            Color32::from_rgb(0x2F, 0x7F, 0x76),
             Color32::from_rgb(0xB4, 0x6A, 0x0A),
             Color32::from_rgb(0xB4, 0x3E, 0x6A),
-            Color32::from_rgb(0xF7, 0xF5, 0xFB),
-            Color32::from_rgba_unmultiplied(0x1B, 0x1B, 0x23, 0x14),
-            Color32::from_rgb(0xEC, 0xE9, 0xF6),
+            // alternate row (#FAF7F6)
+            Color32::from_rgb(0xFA, 0xF7, 0xF6),
+            Color32::from_rgba_unmultiplied(0x22, 0x1D, 0x1C, 0x14),
+            Color32::from_rgb(0xF6, 0xE5, 0xE4),
             false,
-        )
+        );
+        palette.primary_hover = Color32::from_rgb(0xA6, 0x3A, 0x36);
+        palette.primary_pressed = Color32::from_rgb(0x8C, 0x30, 0x2D);
+        palette.muted = Color32::from_rgb(0x9A, 0x8D, 0x8B);
+        palette
     }
 
     fn ash_grey() -> Self {
@@ -610,7 +641,7 @@ pub fn apply(ctx: &egui::Context, theme: ThemeSet, high_contrast: bool, font_sca
         ctx.set_style_of(Theme::Dark, style);
         ctx.set_style_of(
             Theme::Light,
-            build_style(ThemeSet::Classic.palette(false), false, font_scale),
+            build_style(ThemeSet::Sembery.palette(false), false, font_scale),
         );
         ctx.set_theme(ThemePreference::Dark);
     } else {
@@ -620,5 +651,42 @@ pub fn apply(ctx: &egui::Context, theme: ThemeSet, high_contrast: bool, font_sca
             build_style(ThemeSet::Nightfall.palette(false), true, font_scale),
         );
         ctx.set_theme(ThemePreference::Light);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rgb(color: Color32) -> [u8; 3] {
+        [color.r(), color.g(), color.b()]
+    }
+
+    #[test]
+    fn sembery_theme_is_cherry_and_keeps_legacy_aliases() {
+        assert_eq!(ThemeSet::Sembery.label(), "Sembery");
+        assert_eq!(ThemeSet::parse("sembery"), Some(ThemeSet::Sembery));
+        assert_eq!(ThemeSet::parse("classic"), Some(ThemeSet::Sembery));
+        assert_eq!(ThemeSet::parse("light"), Some(ThemeSet::Sembery));
+        // Existing preference files stored "classic" before the rename.
+        let legacy: ThemeSet = serde_json::from_str("\"classic\"").unwrap();
+        assert_eq!(legacy, ThemeSet::Sembery);
+        let saved: ThemeSet = serde_json::from_str("\"sembery\"").unwrap();
+        assert_eq!(saved, ThemeSet::Sembery);
+
+        let palette = ThemeSet::Sembery.palette(false);
+        assert_eq!(rgb(palette.bg), [0xFF, 0xFF, 0xFF]);
+        assert_eq!(rgb(palette.surface), [0xFF, 0xFF, 0xFF]);
+        assert_eq!(rgb(palette.surface_container), [0xFA, 0xF7, 0xF6]);
+        assert_eq!(rgb(palette.primary), [0xC2, 0x46, 0x41]);
+        assert_eq!(rgb(palette.primary_hover), [0xA6, 0x3A, 0x36]);
+        assert_eq!(rgb(palette.primary_pressed), [0x8C, 0x30, 0x2D]);
+        assert_eq!(rgb(palette.primary_container), [0xF6, 0xE5, 0xE4]);
+        assert_eq!(rgb(palette.outline_variant), [0xE9, 0xCB, 0xC9]);
+        assert_eq!(rgb(palette.on_surface), [0x22, 0x1D, 0x1C]);
+        assert_eq!(rgb(palette.on_surface_variant), [0x6B, 0x5F, 0x5D]);
+        assert_eq!(rgb(palette.muted), [0x9A, 0x8D, 0x8B]);
+        assert_eq!(rgb(palette.outline), [0xE7, 0xDD, 0xDC]);
+        assert!(!palette.texture);
     }
 }

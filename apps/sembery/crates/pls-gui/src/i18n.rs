@@ -1,4 +1,4 @@
-//! Lightweight localization (English + Bahasa Indonesia).
+﻿//! Lightweight localization (English + Bahasa Indonesia).
 //!
 //! UI source strings are written in English and passed through `tr("...")`;
 //! when Indonesian is active the dictionary below returns the translation and
@@ -859,6 +859,24 @@ pub fn tr(en: &'static str) -> &'static str {
         }
         "Download & install" => "Unduh & pasang",
         "Retry update" => "Coba perbarui lagi",
+        "Project" => "Proyek",
+        "Project actions" => "Tindakan proyek",
+        "Open project…" => "Buka proyek…",
+        "No recent projects" => "Belum ada proyek terbaru",
+        "missing" => "hilang",
+        "Close project" => "Tutup proyek",
+        "Open another project…" => "Buka proyek lain…",
+        "Recover unsaved work" => "Pulihkan pekerjaan belum tersimpan",
+        "Unsaved project" => "Proyek belum tersimpan",
+        "Draft saved" => "Draf disimpan",
+        "Discard" => "Buang",
+        "Recover" => "Pulihkan",
+        "Later" => "Nanti",
+        "Recovery draft discarded." => "Draf pemulihan dibuang.",
+        "Autosave recovery drafts" => "Simpan otomatis draf pemulihan",
+        "Autosave writes recovery drafts to a separate folder after a short pause. Your project file changes only when you press Save, and unfinished drafts are offered for recovery after a crash." => {
+            "Simpan otomatis menulis draf pemulihan ke folder terpisah setelah jeda singkat. Berkas proyek hanya berubah saat Anda menekan Simpan, dan draf yang belum selesai ditawarkan untuk dipulihkan setelah aplikasi berhenti mendadak."
+        }
         _ => en,
     }
 }
