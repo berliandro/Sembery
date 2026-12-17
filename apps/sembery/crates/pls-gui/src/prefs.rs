@@ -233,39 +233,20 @@ impl Preferences {
         let _ = std::fs::copy(path, backup);
     }
 
-    /// Saves atomically (write temp file, then replace) and logs failures.
+    /// Saves atomically through `pls_io::write_atomic` (same-folder staging,
+    /// flush, Windows rename retries) and logs failures.
     pub fn save(&self) -> bool {
         let path = Self::config_path();
-        if let Some(parent) = path.parent() {
-            if let Err(error) = std::fs::create_dir_all(parent) {
-                crate::diagnostics::log(
-                    "prefs",
-                    &format!("could not create config folder: {error}"),
-                );
-                return false;
-            }
-        }
         let Ok(text) = serde_json::to_string_pretty(self) else {
             return false;
         };
-        let temp = path.with_extension("json.tmp");
-        if let Err(error) = std::fs::write(&temp, text) {
-            crate::diagnostics::log("prefs", &format!("could not write preferences: {error}"));
-            return false;
-        }
-        if let Err(error) = std::fs::rename(&temp, &path) {
-            // Some filesystems refuse rename over an existing file; retry with a copy.
-            if let Err(copy_error) = std::fs::copy(&temp, &path) {
-                crate::diagnostics::log(
-                    "prefs",
-                    &format!("could not replace preferences ({error}; {copy_error})"),
-                );
-                let _ = std::fs::remove_file(&temp);
-                return false;
+        match pls_io::write_atomic(&path, text.as_bytes()) {
+            Ok(()) => true,
+            Err(error) => {
+                crate::diagnostics::log("prefs", &format!("could not save preferences: {error}"));
+                false
             }
-            let _ = std::fs::remove_file(&temp);
         }
-        true
     }
 }
 

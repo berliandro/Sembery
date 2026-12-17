@@ -275,7 +275,12 @@ mod tests {
         let leftovers = std::fs::read_dir(recovery_dir(&config))
             .unwrap()
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_name().to_string_lossy().ends_with(".tmp"))
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .ends_with(".sembery_tmp")
+            })
             .count();
         assert_eq!(leftovers, 0);
 
@@ -325,5 +330,15 @@ mod tests {
         );
         assert!(snapshot_key(None, &a, Some(dir)).starts_with("u-"));
         assert!(snapshot_key(Some(Path::new("C:/p.json")), &a, Some(dir)).starts_with("p-"));
+    }
+
+    #[test]
+    fn recovery_snapshot_parser_never_panics_on_damaged_json() {
+        let project = Project::new("demo", "data.csv", demo_spec());
+        let snapshot = RecoverySnapshot::new(project, None, Some(Path::new("C:/data")));
+        let seed = serde_json::to_vec(&snapshot).unwrap();
+        pls_testkit::hostile::hammer("recovery snapshot", &seed, 400, |data| {
+            let _ = serde_json::from_slice::<RecoverySnapshot>(data);
+        });
     }
 }

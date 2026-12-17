@@ -177,6 +177,24 @@ fn format_saved_time(unix_secs: u64) -> String {
     diagnostics::format_utc(unix_secs)
 }
 
+/// Old enough that no live save (including flush/rename and Windows scanner
+/// retry backoff) can still be using its staging file.
+const STAGING_SWEEP_AGE: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+fn sweep_staging_dir(dir: &Path) {
+    if let Ok(removed) = pls_io::sweep_temp_files(dir, STAGING_SWEEP_AGE) {
+        if removed > 0 {
+            diagnostics::log(
+                "file",
+                &format!(
+                    "removed {removed} stale staging file(s) from {}",
+                    dir.display()
+                ),
+            );
+        }
+    }
+}
+
 #[derive(Clone)]
 struct Snapshot {
     project: Project,
@@ -836,6 +854,9 @@ impl SemberyApp {
                 }
             }
         }
+        let config_dir = Preferences::config_dir();
+        sweep_staging_dir(&config_dir);
+        sweep_staging_dir(&recovery::recovery_dir(&config_dir));
         if app.screenshot_path.is_none() {
             app.recovery_entries = recovery::scan(&Preferences::config_dir());
             app.recovery_open = !app.recovery_entries.is_empty();
@@ -1488,6 +1509,7 @@ impl SemberyApp {
                     .parent()
                     .unwrap_or_else(|| Path::new("."))
                     .to_path_buf();
+                sweep_staging_dir(&dir);
                 self.results = load_results(&dir);
                 self.pls_result = load_pls_result(&dir);
                 self.results_file = if self.results.contains_key("results.json") {
@@ -1723,11 +1745,9 @@ impl SemberyApp {
                 };
                 let mut project = Project::new(stem.clone(), absolute.display().to_string(), spec);
                 project.data = absolute.display().to_string();
-                self.project_dir = Some(
-                    path.parent()
-                        .unwrap_or_else(|| Path::new("."))
-                        .to_path_buf(),
-                );
+                let parent = path.parent().unwrap_or_else(|| Path::new("."));
+                sweep_staging_dir(parent);
+                self.project_dir = Some(parent.to_path_buf());
                 self.project_file = None;
                 self.project_path_input.clear();
                 self.results.clear();

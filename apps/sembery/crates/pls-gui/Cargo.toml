@@ -21,3 +21,6 @@ rfd.workspace = true
 image.workspace = true
 lewton.workspace = true
 zip.workspace = true
+
+[dev-dependencies]
+pls-testkit = { path = "../pls-testkit" }

@@ -1,4 +1,4 @@
-# Sembery toolbar and view-bar redesign (v1.9.0)
+﻿# Sembery toolbar and view-bar redesign (v1.9.0)
 
 This note records the research behind the v1.9.0 layout pass and the rules now used for the global top bar, every page toolbar, and the Settings window. The goal is calm, predictable hierarchy: one clear primary action, grouped related controls with consistent heights and spacing, progressive disclosure for options that do not need permanent space, and hover hints instead of permanent explanatory text.
 
@@ -40,7 +40,7 @@ Checked 2026-12-17 against current public documentation.
 
 ## Brand asset sources
 
-The source VectorCraft document is `foundation/brand/sembery-logo.vectorcraft`; exported icon SVGs live under `website/site/assets/` (`sembery-icon-padded.svg`, `sembery-icon-square.svg`, `sembery-icon-circle.svg`, plus `website/site/favicon.svg`) and the app uses `apps/sembery/crates/pls-gui/assets/sembery-app-icon.svg` (cherry square full-bleed, v1.10.0) with its derived `sembery-app-icon-256.png`, `sembery-app-icon.ico` and `sembery-app-icon.res` (version metadata 1.10.0). Transparent glyph variants `sembery-mark-cherry.svg` and `sembery-mark-white.svg` live alongside them. In v1.10.0 the palette moved to the Sembery cherry theme and the app icon was recolored to cherry; the website files are maintained separately.
+The source VectorCraft document is `foundation/brand/sembery-logo.vectorcraft`; exported icon SVGs live under `website/site/assets/` (`sembery-icon-padded.svg`, `sembery-icon-square.svg`, `sembery-icon-circle.svg`, plus `website/site/favicon.svg`) and the app uses `apps/sembery/crates/pls-gui/assets/sembery-app-icon.svg` (cherry square full-bleed, v1.10.0) with its derived `sembery-app-icon-256.png`, `sembery-app-icon.ico` and `sembery-app-icon.res` (version metadata 1.10.1). Transparent glyph variants `sembery-mark-cherry.svg` and `sembery-mark-white.svg` live alongside them. In v1.10.0 the palette moved to the Sembery cherry theme and the app icon was recolored to cherry; the website files are maintained separately.
 
 ## Verification
 

@@ -1,0 +1,10 @@
+[package]
+name = "pls-testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Test-only hostile-input helpers for Sembery parsers"
+
+[dependencies]

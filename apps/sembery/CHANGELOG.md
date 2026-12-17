@@ -2,6 +2,14 @@
 
 All notable changes to Sembery are recorded here. Versions match the workspace version in `Cargo.toml` and the GitHub Release tag.
 
+## 1.10.1 - 2026-12-18
+
+### Hardened atomic saves and hostile parser tests
+- **Atomic-write hardening (ported from craft-libs `craft-atomic`, MIT OR Apache-2.0, with attribution)**: `pls-io::write_atomic` now uses unique hidden same-directory staging names (`.<file>.<pid>-<n>.sembery_tmp`, `create_new`, truncated stems within 255-byte limits), `write_all` + `sync_all` + rename, Windows transient-lock retry/backoff (`PermissionDenied` and sharing/lock violations 32/33: 7 attempts, 10 ms doubling to 200 ms; `RenameRetry::platform()`), Unix parent-directory fsync best effort, failure cleanup (destination untouched, staging removed), `sweep_temp_files(dir, min_age)` for orphaned staging files, and `temp_name`/`retry_rename` helpers. Ported locally instead of adding a git-only dependency or raising Sembery's MSRV.
+- **Wired into app storage**: `Preferences::save` now writes through `pls_io::write_atomic` (removing the old copy fallback; normal NTFS saves stay atomic with Windows retry); recovery drafts already share it. App startup sweeps stale staging files older than 1 hour from the config folder and recovery folder, and project/import loads sweep the project/data folder. Real Windows tests open the destination with `share_mode(0)` to force a sharing violation and verify (a) `write_atomic` retries until the handle closes and replaces the file, and (b) a persistent lock leaves the old destination intact with no staging leftovers.
+- **Hostile parser tests (borrowed from craft-libs `craft-testkit`, attributed)**: added internal test-only `pls-testkit` (`publish = false`, no external dependencies) with deterministic xorshift64* mutations (bit flip, byte/extreme overwrites, deletions, truncations), sampled truncations for large binary seeds, and a worker-thread `hammer` that catches panics and enforces a 10 s per-case timeout. Sweeps added for `pls-io` CSV/TXT `read_data`, project JSON direct parse and `Project::load`, and XLSX workbooks; `pls-dist` keyring JSON/verify/unwrap, encrypted pack decryption, and invite/base32/master decoders; `pls-gui` recovery snapshot JSON. No panics or hangs were found.
+- Version 1.10.1; no new external crates (new workspace test-only crate `pls-testkit`); all 33 screenshots refreshed for the 1.10.1 version labels; localization unchanged at 568 entries. Tests: `pls-io` 23 unit + 4 hostile integration, `pls-dist` 6 unit + 3 hostile integration, `pls-testkit` 3, `pls-gui` 46, `pls-core` 62, `pls-cli` reference 1.
+
 ## 1.10.0 - 2026-12-17
 
 ### Sembery cherry rebrand, project recovery, modal/canvas fixes
