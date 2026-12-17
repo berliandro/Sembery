@@ -20,7 +20,14 @@ if (Test-Path -LiteralPath $fontsSource) {
     New-Item -ItemType Directory -Force -Path $fontsDestination | Out-Null
     Copy-Item -Path (Join-Path $fontsSource '*') -Destination $fontsDestination -Force
 }
+$assetsSource = Join-Path $site 'assets'
+$assetsDestination = Join-Path $root 'assets'
+if (Test-Path -LiteralPath $assetsSource) {
+    if (Test-Path -LiteralPath $assetsDestination) { Remove-Item -Recurse -Force -LiteralPath $assetsDestination }
+    New-Item -ItemType Directory -Force -Path $assetsDestination | Out-Null
+    Copy-Item -Path (Join-Path $assetsSource '*') -Destination $assetsDestination -Force
+}
 if (-not (Test-Path -LiteralPath (Join-Path $root '.nojekyll'))) {
     New-Item -ItemType File -Path (Join-Path $root '.nojekyll') | Out-Null
 }
-Write-Host 'Published website/site -> repository root (index.html, styles.css, script.js, favicon.svg, 404.html, fonts/, .nojekyll).'
+Write-Host 'Published website/site -> repository root (index.html, styles.css, script.js, favicon.svg, 404.html, assets/, fonts/, .nojekyll).'

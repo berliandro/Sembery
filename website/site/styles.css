@@ -162,10 +162,6 @@ button {
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 12px;
-  background: var(--primary);
-  color: #fff;
-  box-shadow: 0 6px 16px rgba(34, 29, 28, 0.16);
 }
 
 .nav {
