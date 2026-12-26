@@ -59,3 +59,10 @@ Checked 2026-12-17.
 - `apps/sembery/crates/pls-gui/src/canvas.rs`: dynamic bounds, pointer-origin drag state, snap spring, pan limits/rubber band/spring, layer-aware hover.
 - `apps/sembery/crates/pls-gui/src/widgets.rs`: top-layer guard in `zoom_slider`, primary button hover/pressed palette tokens, shared modal backdrop behavior.
 - `apps/sembery/crates/pls-gui/src/motion.rs`: dark-to-light seam-free incoming tiles and transition test.
+
+## SmartPLS 4 parity pass (post-v1.10.1, 2026-12-22)
+
+- Model building follows SmartPLS 4's indicator-first workflow: the Model view shows a left Indicators panel (filter, multi-select, Create construct, Add to selected) alongside the canvas and inspector; the project can hold multiple models (`other_models` in project JSON with a Model picker and New model).
+- Data import opens a Data setup modal before creating the project (delimiter, decimal separator, missing marker, None/Mean replacement/Casewise deletion/Pairwise deletion) and the same modal is reachable from Data overflow to revisit the current project and rename/remove indicators; persisted through Project fields (`missing_marker`, `decimal_separator`, `column_renames`, `removed_columns`).
+- Data view shows a workflow stepper (Import data -> Build model -> Calculate -> Review results); Calculate opens a SmartPLS-style menu (PLS-SEM algorithm / Bootstrapping / All analyses) and validation gates Calculate.
+- Results uses left report navigation with threshold-colored cells and dedicated bootstrap tables; Report previews all sections; HTML exports include threshold classes. Formulas and unverified reference parity notes are recorded in `foundation/engineering/PORTING.md` and `ZERO_GAP_PLAN.md`.

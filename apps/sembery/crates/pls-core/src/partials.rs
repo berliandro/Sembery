@@ -7,12 +7,12 @@ use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
-use crate::advanced::{MgaOptions, mga, plsc};
-use crate::algorithm::{PlsOptions, estimate};
+use crate::advanced::{MgaOptions, mga, plsc_with_cancel};
+use crate::algorithm::{PlsOptions, estimate_with_cancel};
 use crate::data::Dataset;
 use crate::error::{PlsError, Result};
 use crate::model::ResolvedModel;
-use crate::resample::{BootstrapOptions, IntervalSummary, summarize};
+use crate::resample::{BootstrapOptions, IntervalSummary, summarize_with_cancel};
 
 // ---------------------------------------------------------------------------
 // PLSc bootstrap
@@ -58,12 +58,23 @@ pub fn plsc_bootstrap(
     options: &PlsOptions,
     bootstrap: &BootstrapOptions,
 ) -> Result<PlscBootstrapResult> {
+    plsc_bootstrap_with_cancel(dataset, model, options, bootstrap, None)
+}
+
+pub fn plsc_bootstrap_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    bootstrap: &BootstrapOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<PlscBootstrapResult> {
+    crate::error::check_cancel(cancel)?;
     if bootstrap.samples == 0 {
         return Err(PlsError::Numerical(
             "bootstrap samples must be positive".into(),
         ));
     }
-    let original = plsc(dataset, model, options)?;
+    let original = plsc_with_cancel(dataset, model, options, cancel)?;
     let n = dataset.n_obs();
     let k = model.constructs.len();
     let mut rng = ChaCha8Rng::seed_from_u64(bootstrap.seed);
@@ -74,10 +85,13 @@ pub fn plsc_bootstrap(
     let mut successful = 0usize;
     let mut admissible_count = 0usize;
     for _ in 0..bootstrap.samples {
+        crate::error::check_cancel(cancel)?;
         let indices: Vec<usize> = (0..n).map(|_| rng.random_range(0..n)).collect();
-        let sample = dataset.subset_rows(&indices);
-        let Ok(result) = plsc(&sample, model, options) else {
-            continue;
+        let sample = dataset.subset_rows_with_cancel(&indices, cancel)?;
+        let result = match plsc_with_cancel(&sample, model, options, cancel) {
+            Ok(result) => result,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
         if !result.admissible {
             continue;
@@ -106,12 +120,13 @@ pub fn plsc_bootstrap(
         paths.push(PlscBootstrapPath {
             from: model.constructs[from].name.clone(),
             to: model.constructs[to].name.clone(),
-            summary: summarize(
+            summary: summarize_with_cancel(
                 original.path_matrix[from][to],
                 &path_samples[slot],
                 bootstrap.level,
                 bootstrap.bias_corrected,
-            ),
+                cancel,
+            )?,
         });
     }
     let mut loadings = Vec::new();
@@ -121,30 +136,30 @@ pub fn plsc_bootstrap(
             loadings.push(PlscBootstrapLoading {
                 construct: construct.name.clone(),
                 indicator: dataset.columns[column].clone(),
-                summary: summarize(
+                summary: summarize_with_cancel(
                     original.loadings[j][position],
                     &loading_samples[flat],
                     bootstrap.level,
                     bootstrap.bias_corrected,
-                ),
+                    cancel,
+                )?,
             });
             flat += 1;
         }
     }
-    let reliabilities = model
-        .constructs
-        .iter()
-        .enumerate()
-        .map(|(j, construct)| PlscBootstrapReliability {
+    let mut reliabilities = Vec::with_capacity(model.constructs.len());
+    for (j, construct) in model.constructs.iter().enumerate() {
+        reliabilities.push(PlscBootstrapReliability {
             construct: construct.name.clone(),
-            summary: summarize(
+            summary: summarize_with_cancel(
                 original.reliabilities[j],
                 &reliability_samples[j],
                 bootstrap.level,
                 bootstrap.bias_corrected,
-            ),
-        })
-        .collect();
+                cancel,
+            )?,
+        });
+    }
     Ok(PlscBootstrapResult {
         samples: bootstrap.samples,
         successful,
@@ -195,6 +210,18 @@ pub fn mga_bootstrap(
     mga_options: &MgaOptions,
     bootstrap: &BootstrapOptions,
 ) -> Result<MgaBootstrapResult> {
+    mga_bootstrap_with_cancel(dataset, model, options, mga_options, bootstrap, None)
+}
+
+pub fn mga_bootstrap_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    mga_options: &MgaOptions,
+    bootstrap: &BootstrapOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<MgaBootstrapResult> {
+    crate::error::check_cancel(cancel)?;
     if bootstrap.samples == 0 {
         return Err(PlsError::Numerical(
             "bootstrap samples must be positive".into(),
@@ -222,10 +249,10 @@ pub fn mga_bootstrap(
             "one of the MGA groups has no observations".into(),
         ));
     }
-    let data_a = dataset.subset_rows(&rows_a);
-    let data_b = dataset.subset_rows(&rows_b);
-    let fit_a = estimate(&data_a, model, options)?;
-    let fit_b = estimate(&data_b, model, options)?;
+    let data_a = dataset.subset_rows_with_cancel(&rows_a, cancel)?;
+    let data_b = dataset.subset_rows_with_cancel(&rows_b, cancel)?;
+    let fit_a = estimate_with_cancel(&data_a, model, options, cancel)?;
+    let fit_b = estimate_with_cancel(&data_b, model, options, cancel)?;
     let observed: Vec<f64> = model
         .paths
         .iter()
@@ -235,17 +262,32 @@ pub fn mga_bootstrap(
     let mut rng = ChaCha8Rng::seed_from_u64(bootstrap.seed);
     let mut successful = 0usize;
     for _ in 0..bootstrap.samples {
+        crate::error::check_cancel(cancel)?;
         let indices_a: Vec<usize> = (0..rows_a.len())
             .map(|_| rng.random_range(0..rows_a.len()))
             .collect();
         let indices_b: Vec<usize> = (0..rows_b.len())
             .map(|_| rng.random_range(0..rows_b.len()))
             .collect();
-        let Ok(sample_a) = estimate(&data_a.subset_rows(&indices_a), model, options) else {
-            continue;
+        let sample_a = match estimate_with_cancel(
+            &data_a.subset_rows_with_cancel(&indices_a, cancel)?,
+            model,
+            options,
+            cancel,
+        ) {
+            Ok(sample) => sample,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
-        let Ok(sample_b) = estimate(&data_b.subset_rows(&indices_b), model, options) else {
-            continue;
+        let sample_b = match estimate_with_cancel(
+            &data_b.subset_rows_with_cancel(&indices_b, cancel)?,
+            model,
+            options,
+            cancel,
+        ) {
+            Ok(sample) => sample,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
         if !sample_a.converged || !sample_b.converged {
             continue;
@@ -273,12 +315,13 @@ pub fn mga_bootstrap(
             to: model.constructs[to].name.clone(),
             coefficient_a: fit_a.path_matrix[from][to],
             coefficient_b: fit_b.path_matrix[from][to],
-            difference: summarize(
+            difference: summarize_with_cancel(
                 observed[slot],
                 samples,
                 bootstrap.level,
                 bootstrap.bias_corrected,
-            ),
+                cancel,
+            )?,
             p_bootstrap,
         });
     }
@@ -348,6 +391,23 @@ pub fn mediation(
     to: &str,
     bootstrap: &BootstrapOptions,
 ) -> Result<MediationResult> {
+    mediation_with_cancel(
+        dataset, model, options, from, mediators, to, bootstrap, None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn mediation_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    from: &str,
+    mediators: &[String],
+    to: &str,
+    bootstrap: &BootstrapOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<MediationResult> {
+    crate::error::check_cancel(cancel)?;
     if bootstrap.samples == 0 {
         return Err(PlsError::Numerical(
             "bootstrap samples must be positive".into(),
@@ -389,7 +449,7 @@ pub fn mediation(
         mediator_indices.push(index);
     }
 
-    let original = estimate(dataset, model, options)?;
+    let original = estimate_with_cancel(dataset, model, options, cancel)?;
     let original_direct = original.path_matrix[from_index][to_index];
     let original_total = original.total_effects[from_index][to_index];
     let original_total_indirect = original_total - original_direct;
@@ -406,10 +466,13 @@ pub fn mediation(
     let mut specific_samples: Vec<Vec<f64>> = vec![Vec::new(); mediator_indices.len()];
     let mut successful = 0usize;
     for _ in 0..bootstrap.samples {
+        crate::error::check_cancel(cancel)?;
         let indices: Vec<usize> = (0..n).map(|_| rng.random_range(0..n)).collect();
-        let sample = dataset.subset_rows(&indices);
-        let Ok(result) = estimate(&sample, model, options) else {
-            continue;
+        let sample = dataset.subset_rows_with_cancel(&indices, cancel)?;
+        let result = match estimate_with_cancel(&sample, model, options, cancel) {
+            Ok(result) => result,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
         if !result.converged {
             continue;
@@ -432,38 +495,54 @@ pub fn mediation(
     }
     let level = bootstrap.level;
     let bias_corrected = bootstrap.bias_corrected;
-    let direct = summarize(original_direct, &direct_samples, level, bias_corrected);
-    let total = summarize(original_total, &total_samples, level, bias_corrected);
-    let total_indirect = summarize(
+    let direct = summarize_with_cancel(
+        original_direct,
+        &direct_samples,
+        level,
+        bias_corrected,
+        cancel,
+    )?;
+    let total = summarize_with_cancel(
+        original_total,
+        &total_samples,
+        level,
+        bias_corrected,
+        cancel,
+    )?;
+    let total_indirect = summarize_with_cancel(
         original_total_indirect,
         &total_indirect_samples,
         level,
         bias_corrected,
-    );
-    let specific_indirect = mediators
-        .iter()
-        .enumerate()
-        .map(|(slot, mediator)| {
-            let m = mediator_indices[slot];
-            let a_path = original.path_matrix[from_index][m];
-            let b_path = original.path_matrix[m][to_index];
-            let estimate = original_specific[slot];
-            SpecificIndirectEffect {
-                from: from.to_string(),
-                mediator: mediator.clone(),
-                to: to.to_string(),
-                a_path,
-                b_path,
+        cancel,
+    )?;
+    let mut specific_indirect = Vec::with_capacity(mediators.len());
+    for (slot, mediator) in mediators.iter().enumerate() {
+        let m = mediator_indices[slot];
+        let a_path = original.path_matrix[from_index][m];
+        let b_path = original.path_matrix[m][to_index];
+        let estimate = original_specific[slot];
+        specific_indirect.push(SpecificIndirectEffect {
+            from: from.to_string(),
+            mediator: mediator.clone(),
+            to: to.to_string(),
+            a_path,
+            b_path,
+            estimate,
+            summary: summarize_with_cancel(
                 estimate,
-                summary: summarize(estimate, &specific_samples[slot], level, bias_corrected),
-                proportion_of_total: if original_total.abs() > 1e-12 {
-                    Some(estimate / original_total)
-                } else {
-                    None
-                },
-            }
-        })
-        .collect();
+                &specific_samples[slot],
+                level,
+                bias_corrected,
+                cancel,
+            )?,
+            proportion_of_total: if original_total.abs() > 1e-12 {
+                Some(estimate / original_total)
+            } else {
+                None
+            },
+        });
+    }
     Ok(MediationResult {
         from: from.to_string(),
         to: to.to_string(),
@@ -482,7 +561,7 @@ pub fn mediation(
 mod tests {
     use super::*;
     use crate::model::{ConstructSpec, Mode, ModelSpec, PathSpec};
-    use crate::resample::{PredictOptions, cvpat_compare};
+    use crate::resample::{PredictOptions, PredictionType, cvpat_compare};
 
     fn synthetic() -> (Dataset, ResolvedModel, ResolvedModel) {
         let n = 120usize;
@@ -581,6 +660,8 @@ mod tests {
                 seed: 3,
                 level: 0.95,
                 bias_corrected: false,
+                confidence_method: crate::resample::ConfidenceMethod::Percentile,
+                two_sided: true,
             },
         )
         .unwrap();
@@ -605,6 +686,8 @@ mod tests {
             seed: 5,
             level: 0.95,
             bias_corrected: false,
+            confidence_method: crate::resample::ConfidenceMethod::Percentile,
+            two_sided: true,
         };
         let plsc_result =
             plsc_bootstrap(&dataset, &model, &PlsOptions::default(), &bootstrap).unwrap();
@@ -656,6 +739,7 @@ mod tests {
                 folds: 5,
                 repetitions: 2,
                 seed: 7,
+                prediction_type: PredictionType::EarliestAntecedents,
             },
         )
         .unwrap();

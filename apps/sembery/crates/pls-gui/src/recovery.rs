@@ -10,10 +10,11 @@
 //! Office's AutoRecover files): the project on disk changes only on Save.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use pls_core::Dataset;
+use pls_core::{Dataset, PlsError};
 use pls_io::Project;
-use pls_io::formats::read_data;
+use pls_io::formats::{ImportOptions, read_data_with_options_with_cancel};
 use serde::{Deserialize, Serialize};
 
 pub const SNAPSHOT_VERSION: u32 = 1;
@@ -138,7 +139,22 @@ impl RecoverySnapshot {
     }
 
     /// Reloads the project's dataset relative to the recorded folder.
+    #[allow(dead_code)]
     pub fn load_project_dataset(&self) -> Result<(Project, Dataset), String> {
+        self.load_project_dataset_with_cancel(None)
+    }
+
+    /// Cooperative-cancellable variant of [`Self::load_project_dataset`]:
+    /// reads the draft's data file through the cancellable reader and checks
+    /// cancellation during missing-value finalization. Legacy wrapper semantics
+    /// are preserved when `cancel` is unset.
+    pub fn load_project_dataset_with_cancel(
+        &self,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<(Project, Dataset), String> {
+        if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+            return Err(PlsError::Cancelled.to_string());
+        }
         let base = self
             .project_dir
             .as_deref()
@@ -159,47 +175,92 @@ impl RecoverySnapshot {
             .first()
             .copied()
             .unwrap_or(b';');
-        let dataset = read_data(&data_path, Some(delimiter), self.project.missing_strategy)
-            .map_err(|error| error.to_string())?;
+        let dataset = read_data_with_options_with_cancel(
+            &data_path,
+            &ImportOptions {
+                delimiter: Some(delimiter),
+                missing_strategy: self.project.missing_strategy,
+                ..Default::default()
+            },
+            cancel,
+        )
+        .map_err(|error| error.to_string())?;
         Ok((self.project.clone(), dataset))
     }
 }
 
+#[allow(dead_code)]
 pub fn read_snapshot(path: &Path) -> Option<RecoverySnapshot> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let snapshot: RecoverySnapshot = serde_json::from_str(&text).ok()?;
-    if snapshot.version > SNAPSHOT_VERSION {
-        return None;
+    read_snapshot_with_cancel(path, None).ok().flatten()
+}
+
+/// Cooperative-cancellable variant of [`read_snapshot`]: reads and parses the
+/// draft JSON through `pls_io::read_json_with_cancel`. Malformed or
+/// unsupported-version drafts return `Ok(None)`; cancellation returns
+/// `Err(PlsError::Cancelled)`.
+pub fn read_snapshot_with_cancel(
+    path: &Path,
+    cancel: Option<&AtomicBool>,
+) -> pls_core::Result<Option<RecoverySnapshot>> {
+    match pls_io::read_json_with_cancel::<RecoverySnapshot>(path, cancel) {
+        Ok(snapshot) => {
+            if snapshot.version > SNAPSHOT_VERSION {
+                Ok(None)
+            } else {
+                Ok(Some(snapshot))
+            }
+        }
+        Err(PlsError::Cancelled) => Err(PlsError::Cancelled),
+        Err(_) => Ok(None),
     }
-    Some(snapshot)
 }
 
 /// All valid drafts in the recovery folder, newest first.
+#[allow(dead_code)]
 pub fn scan(config_dir: &Path) -> Vec<RecoveryEntry> {
+    scan_with_cancel(config_dir, None).unwrap_or_default()
+}
+
+/// Cooperative-cancellable variant of [`scan`]: checks cancellation per
+/// directory entry and while reading each draft snapshot; cancellation aborts
+/// the scan with `Err(PlsError::Cancelled)` instead of returning partial
+/// results. Broken drafts and unreadable folders are skipped like the legacy
+/// wrapper.
+pub fn scan_with_cancel(
+    config_dir: &Path,
+    cancel: Option<&AtomicBool>,
+) -> pls_core::Result<Vec<RecoveryEntry>> {
+    if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+        return Err(PlsError::Cancelled);
+    }
     let dir = recovery_dir(config_dir);
     let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    let mut found: Vec<RecoveryEntry> = entries
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
-        })
-        .filter_map(|path| {
-            let snapshot = read_snapshot(&path)?;
-            Some(RecoveryEntry { path, snapshot })
-        })
-        .collect();
+    let mut found: Vec<RecoveryEntry> = Vec::new();
+    for entry in entries.filter_map(|entry| entry.ok()) {
+        if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+            return Err(PlsError::Cancelled);
+        }
+        let path = entry.path();
+        if !path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
+        {
+            continue;
+        }
+        if let Some(snapshot) = read_snapshot_with_cancel(&path, cancel)? {
+            found.push(RecoveryEntry { path, snapshot });
+        }
+    }
     found.sort_by(|a, b| {
         b.snapshot
             .saved_at_unix
             .cmp(&a.snapshot.saved_at_unix)
             .then_with(|| a.path.cmp(&b.path))
     });
-    found
+    Ok(found)
 }
 
 pub fn remove_snapshot(path: &Path) {
@@ -340,5 +401,48 @@ mod tests {
         pls_testkit::hostile::hammer("recovery snapshot", &seed, 400, |data| {
             let _ = serde_json::from_slice::<RecoverySnapshot>(data);
         });
+    }
+
+    #[test]
+    fn cancellable_recovery_scan_and_dataset_load_match_legacy_and_propagate_cancel() {
+        let dir = temp_dir("cancel");
+        let config = dir.join("config");
+        let project_path = dir.join("project.json");
+        let data_path = dir.join("data.csv");
+        std::fs::write(&data_path, "x;y\n1;2\n3;4\n").unwrap();
+        let project = Project::new("demo", "data.csv", demo_spec());
+        project.save(&project_path).unwrap();
+        let snapshot = RecoverySnapshot::new(project, Some(&project_path), Some(&dir));
+        let path = snapshot.write(&config).unwrap();
+
+        let legacy_entries = scan(&config);
+        let active = AtomicBool::new(false);
+        let entries = scan_with_cancel(&config, Some(&active)).unwrap();
+        assert_eq!(entries.len(), legacy_entries.len());
+        assert_eq!(entries[0].path, path);
+        assert_eq!(entries[0].snapshot.project.name, "demo");
+
+        let (legacy_project, legacy_dataset) = snapshot.load_project_dataset().unwrap();
+        let (loaded_project, dataset) = snapshot
+            .load_project_dataset_with_cancel(Some(&active))
+            .unwrap();
+        assert_eq!(loaded_project.name, legacy_project.name);
+        assert_eq!(dataset.columns, legacy_dataset.columns);
+        assert_eq!(dataset.rows, legacy_dataset.rows);
+
+        let cancelled = AtomicBool::new(true);
+        assert!(matches!(
+            scan_with_cancel(&config, Some(&cancelled)),
+            Err(PlsError::Cancelled)
+        ));
+        assert!(matches!(
+            read_snapshot_with_cancel(&path, Some(&cancelled)),
+            Err(PlsError::Cancelled)
+        ));
+        let error = snapshot
+            .load_project_dataset_with_cancel(Some(&cancelled))
+            .unwrap_err();
+        assert!(error.contains("calculation cancelled"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

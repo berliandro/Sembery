@@ -25,15 +25,27 @@ use crate::data::Dataset;
 use crate::error::{PlsError, Result};
 use crate::linalg;
 use crate::model::ResolvedModel;
-use crate::resample::{BootstrapOptions, IntervalSummary, summarize};
+use crate::resample::{BootstrapOptions, IntervalSummary, summarize_with_cancel};
+
+fn default_epsilon() -> f64 {
+    1e-6
+}
+
+fn default_delta() -> f64 {
+    1e-9
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CbSemOptions {
     /// Estimate from the correlation matrix (standardised solution).
     pub standardize: bool,
     pub max_iterations: usize,
-    /// Convergence tolerance on the infinity norm of the gradient.
-    pub tolerance: f64,
+    /// Gradient stop criterion (SmartPLS `epsilon`, default 1e-6).
+    #[serde(default = "default_epsilon")]
+    pub epsilon: f64,
+    /// Function-value stop criterion (SmartPLS `delta`, default 1e-9).
+    #[serde(default = "default_delta")]
+    pub delta: f64,
     /// Additional indicators loading on another construct (indicator, construct).
     #[serde(default)]
     pub cross_loadings: Vec<(String, String)>,
@@ -46,8 +58,9 @@ impl Default for CbSemOptions {
     fn default() -> Self {
         Self {
             standardize: true,
-            max_iterations: 400,
-            tolerance: 1e-7,
+            max_iterations: 1000,
+            epsilon: default_epsilon(),
+            delta: default_delta(),
             cross_loadings: Vec::new(),
             correlated_residuals: Vec::new(),
         }
@@ -451,11 +464,25 @@ struct Unpacked {
     latent_means: Vec<f64>,
 }
 
+#[allow(dead_code)]
 fn unpack(layout: &GroupLayout, dims: &ModelDims, params: &[f64]) -> Option<Unpacked> {
+    unpack_with_cancel(layout, dims, params, None)
+        .ok()
+        .flatten()
+}
+
+fn unpack_with_cancel(
+    layout: &GroupLayout,
+    dims: &ModelDims,
+    params: &[f64],
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Option<Unpacked>> {
+    crate::error::check_cancel(cancel)?;
     let k = dims.k;
     let mut loadings = Vec::with_capacity(k);
     let mut errors = Vec::with_capacity(k);
     for c in 0..k {
+        crate::error::check_cancel(cancel)?;
         let count = dims.counts[c];
         let mut block_l = vec![1.0; count];
         let mut block_e = vec![0.0; count];
@@ -516,11 +543,15 @@ fn unpack(layout: &GroupLayout, dims: &ModelDims, params: &[f64]) -> Option<Unpa
             system[i][j] -= path_matrix[i][j];
         }
     }
-    let inverse = linalg::inverse(&system)?;
+    let inverse = match linalg::inverse_with_cancel(&system, cancel)? {
+        Some(inverse) => inverse,
+        None => return Ok(None),
+    };
     // With B[from][to] the reduced form is eta = (I - B^T)^-1 zeta, hence
     // Phi = (I - B^T)^-1 Psi (I - B^T)^-T = Ainv^T Psi Ainv.
     let mut temp = vec![vec![0.0; k]; k];
     for i in 0..k {
+        crate::error::check_cancel(cancel)?;
         for j in 0..k {
             let mut value = 0.0;
             for l in 0..k {
@@ -531,6 +562,7 @@ fn unpack(layout: &GroupLayout, dims: &ModelDims, params: &[f64]) -> Option<Unpa
     }
     let mut latent_covariances = vec![vec![0.0; k]; k];
     for i in 0..k {
+        crate::error::check_cancel(cancel)?;
         for j in 0..k {
             let mut value = 0.0;
             for l in 0..k {
@@ -542,15 +574,16 @@ fn unpack(layout: &GroupLayout, dims: &ModelDims, params: &[f64]) -> Option<Unpa
     for c in 0..k {
         let variance = latent_covariances[c][c];
         if !variance.is_finite() || variance <= 1e-8 || variance > 1e4 {
-            return None;
+            return Ok(None);
         }
     }
     if unpacked_values_out_of_range(&loadings, &errors, &path_matrix) {
-        return None;
+        return Ok(None);
     }
     let mut lambda = vec![vec![0.0; k]; dims.p];
     let mut theta = vec![vec![0.0; dims.p]; dims.p];
     for c in 0..k {
+        crate::error::check_cancel(cancel)?;
         for position in 0..dims.counts[c] {
             let slot = dims.offsets[c] + position;
             lambda[slot][c] = loadings[c][position];
@@ -560,14 +593,14 @@ fn unpack(layout: &GroupLayout, dims: &ModelDims, params: &[f64]) -> Option<Unpa
     for &(slot, construct, index) in &layout.cross_idx {
         let value = params[index];
         if !value.is_finite() || value.abs() > 1e4 {
-            return None;
+            return Ok(None);
         }
         lambda[slot][construct] = value;
     }
     for &(slot_a, slot_b, index) in &layout.error_cov_idx {
         let value = params[index];
         if !value.is_finite() || value.abs() > 1e4 {
-            return None;
+            return Ok(None);
         }
         theta[slot_a][slot_b] = value;
         theta[slot_b][slot_a] = value;
@@ -578,7 +611,7 @@ fn unpack(layout: &GroupLayout, dims: &ModelDims, params: &[f64]) -> Option<Unpa
     let latent_means: Vec<f64> = (0..k)
         .map(|c| layout.latent_mean_idx[c].map_or(0.0, |index| params[index]))
         .collect();
-    Some(Unpacked {
+    Ok(Some(Unpacked {
         loadings,
         errors,
         lambda,
@@ -588,7 +621,7 @@ fn unpack(layout: &GroupLayout, dims: &ModelDims, params: &[f64]) -> Option<Unpa
         residual_variances,
         intercepts,
         latent_means,
-    })
+    }))
 }
 
 struct GroupStats {
@@ -604,31 +637,36 @@ fn data_stats(
     model: &ResolvedModel,
     dims: &ModelDims,
     standardize: bool,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<GroupStats> {
+    crate::error::check_cancel(cancel)?;
     let n = dataset.n_obs();
     if n < 3 {
         return Err(PlsError::Numerical(
             "CB-SEM needs at least three observations".into(),
         ));
     }
-    let raw: Vec<Vec<f64>> = (0..dims.k)
-        .flat_map(|c| {
-            model.constructs[c]
-                .indicators
-                .iter()
-                .map(|&column| dataset.column(column))
-                .collect::<Vec<_>>()
-        })
-        .collect();
+    let mut raw: Vec<Vec<f64>> = Vec::new();
+    for c in 0..dims.k {
+        crate::error::check_cancel(cancel)?;
+        for &column in &model.constructs[c].indicators {
+            raw.push(dataset.column_with_cancel(column, cancel)?);
+        }
+    }
     let p = raw.len();
-    let means: Vec<f64> = raw.iter().map(|column| linalg::mean(column)).collect();
+    let mut means = Vec::with_capacity(p);
+    for column in &raw {
+        crate::error::check_cancel(cancel)?;
+        means.push(linalg::mean_with_cancel(column, cancel)?);
+    }
     let mut s = vec![vec![0.0; p]; p];
     for i in 0..p {
+        crate::error::check_cancel(cancel)?;
         for j in i..p {
             let value = if standardize {
-                linalg::corr(&raw[i], &raw[j])
+                linalg::corr_with_cancel(&raw[i], &raw[j], cancel)?
             } else {
-                linalg::cov(&raw[i], &raw[j])
+                linalg::cov_with_cancel(&raw[i], &raw[j], cancel)?
             };
             s[i][j] = value;
             s[j][i] = value;
@@ -637,7 +675,7 @@ fn data_stats(
             s[i][i] = 1.0;
         }
     }
-    let logdet_s = logdet(&s).ok_or_else(|| {
+    let logdet_s = logdet(&s, cancel)?.ok_or_else(|| {
         PlsError::Numerical("observed covariance matrix is not positive definite".into())
     })?;
     Ok(GroupStats {
@@ -650,10 +688,15 @@ fn data_stats(
 }
 
 /// Matrix determinant via Cholesky factorisation (positive definite matrices).
-fn logdet(matrix: &[Vec<f64>]) -> Option<f64> {
+fn logdet(
+    matrix: &[Vec<f64>],
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Option<f64>> {
+    crate::error::check_cancel(cancel)?;
     let n = matrix.len();
     let mut lower = vec![vec![0.0; n]; n];
     for i in 0..n {
+        crate::error::check_cancel(cancel)?;
         for j in 0..=i {
             let mut sum = matrix[i][j];
             for k in 0..j {
@@ -661,7 +704,7 @@ fn logdet(matrix: &[Vec<f64>]) -> Option<f64> {
             }
             if i == j {
                 if sum <= 1e-14 {
-                    return None;
+                    return Ok(None);
                 }
                 lower[i][j] = sum.sqrt();
             } else {
@@ -669,20 +712,26 @@ fn logdet(matrix: &[Vec<f64>]) -> Option<f64> {
             }
         }
     }
-    Some(
+    Ok(Some(
         lower
             .iter()
             .enumerate()
             .map(|(i, row)| 2.0 * row[i].ln())
             .sum(),
-    )
+    ))
 }
 
-fn implied_covariance(unpacked: &Unpacked, dims: &ModelDims) -> Option<Vec<Vec<f64>>> {
+fn implied_covariance(
+    unpacked: &Unpacked,
+    dims: &ModelDims,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Option<Vec<Vec<f64>>>> {
+    crate::error::check_cancel(cancel)?;
     let p = dims.p;
     let k = dims.k;
     let mut sigma = vec![vec![0.0; p]; p];
     for i in 0..p {
+        crate::error::check_cancel(cancel)?;
         for j in i..p {
             let mut value = unpacked.theta[i][j];
             for a in 0..k {
@@ -698,16 +747,16 @@ fn implied_covariance(unpacked: &Unpacked, dims: &ModelDims) -> Option<Vec<Vec<f
                 }
             }
             if !value.is_finite() {
-                return None;
+                return Ok(None);
             }
             if i == j && (value <= 1e-8 || value > 1e4) {
-                return None;
+                return Ok(None);
             }
             sigma[i][j] = value;
             sigma[j][i] = value;
         }
     }
-    Some(sigma)
+    Ok(Some(sigma))
 }
 
 fn implied_means(unpacked: &Unpacked, dims: &ModelDims) -> Vec<f64> {
@@ -729,22 +778,27 @@ fn group_discrepancy(
     stats: &GroupStats,
     params: &[f64],
     with_means: bool,
-) -> f64 {
-    let Some(unpacked) = unpack(layout, dims, params) else {
-        return 1e12;
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<f64> {
+    crate::error::check_cancel(cancel)?;
+    let Some(unpacked) = unpack_with_cancel(layout, dims, params, cancel)? else {
+        return Ok(1e12);
     };
-    let Some(sigma) = implied_covariance(&unpacked, dims) else {
-        return 1e12;
+    let Some(sigma) = implied_covariance(&unpacked, dims, cancel)? else {
+        return Ok(1e12);
     };
-    let Some(logdet_sigma) = logdet(&sigma) else {
-        return 1e12;
+    let Some(logdet_sigma) = logdet(&sigma, cancel)? else {
+        return Ok(1e12);
     };
-    let Some(inverse) = linalg::inverse(&sigma) else {
-        return 1e12;
+    let Some(inverse) = linalg::inverse_with_cancel(&sigma, cancel)? else {
+        return Ok(1e12);
     };
     let p = stats.p;
     let mut trace = 0.0;
     for i in 0..p {
+        if i % 64 == 0 {
+            crate::error::check_cancel(cancel)?;
+        }
         for j in 0..p {
             trace += stats.s[i][j] * inverse[j][i];
         }
@@ -754,42 +808,49 @@ fn group_discrepancy(
         let mu = implied_means(&unpacked, dims);
         let mut quadratic = 0.0;
         for i in 0..p {
+            if i % 64 == 0 {
+                crate::error::check_cancel(cancel)?;
+            }
             for j in 0..p {
                 quadratic += (stats.mean[i] - mu[i]) * inverse[i][j] * (stats.mean[j] - mu[j]);
             }
         }
         value += quadratic;
     }
-    if value.is_finite() && (-1e-6..1e9).contains(&value) {
+    Ok(if value.is_finite() && (-1e-6..1e9).contains(&value) {
         value
     } else {
         1e12
-    }
+    })
 }
 
 /// BFGS minimiser with central-difference gradients and Armijo backtracking.
-fn bfgs<F: FnMut(&[f64]) -> f64>(
+fn bfgs<F: FnMut(&[f64]) -> Result<f64>>(
     mut f: F,
     x0: Vec<f64>,
     max_iterations: usize,
-    tolerance: f64,
-) -> (Vec<f64>, f64, usize, bool) {
+    epsilon: f64,
+    delta: f64,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<(Vec<f64>, f64, usize, bool)> {
+    crate::error::check_cancel(cancel)?;
     let n = x0.len();
     let mut x = x0;
-    let mut value = f(&x);
+    let mut value = f(&x)?;
     if n == 0 {
-        return (x, value, 0, true);
+        return Ok((x, value, 0, true));
     }
-    let gradient = |f: &mut F, point: &[f64], base: f64| -> Vec<f64> {
+    let gradient = |f: &mut F, point: &[f64], base: f64| -> Result<Vec<f64>> {
         let mut g = vec![0.0; n];
         for i in 0..n {
+            crate::error::check_cancel(cancel)?;
             let h = 1e-6 * (1.0 + point[i].abs());
             let mut xp = point.to_vec();
             xp[i] += h;
             let mut xm = point.to_vec();
             xm[i] -= h;
-            let fp = f(&xp);
-            let fm = f(&xm);
+            let fp = f(&xp)?;
+            let fm = f(&xm)?;
             g[i] = if fp < 1e11 && fm < 1e11 {
                 (fp - fm) / (2.0 * h)
             } else if fp < 1e11 {
@@ -800,15 +861,16 @@ fn bfgs<F: FnMut(&[f64]) -> f64>(
                 0.0
             };
         }
-        g
+        Ok(g)
     };
-    let mut g = gradient(&mut f, &x, value);
+    let mut g = gradient(&mut f, &x, value)?;
     let mut hessian_inverse = linalg::identity(n);
     let mut iterations = 0usize;
     let mut converged = false;
     while iterations < max_iterations {
+        crate::error::check_cancel(cancel)?;
         let gnorm = g.iter().map(|v| v.abs()).fold(0.0, f64::max);
-        if gnorm < tolerance * (1.0 + value.abs()) {
+        if gnorm < epsilon * (1.0 + value.abs()) {
             converged = true;
             break;
         }
@@ -840,10 +902,11 @@ fn bfgs<F: FnMut(&[f64]) -> f64>(
         let mut new_x = x.clone();
         let mut new_value = value;
         for _ in 0..50 {
+            crate::error::check_cancel(cancel)?;
             for i in 0..n {
                 new_x[i] = x[i] + alpha * direction[i];
             }
-            new_value = f(&new_x);
+            new_value = f(&new_x)?;
             if new_value.is_finite() && new_value <= value + 1e-4 * alpha * gd {
                 accepted = true;
                 break;
@@ -859,10 +922,11 @@ fn bfgs<F: FnMut(&[f64]) -> f64>(
             let mut step = 1.0 / (1.0 + gnorm);
             let mut ok = false;
             for _ in 0..60 {
+                crate::error::check_cancel(cancel)?;
                 for i in 0..n {
                     new_x[i] = x[i] + step * direction[i];
                 }
-                new_value = f(&new_x);
+                new_value = f(&new_x)?;
                 if new_value.is_finite() && new_value <= value + 1e-4 * step * gd {
                     ok = true;
                     break;
@@ -874,7 +938,7 @@ fn bfgs<F: FnMut(&[f64]) -> f64>(
             }
             hessian_inverse = linalg::identity(n);
         }
-        let new_g = gradient(&mut f, &new_x, new_value);
+        let new_g = gradient(&mut f, &new_x, new_value)?;
         let s: Vec<f64> = new_x.iter().zip(&x).map(|(a, b)| a - b).collect();
         let y: Vec<f64> = new_g.iter().zip(&g).map(|(a, b)| a - b).collect();
         let ys: f64 = y.iter().zip(&s).map(|(a, b)| a * b).sum();
@@ -919,7 +983,7 @@ fn bfgs<F: FnMut(&[f64]) -> f64>(
         value = new_value;
         g = new_g;
         let new_gnorm = g.iter().map(|v| v.abs()).fold(0.0, f64::max);
-        if change.abs() < tolerance * (1.0 + value.abs()) && new_gnorm < 1e-2 {
+        if change.abs() < delta * (1.0 + value.abs()) && new_gnorm < 1e-2 {
             converged = true;
             break;
         }
@@ -928,7 +992,7 @@ fn bfgs<F: FnMut(&[f64]) -> f64>(
         let end_gnorm = g.iter().map(|v| v.abs()).fold(0.0, f64::max);
         eprintln!("DEBUG bfgs end value={value} gnorm={end_gnorm} iters={iterations}");
     }
-    (x, value, iterations, converged)
+    Ok((x, value, iterations, converged))
 }
 
 struct GroupFitResult {
@@ -946,6 +1010,7 @@ struct GroupFitResult {
     layouts: Vec<GroupLayout>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fit_groups(
     groups: &[GroupStats],
     model: &ResolvedModel,
@@ -954,6 +1019,7 @@ fn fit_groups(
     invariance: InvarianceLevel,
     with_means: bool,
     with_latent_means: bool,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<GroupFitResult> {
     let group_count = groups.len();
     let mut builder = LayoutBuilder::new();
@@ -974,33 +1040,39 @@ fn fit_groups(
     }
     let initial = builder.initial.clone();
     let weights: Vec<f64> = groups.iter().map(|stats| (stats.n - 1) as f64).collect();
-    let total_objective = |params: &[f64]| -> f64 {
+    let total_objective = |params: &[f64]| -> Result<f64> {
+        crate::error::check_cancel(cancel)?;
         let mut total = 0.0;
         for (g, stats) in groups.iter().enumerate() {
-            total += weights[g] * group_discrepancy(&layouts[g], dims, stats, params, with_means);
+            total += weights[g]
+                * group_discrepancy(&layouts[g], dims, stats, params, with_means, cancel)?;
         }
-        total
+        Ok(total)
     };
     let (params, _value, iterations, converged) = bfgs(
         total_objective,
         initial,
         options.max_iterations,
-        options.tolerance,
-    );
+        options.epsilon,
+        options.delta,
+        cancel,
+    )?;
     let mut chi_square = 0.0;
     let mut f_total = 0.0;
     let mut srmr_acc = 0.0;
     for (g, stats) in groups.iter().enumerate() {
-        let f = group_discrepancy(&layouts[g], dims, stats, &params, with_means);
+        crate::error::check_cancel(cancel)?;
+        let f = group_discrepancy(&layouts[g], dims, stats, &params, with_means, cancel)?;
         f_total += f;
         chi_square += weights[g] * f;
         // SRMR for this group.
-        if let Some(unpacked) = unpack(&layouts[g], dims, &params) {
-            if let Some(sigma) = implied_covariance(&unpacked, dims) {
+        if let Some(unpacked) = unpack_with_cancel(&layouts[g], dims, &params, cancel)? {
+            if let Some(sigma) = implied_covariance(&unpacked, dims, cancel)? {
                 let p = stats.p;
                 let mut sum = 0.0;
                 let mut count = 0.0;
                 for i in 0..p {
+                    crate::error::check_cancel(cancel)?;
                     for j in 0..p {
                         let scale = (stats.s[i][i] * stats.s[j][j]).max(1e-12).sqrt();
                         let residual = (stats.s[i][j] - sigma[i][j]) / scale;
@@ -1100,11 +1172,21 @@ pub fn cb_sem(
     model: &ResolvedModel,
     options: &CbSemOptions,
 ) -> Result<CbSemResult> {
+    cb_sem_with_cancel(dataset, model, options, None)
+}
+
+pub fn cb_sem_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &CbSemOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<CbSemResult> {
+    crate::error::check_cancel(cancel)?;
     let dims = ModelDims::new(model, options, dataset)?;
     if dims.k == 0 {
         return Err(PlsError::EmptyModel);
     }
-    let stats = data_stats(dataset, model, &dims, options.standardize)?;
+    let stats = data_stats(dataset, model, &dims, options.standardize, cancel)?;
     let fit = fit_groups(
         std::slice::from_ref(&stats),
         model,
@@ -1113,11 +1195,12 @@ pub fn cb_sem(
         InvarianceLevel::Configural,
         false,
         false,
+        cancel,
     )?;
     let layout = &fit.layouts[0];
-    let unpacked = unpack(layout, &dims, &fit.params)
+    let unpacked = unpack_with_cancel(layout, &dims, &fit.params, cancel)?
         .ok_or_else(|| PlsError::Numerical("could not unpack CB-SEM parameters".into()))?;
-    let sigma = implied_covariance(&unpacked, &dims)
+    let sigma = implied_covariance(&unpacked, &dims, cancel)?
         .ok_or_else(|| PlsError::Numerical("could not compute implied covariance".into()))?;
     let p = dims.p;
     let k = dims.k;
@@ -1172,7 +1255,7 @@ pub fn cb_sem(
     }
 
     // GFI = 1 - tr((Sigma^-1 S - I)^2) / tr((Sigma^-1 S)^2)
-    let gfi = match linalg::inverse(&sigma) {
+    let gfi = match linalg::inverse_with_cancel(&sigma, cancel)? {
         Some(inverse) => {
             let mut product = vec![vec![0.0; p]; p];
             for i in 0..p {
@@ -1317,12 +1400,23 @@ pub fn cb_sem_bootstrap(
     options: &CbSemOptions,
     bootstrap: &BootstrapOptions,
 ) -> Result<CbSemBootstrapResult> {
+    cb_sem_bootstrap_with_cancel(dataset, model, options, bootstrap, None)
+}
+
+pub fn cb_sem_bootstrap_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &CbSemOptions,
+    bootstrap: &BootstrapOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<CbSemBootstrapResult> {
+    crate::error::check_cancel(cancel)?;
     if bootstrap.samples == 0 {
         return Err(PlsError::Numerical(
             "bootstrap samples must be positive".into(),
         ));
     }
-    let original = cb_sem(dataset, model, options)?;
+    let original = cb_sem_with_cancel(dataset, model, options, cancel)?;
     let n = dataset.n_obs();
     let k = model.constructs.len();
     let mut rng = ChaCha8Rng::seed_from_u64(bootstrap.seed);
@@ -1331,12 +1425,15 @@ pub fn cb_sem_bootstrap(
     let mut successful = 0usize;
     let mut indices = vec![0usize; n];
     for _ in 0..bootstrap.samples {
+        crate::error::check_cancel(cancel)?;
         for index in indices.iter_mut() {
             *index = rng.random_range(0..n);
         }
-        let sample = dataset.subset_rows(&indices);
-        let Ok(result) = cb_sem(&sample, model, options) else {
-            continue;
+        let sample = dataset.subset_rows_with_cancel(&indices, cancel)?;
+        let result = match cb_sem_with_cancel(&sample, model, options, cancel) {
+            Ok(result) => result,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
         if !result.converged {
             continue;
@@ -1363,12 +1460,13 @@ pub fn cb_sem_bootstrap(
         paths.push(CbSemBootstrapPath {
             from: model.constructs[from].name.clone(),
             to: model.constructs[to].name.clone(),
-            summary: summarize(
+            summary: summarize_with_cancel(
                 original.path_matrix[from][to],
                 &path_samples[slot],
                 bootstrap.level,
                 bootstrap.bias_corrected,
-            ),
+                cancel,
+            )?,
         });
     }
     let mut loadings = Vec::new();
@@ -1378,12 +1476,13 @@ pub fn cb_sem_bootstrap(
             loadings.push(CbSemBootstrapLoading {
                 construct: construct.name.clone(),
                 indicator: dataset.columns[column].clone(),
-                summary: summarize(
+                summary: summarize_with_cancel(
                     original.loadings[c][position],
                     &loading_samples[flat],
                     bootstrap.level,
                     bootstrap.bias_corrected,
-                ),
+                    cancel,
+                )?,
             });
             flat += 1;
         }
@@ -1466,6 +1565,17 @@ pub fn cb_sem_mga(
     options: &CbSemOptions,
     mga: &CbSemMgaOptions,
 ) -> Result<CbSemMgaResult> {
+    cb_sem_mga_with_cancel(dataset, model, options, mga, None)
+}
+
+pub fn cb_sem_mga_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &CbSemOptions,
+    mga: &CbSemMgaOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<CbSemMgaResult> {
+    crate::error::check_cancel(cancel)?;
     if mga.samples == 0 {
         return Err(PlsError::Numerical(
             "CB-SEM MGA needs at least one bootstrap sample".into(),
@@ -1478,10 +1588,10 @@ pub fn cb_sem_mga(
             "one of the CB-SEM MGA groups has no observations".into(),
         ));
     }
-    let data_a = dataset.subset_rows(&rows_a);
-    let data_b = dataset.subset_rows(&rows_b);
-    let fit_a = cb_sem(&data_a, model, options)?;
-    let fit_b = cb_sem(&data_b, model, options)?;
+    let data_a = dataset.subset_rows_with_cancel(&rows_a, cancel)?;
+    let data_b = dataset.subset_rows_with_cancel(&rows_b, cancel)?;
+    let fit_a = cb_sem_with_cancel(&data_a, model, options, cancel)?;
+    let fit_b = cb_sem_with_cancel(&data_b, model, options, cancel)?;
     let observed: Vec<f64> = model
         .paths
         .iter()
@@ -1492,17 +1602,32 @@ pub fn cb_sem_mga(
     let mut rng = ChaCha8Rng::seed_from_u64(mga.seed);
     let mut successful = 0usize;
     for _ in 0..mga.samples {
+        crate::error::check_cancel(cancel)?;
         let indices_a: Vec<usize> = (0..rows_a.len())
             .map(|_| rng.random_range(0..rows_a.len()))
             .collect();
         let indices_b: Vec<usize> = (0..rows_b.len())
             .map(|_| rng.random_range(0..rows_b.len()))
             .collect();
-        let Ok(resample_a) = cb_sem(&data_a.subset_rows(&indices_a), model, options) else {
-            continue;
+        let resample_a = match cb_sem_with_cancel(
+            &data_a.subset_rows_with_cancel(&indices_a, cancel)?,
+            model,
+            options,
+            cancel,
+        ) {
+            Ok(result) => result,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
-        let Ok(resample_b) = cb_sem(&data_b.subset_rows(&indices_b), model, options) else {
-            continue;
+        let resample_b = match cb_sem_with_cancel(
+            &data_b.subset_rows_with_cancel(&indices_b, cancel)?,
+            model,
+            options,
+            cancel,
+        ) {
+            Ok(result) => result,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
         if !resample_a.converged || !resample_b.converged {
             continue;
@@ -1521,7 +1646,7 @@ pub fn cb_sem_mga(
     let mut paths = Vec::new();
     for (slot, &(from, to)) in model.paths.iter().enumerate() {
         let difference = observed[slot];
-        let se = linalg::sd(&boot[slot]);
+        let se = linalg::sd_with_cancel(&boot[slot], cancel)?;
         let z = if se > 0.0 { difference / se } else { f64::NAN };
         let p_value = if z.is_finite() {
             2.0 * (1.0 - normal.cdf(z.abs()))
@@ -1594,6 +1719,30 @@ pub fn cb_sem_invariance(
     group_b: f64,
     strict: bool,
 ) -> Result<CbSemInvarianceResult> {
+    cb_sem_invariance_with_cancel(
+        dataset,
+        model,
+        options,
+        group_column,
+        group_a,
+        group_b,
+        strict,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn cb_sem_invariance_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &CbSemOptions,
+    group_column: &str,
+    group_a: f64,
+    group_b: f64,
+    strict: bool,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<CbSemInvarianceResult> {
+    crate::error::check_cancel(cancel)?;
     let rows_a = group_rows(dataset, group_column, group_a)?;
     let rows_b = group_rows(dataset, group_column, group_b)?;
     if rows_a.is_empty() || rows_b.is_empty() {
@@ -1602,10 +1751,10 @@ pub fn cb_sem_invariance(
         ));
     }
     let dims = ModelDims::new(model, options, dataset)?;
-    let data_a = dataset.subset_rows(&rows_a);
-    let data_b = dataset.subset_rows(&rows_b);
-    let stats_a = data_stats(&data_a, model, &dims, options.standardize)?;
-    let stats_b = data_stats(&data_b, model, &dims, options.standardize)?;
+    let data_a = dataset.subset_rows_with_cancel(&rows_a, cancel)?;
+    let data_b = dataset.subset_rows_with_cancel(&rows_b, cancel)?;
+    let stats_a = data_stats(&data_a, model, &dims, options.standardize, cancel)?;
+    let stats_b = data_stats(&data_b, model, &dims, options.standardize, cancel)?;
     let groups = [stats_a, stats_b];
 
     let mut levels = vec![
@@ -1642,6 +1791,7 @@ pub fn cb_sem_invariance(
     }
     let mut fits: Vec<(GroupFitResult, &str, &str)> = Vec::new();
     for (level, name, constraints, with_means, with_latent_means) in levels {
+        crate::error::check_cancel(cancel)?;
         let fit = fit_groups(
             &groups,
             model,
@@ -1650,6 +1800,7 @@ pub fn cb_sem_invariance(
             level,
             with_means,
             with_latent_means,
+            cancel,
         )?;
         fits.push((fit, name, constraints));
     }
@@ -1741,8 +1892,19 @@ pub fn cb_sem_compare(
     model_b: &ResolvedModel,
     options: &CbSemOptions,
 ) -> Result<CbSemComparison> {
-    let fit_a = cb_sem(dataset, model_a, options)?;
-    let fit_b = cb_sem(dataset, model_b, options)?;
+    cb_sem_compare_with_cancel(dataset, model_a, model_b, options, None)
+}
+
+pub fn cb_sem_compare_with_cancel(
+    dataset: &Dataset,
+    model_a: &ResolvedModel,
+    model_b: &ResolvedModel,
+    options: &CbSemOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<CbSemComparison> {
+    crate::error::check_cancel(cancel)?;
+    let fit_a = cb_sem_with_cancel(dataset, model_a, options, cancel)?;
+    let fit_b = cb_sem_with_cancel(dataset, model_b, options, cancel)?;
     let n = dataset.n_obs() as f64;
     let aic_a = fit_a.chi_square + 2.0 * fit_a.parameters as f64;
     let aic_b = fit_b.chi_square + 2.0 * fit_b.parameters as f64;
@@ -1870,6 +2032,48 @@ mod tests {
     }
 
     #[test]
+    fn cancellable_unpack_matches_wrapper_and_propagates_cancel() {
+        let (dataset, model) = sem_data(false);
+        let options = CbSemOptions::default();
+        let dims = ModelDims::new(&model, &options, &dataset).unwrap();
+        let stats = data_stats(&dataset, &model, &dims, options.standardize, None).unwrap();
+        let mut builder = LayoutBuilder::new();
+        let layout = build_layout(
+            &model,
+            &dims,
+            &stats.mean,
+            0,
+            1,
+            InvarianceLevel::Configural,
+            false,
+            false,
+            &mut builder,
+        )
+        .layout;
+        let params = builder.initial;
+        let legacy = unpack(&layout, &dims, &params).expect("initial parameters unpack");
+        let cancelled = match unpack_with_cancel(
+            &layout,
+            &dims,
+            &params,
+            Some(&std::sync::atomic::AtomicBool::new(true)),
+        ) {
+            Err(error) => error,
+            Ok(_) => panic!("expected cancellation while unpacking"),
+        };
+        assert!(matches!(cancelled, PlsError::Cancelled));
+        let active = std::sync::atomic::AtomicBool::new(false);
+        let unpacked = unpack_with_cancel(&layout, &dims, &params, Some(&active))
+            .unwrap()
+            .expect("uncancelled unpack");
+        assert_eq!(unpacked.lambda, legacy.lambda);
+        assert_eq!(unpacked.theta, legacy.theta);
+        assert_eq!(unpacked.path_matrix, legacy.path_matrix);
+        assert_eq!(unpacked.latent_covariances, legacy.latent_covariances);
+        assert_eq!(unpacked.residual_variances, legacy.residual_variances);
+    }
+
+    #[test]
     fn cbsem_recovers_structural_paths_and_fit() {
         let (dataset, model) = sem_data(false);
         let result = cb_sem(&dataset, &model, &CbSemOptions::default()).unwrap();
@@ -1917,6 +2121,8 @@ mod tests {
                 seed: 5,
                 level: 0.95,
                 bias_corrected: false,
+                confidence_method: crate::resample::ConfidenceMethod::Percentile,
+                two_sided: true,
             },
         )
         .unwrap();

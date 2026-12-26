@@ -251,3 +251,18 @@ Screenshot set under `apps/sembery/screenshots/`: 33 files unchanged from v1.6.0
 - Hostile parser sweeps (deterministic mutations + truncations, worker `catch_unwind`, 10 s per-case timeout): `pls-io` CSV/TXT `read_data`, project JSON parse + `Project::load`, XLSX workbook reads, empty/tiny inputs; `pls-dist` keyring JSON/verify/unwrap, encrypted pack decrypt, invite/base32/master decoders; `pls-gui` recovery snapshot JSON. All passed with no panics or timeouts.
 - Screenshots: all 33 refreshed at 2160x1380 with isolated APPDATA for version 1.10.1 labels. Localization 568 entries unchanged. Impeccable detector on changed GUI files -> `[]`.
 - Gates (clean checkout of the release commit): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`: pls-core 62, pls-io 23 unit + 4 hostile integration, pls-dist 6 unit + 3 hostile integration, pls-testkit 3, pls-gui 46, pls-cli reference 1.
+
+### v1.10.1+ SmartPLS 4 parity pass GUI additions verification
+
+- Indicator-first Model view: left Indicators panel with filter, multi-select chips, Create construct and Add to selected; Model selector + New model field in the toolbar; observations/verification against the clean example (indicators shown immediately; generated construct from selection is state-tested by code path and screenshots).
+- Data view workflow stepper card (1 Import data -> 2 Build model -> 3 Calculate -> 4 Review results) and Data setup modal (delimiter, decimal separator, missing treatment chips, missing marker, indicator rename/remove list) rendered and screenshot-checked via `--data-setup` with isolated `%APPDATA%`.
+- Top bar primary action renamed **Calculate** with popup (PLS-SEM algorithm, Bootstrapping, All analyses); model validation gates calculation and switches to Model with the first error; "Connect" label in Model toolbar.
+- Results view has left Report navigation tree + selected section card with threshold-colored cells (green good, ink attention, red poor); Report view previews all sections with tones; SmartPLS threshold colors are used consistently in HTML export.
+- Screenshot check (temp project copy, isolated APPDATA): overview/data/model/results/analysis/report/data_setup captured at 2160x1380; verified layout readable, no clipping, indicator panel usable at 1440 logical width, modal readable. All 33 repository screenshots were regenerated at 2160x1380 against a clean example copy with an isolated APPDATA.
+
+### Second parity pass additions (2026-12-22)
+
+- Workspace modal: workspace folder path, Choose workspace folder, Import data into workspace, project cards with Open project; verified via `--workspace <temp workspace>` screenshot.
+- Model indicator panel: draggable chips (grab/grabbing cursor), drop onto canvas creates construct at drop logical position and focuses rename; SmartPLS keyboard shortcuts listed in F1; Welcome adds Workspace and Paste data.
+- Data setup handles correlation/covariance/AMOS matrix files; clipboard paste is parsed and written under `%APPDATA%\\Sembery\\pasted` before opening setup.
+- Tests after second pass: pls-core 67 unit + 1 published-reference integration, pls-io 27 unit, pls-gui 47.

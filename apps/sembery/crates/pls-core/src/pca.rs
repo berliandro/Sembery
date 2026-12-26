@@ -28,17 +28,28 @@ pub struct PcaResult {
 /// `components` is the number of components to keep; `0` keeps all of them.
 /// Every column must have a non-zero standard deviation.
 pub fn pca(dataset: &Dataset, components: usize) -> Result<PcaResult> {
+    pca_with_cancel(dataset, components, None)
+}
+
+pub fn pca_with_cancel(
+    dataset: &Dataset,
+    components: usize,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<PcaResult> {
+    crate::error::check_cancel(cancel)?;
     if dataset.n_obs() == 0 {
         return Err(PlsError::EmptyDataset);
     }
     let k = dataset.n_vars();
     for (index, name) in dataset.columns.iter().enumerate() {
-        if linalg::sd(&dataset.column(index)) == 0.0 {
+        let column = dataset.column_with_cancel(index, cancel)?;
+        if linalg::sd_with_cancel(&column, cancel)? == 0.0 {
             return Err(PlsError::Data(format!("column {name} is constant")));
         }
     }
 
-    let (mut eigenvalues, mut eigenvectors) = jacobi_eigen(&dataset.correlation_matrix());
+    let (mut eigenvalues, mut eigenvectors) =
+        jacobi_eigen(&dataset.correlation_matrix_with_cancel(cancel)?, cancel)?;
 
     let mut order: Vec<usize> = (0..k).collect();
     order.sort_by(|&left, &right| eigenvalues[right].total_cmp(&eigenvalues[left]));
@@ -61,7 +72,7 @@ pub fn pca(dataset: &Dataset, components: usize) -> Result<PcaResult> {
         components.min(k)
     };
 
-    let standardized = dataset.standardize();
+    let standardized = dataset.standardize_with_cancel(cancel)?;
     let mut result = PcaResult {
         component_names: Vec::with_capacity(n_components),
         eigenvalues: Vec::with_capacity(n_components),
@@ -74,6 +85,7 @@ pub fn pca(dataset: &Dataset, components: usize) -> Result<PcaResult> {
 
     let mut cumulative = 0.0;
     for component in 0..n_components {
+        crate::error::check_cancel(cancel)?;
         let eigenvalue = eigenvalues[component];
         let mut eigenvector = eigenvectors[component].clone();
 
@@ -100,11 +112,13 @@ pub fn pca(dataset: &Dataset, components: usize) -> Result<PcaResult> {
             *communality += loading * loading;
         }
 
-        let component_scores: Vec<f64> = standardized
-            .rows
-            .iter()
-            .map(|row| linalg::dot(row, &eigenvector))
-            .collect();
+        let mut component_scores = Vec::with_capacity(standardized.rows.len());
+        for (index, row) in standardized.rows.iter().enumerate() {
+            if index % 4096 == 0 {
+                crate::error::check_cancel(cancel)?;
+            }
+            component_scores.push(linalg::dot(row, &eigenvector));
+        }
 
         let explained = eigenvalue / k as f64;
         cumulative += explained;
@@ -124,12 +138,16 @@ pub fn pca(dataset: &Dataset, components: usize) -> Result<PcaResult> {
 ///
 /// Returns the eigenvalues and, for each eigenvalue, its unit-norm
 /// eigenvector. The input matrix is left untouched.
-fn jacobi_eigen(matrix: &[Vec<f64>]) -> (Vec<f64>, Vec<Vec<f64>>) {
+fn jacobi_eigen(
+    matrix: &[Vec<f64>],
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
     let n = matrix.len();
     let mut a = matrix.to_vec();
     let mut vectors = linalg::identity(n);
 
     for _sweep in 0..100 {
+        crate::error::check_cancel(cancel)?;
         let largest = a
             .iter()
             .enumerate()
@@ -186,7 +204,7 @@ fn jacobi_eigen(matrix: &[Vec<f64>]) -> (Vec<f64>, Vec<Vec<f64>>) {
     let eigenvectors = (0..n)
         .map(|column| (0..n).map(|row| vectors[row][column]).collect())
         .collect();
-    (eigenvalues, eigenvectors)
+    Ok((eigenvalues, eigenvectors))
 }
 
 #[cfg(test)]

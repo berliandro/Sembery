@@ -70,6 +70,16 @@ impl PowerOptions {
 
 /// Minimum sample size for a path coefficient using the inverse square root method.
 pub fn minimum_sample_size(smallest_path: f64, options: &PowerOptions) -> Result<SampleSizeResult> {
+    minimum_sample_size_with_cancel(smallest_path, options, None)
+}
+
+/// Minimum sample size with cooperative cancellation checked before computing.
+pub fn minimum_sample_size_with_cancel(
+    smallest_path: f64,
+    options: &PowerOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<SampleSizeResult> {
+    crate::error::check_cancel(cancel)?;
     if !smallest_path.is_finite() || smallest_path == 0.0 {
         return Err(PlsError::Data(
             "smallest path coefficient must be a non-zero number".to_string(),
@@ -86,6 +96,16 @@ pub fn minimum_sample_size(smallest_path: f64, options: &PowerOptions) -> Result
 
 /// Smallest path coefficient detectable with the given sample size.
 pub fn minimum_detectable_effect(sample_size: usize, options: &PowerOptions) -> Result<f64> {
+    minimum_detectable_effect_with_cancel(sample_size, options, None)
+}
+
+/// Detectable effect with cooperative cancellation checked before computing.
+pub fn minimum_detectable_effect_with_cancel(
+    sample_size: usize,
+    options: &PowerOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<f64> {
+    crate::error::check_cancel(cancel)?;
     if sample_size == 0 {
         return Err(PlsError::Data("sample size must be positive".to_string()));
     }
@@ -102,6 +122,17 @@ pub fn ten_times_rule(max_incoming_paths: usize) -> usize {
 ///
 /// Uses the approximation power = P(Z <= |beta| * sqrt(N) - z_critical).
 pub fn post_hoc_power(path: f64, sample_size: usize, options: &PowerOptions) -> Result<f64> {
+    post_hoc_power_with_cancel(path, sample_size, options, None)
+}
+
+/// Post hoc power with cooperative cancellation checked before computing.
+pub fn post_hoc_power_with_cancel(
+    path: f64,
+    sample_size: usize,
+    options: &PowerOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<f64> {
+    crate::error::check_cancel(cancel)?;
     let constant = options.critical_constant()?;
     let normal = Normal::new(0.0, 1.0)
         .map_err(|error| PlsError::Numerical(format!("normal distribution: {error}")))?;

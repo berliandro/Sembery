@@ -18,3 +18,9 @@ clap.workspace = true
 anyhow.workspace = true
 rust_xlsxwriter.workspace = true
 zip.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Win32_System_Console"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

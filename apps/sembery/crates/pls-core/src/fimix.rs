@@ -11,7 +11,7 @@ use rand::seq::SliceRandom;
 use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
-use crate::algorithm::{PlsOptions, estimate};
+use crate::algorithm::PlsOptions;
 use crate::data::Dataset;
 use crate::error::{PlsError, Result};
 use crate::linalg;
@@ -71,6 +71,12 @@ pub struct FimixResult {
     pub best_repetition: usize,
     pub repetitions: usize,
     pub classes: Vec<FimixClass>,
+    /// Posterior segment-membership probabilities per observation and class.
+    #[serde(default)]
+    pub responsibilities: Vec<Vec<f64>>,
+    /// Hard final partition (argmax responsibility; zero-based class index).
+    #[serde(default)]
+    pub assignment: Vec<usize>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -271,7 +277,9 @@ fn run_em(
     max_iterations: usize,
     tolerance: f64,
     rng: &mut ChaCha8Rng,
-) -> Option<Candidate> {
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Option<Candidate>> {
+    crate::error::check_cancel(cancel)?;
     // Random balanced hard start, then immediately update parameters.
     let mut labels: Vec<usize> = (0..n).map(|i| i % c).collect();
     labels.shuffle(rng);
@@ -279,20 +287,26 @@ fn run_em(
     for (i, &label) in labels.iter().enumerate() {
         responsibilities[i][label] = 1.0;
     }
-    let (mut proportions, mut params) = m_step(&responsibilities, equations, c, n)?;
+    let Some((mut proportions, mut params)) = m_step(&responsibilities, equations, c, n) else {
+        return Ok(None);
+    };
     let mut log_likelihood = f64::NEG_INFINITY;
     let mut iterations = 0usize;
     let mut converged = false;
     while iterations < max_iterations {
+        crate::error::check_cancel(cancel)?;
         iterations += 1;
         let (next_responsibilities, next_ll) = e_step(equations, &params, &proportions, n, c);
         if !next_ll.is_finite() {
-            return None;
+            return Ok(None);
         }
         let improvement = next_ll - log_likelihood;
         log_likelihood = next_ll;
         responsibilities = next_responsibilities;
-        let (next_proportions, next_params) = m_step(&responsibilities, equations, c, n)?;
+        let Some((next_proportions, next_params)) = m_step(&responsibilities, equations, c, n)
+        else {
+            return Ok(None);
+        };
         proportions = next_proportions;
         params = next_params;
         if improvement.abs() < tolerance * (1.0 + log_likelihood.abs()) {
@@ -301,21 +315,21 @@ fn run_em(
         }
         // Guard against parameter collapse producing NaN densities.
         if !log_likelihood.is_finite() {
-            return None;
+            return Ok(None);
         }
     }
     // Final E-step so the reported log-likelihood and responsibilities match
     // the final parameters.
     let (final_resp, final_ll) = e_step(equations, &params, &proportions, n, c);
     let _ = responsibilities;
-    Some(Candidate {
+    Ok(Some(Candidate {
         log_likelihood: final_ll,
         responsibilities: final_resp,
         proportions,
         params,
         iterations,
         converged,
-    })
+    }))
 }
 
 fn entropy(responsibilities: &[Vec<f64>], n: usize, c: usize) -> f64 {
@@ -345,6 +359,17 @@ pub fn fimix(
     options: &PlsOptions,
     fimix: &FimixOptions,
 ) -> Result<FimixResult> {
+    fimix_with_cancel(dataset, model, options, fimix, None)
+}
+
+pub fn fimix_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    fimix: &FimixOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<FimixResult> {
+    crate::error::check_cancel(cancel)?;
     let c = fimix.segments;
     let n = dataset.n_obs();
     if c == 0 {
@@ -362,7 +387,7 @@ pub fn fimix(
             "FIMIX-PLS needs at least one repetition".into(),
         ));
     }
-    let base = estimate(dataset, model, options)?;
+    let base = crate::algorithm::estimate_with_cancel(dataset, model, options, cancel)?;
     let equations = build_equations(&base.scores, model);
     if equations.is_empty() {
         return Err(PlsError::Numerical(
@@ -373,6 +398,7 @@ pub fn fimix(
 
     let mut best: Option<(usize, Candidate)> = None;
     for repetition in 0..fimix.repetitions {
+        crate::error::check_cancel(cancel)?;
         let mut rng = ChaCha8Rng::seed_from_u64(
             fimix
                 .seed
@@ -385,7 +411,8 @@ pub fn fimix(
             fimix.max_iterations,
             fimix.tolerance,
             &mut rng,
-        ) {
+            cancel,
+        )? {
             let better = best
                 .as_ref()
                 .is_none_or(|(_, current)| candidate.log_likelihood > current.log_likelihood);
@@ -493,6 +520,18 @@ pub fn fimix(
         best_repetition,
         repetitions: fimix.repetitions,
         classes,
+        responsibilities: candidate.responsibilities.clone(),
+        assignment: candidate
+            .responsibilities
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .enumerate()
+                    .max_by(|(_, a), (_, b)| a.total_cmp(b))
+                    .map(|(class, _)| class)
+                    .unwrap_or(0)
+            })
+            .collect(),
     })
 }
 
@@ -507,6 +546,29 @@ pub fn fimix_select(
     max_iterations: usize,
     seed: u64,
 ) -> Result<FimixSelection> {
+    fimix_select_with_cancel(
+        dataset,
+        model,
+        options,
+        segments,
+        repetitions,
+        max_iterations,
+        seed,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn fimix_select_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    segments: &[usize],
+    repetitions: usize,
+    max_iterations: usize,
+    seed: u64,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<FimixSelection> {
     if segments.is_empty() {
         return Err(PlsError::Numerical(
             "FIMIX selection needs at least one candidate segment count".into(),
@@ -514,6 +576,7 @@ pub fn fimix_select(
     }
     let mut candidates = Vec::new();
     for &c in segments {
+        crate::error::check_cancel(cancel)?;
         let settings = FimixOptions {
             segments: c,
             repetitions,
@@ -521,7 +584,9 @@ pub fn fimix_select(
             seed,
             ..FimixOptions::default()
         };
-        candidates.push(fimix(dataset, model, options, &settings)?);
+        candidates.push(fimix_with_cancel(
+            dataset, model, options, &settings, cancel,
+        )?);
     }
     let best_bic = candidates
         .iter()

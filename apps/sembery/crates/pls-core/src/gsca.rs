@@ -18,7 +18,7 @@ use crate::error::{PlsError, Result};
 use crate::linalg;
 use crate::metrics::{self, ConstructMetrics};
 use crate::model::ResolvedModel;
-use crate::resample::{BootstrapLoading, BootstrapOptions, IntervalSummary, summarize};
+use crate::resample::{BootstrapLoading, BootstrapOptions, IntervalSummary, summarize_with_cancel};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GscaOptions {
@@ -29,7 +29,7 @@ pub struct GscaOptions {
 impl Default for GscaOptions {
     fn default() -> Self {
         Self {
-            max_iterations: 300,
+            max_iterations: 3000,
             tolerance: 1e-7,
         }
     }
@@ -62,60 +62,94 @@ fn predecessors(model: &ResolvedModel, target: usize) -> Vec<usize> {
         .collect()
 }
 
+type GscaParameters = (Vec<Vec<f64>>, Vec<Vec<f64>>, Vec<f64>);
+
 /// Optimal loadings and structural paths for given standardised components.
 fn update_parameters(
     z: &[Vec<f64>],
     blocks: &[(usize, usize)],
     components: &[Vec<f64>],
     model: &ResolvedModel,
-) -> (Vec<Vec<f64>>, Vec<Vec<f64>>, Vec<f64>) {
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<GscaParameters> {
+    crate::error::check_cancel(cancel)?;
     let n = z.first().map_or(0, Vec::len);
     let k = model.constructs.len();
     let mut loadings = Vec::with_capacity(k);
     for (t, &(start, len)) in blocks.iter().enumerate() {
-        let ss: f64 = components[t].iter().map(|v| v * v).sum::<f64>().max(1e-12);
-        let block_loadings = (0..len)
-            .map(|m| {
-                let dot: f64 = (0..n).map(|i| z[start + m][i] * components[t][i]).sum();
-                dot / ss
-            })
-            .collect();
+        crate::error::check_cancel(cancel)?;
+        let mut ss = 0.0;
+        for (i, value) in components[t].iter().enumerate() {
+            if i % 4096 == 0 {
+                crate::error::check_cancel(cancel)?;
+            }
+            ss += value * value;
+        }
+        let ss = ss.max(1e-12);
+        let mut block_loadings = Vec::with_capacity(len);
+        for m in 0..len {
+            crate::error::check_cancel(cancel)?;
+            let mut dot = 0.0;
+            for i in 0..n {
+                if i % 4096 == 0 {
+                    crate::error::check_cancel(cancel)?;
+                }
+                dot += z[start + m][i] * components[t][i];
+            }
+            block_loadings.push(dot / ss);
+        }
         loadings.push(block_loadings);
     }
     let mut path_matrix = vec![vec![0.0; k]; k];
     let mut r2 = vec![0.0; k];
     for target in 0..k {
+        crate::error::check_cancel(cancel)?;
         let preds = predecessors(model, target);
         if preds.is_empty() {
             continue;
         }
         let predictors: Vec<Vec<f64>> = preds.iter().map(|&p| components[p].clone()).collect();
-        if let Some(betas) = linalg::ols(&components[target], &predictors) {
+        if let Some(betas) = linalg::ols_with_cancel(&components[target], &predictors, cancel)? {
             for (m, &p) in preds.iter().enumerate() {
                 path_matrix[p][target] = betas[m];
             }
-            let predicted: Vec<f64> = (0..n)
-                .map(|i| {
+            let mut predicted = Vec::with_capacity(n);
+            for i in 0..n {
+                if i % 4096 == 0 {
+                    crate::error::check_cancel(cancel)?;
+                }
+                predicted.push(
                     preds
                         .iter()
                         .enumerate()
                         .map(|(m, &p)| betas[m] * components[p][i])
-                        .sum()
-                })
-                .collect();
-            r2[target] = linalg::r_squared(&components[target], &predicted);
+                        .sum(),
+                );
+            }
+            r2[target] = linalg::r_squared_with_cancel(&components[target], &predicted, cancel)?;
         }
     }
-    (loadings, path_matrix, r2)
+    Ok((loadings, path_matrix, r2))
 }
 
 /// Estimates a GSCA model.
 pub fn gsca(
     dataset: &Dataset,
     model: &ResolvedModel,
-    _options: &PlsOptions,
+    options: &PlsOptions,
     gsca: &GscaOptions,
 ) -> Result<GscaResult> {
+    gsca_with_cancel(dataset, model, options, gsca, None)
+}
+
+pub fn gsca_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    _options: &PlsOptions,
+    gsca: &GscaOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<GscaResult> {
+    crate::error::check_cancel(cancel)?;
     let n = dataset.n_obs();
     if n < 3 {
         return Err(PlsError::Numerical(
@@ -131,9 +165,9 @@ pub fn gsca(
     for construct in &model.constructs {
         let start = z.len();
         for &column in &construct.indicators {
-            let raw = dataset.column(column);
-            let mean = linalg::mean(&raw);
-            let sd = linalg::sd(&raw);
+            let raw = dataset.column_with_cancel(column, cancel)?;
+            let mean = linalg::mean_with_cancel(&raw, cancel)?;
+            let sd = linalg::sd_with_cancel(&raw, cancel)?;
             z.push(
                 raw.iter()
                     .map(|value| if sd > 0.0 { (value - mean) / sd } else { 0.0 })
@@ -148,10 +182,15 @@ pub fn gsca(
     let mut weights: Vec<Vec<f64>> = Vec::with_capacity(k);
     let mut components: Vec<Vec<f64>> = Vec::with_capacity(k);
     for &(start, len) in &blocks {
-        let raw: Vec<f64> = (0..n)
-            .map(|i| (0..len).map(|m| z[start + m][i]).sum())
-            .collect();
-        let sd = linalg::sd(&raw);
+        crate::error::check_cancel(cancel)?;
+        let mut raw = Vec::with_capacity(n);
+        for i in 0..n {
+            if i % 4096 == 0 {
+                crate::error::check_cancel(cancel)?;
+            }
+            raw.push((0..len).map(|m| z[start + m][i]).sum());
+        }
+        let sd = linalg::sd_with_cancel(&raw, cancel)?;
         if sd > 0.0 {
             weights.push(vec![1.0 / sd; len]);
             components.push(raw.iter().map(|v| v / sd).collect());
@@ -165,10 +204,13 @@ pub fn gsca(
     let mut converged = false;
 
     while iterations < gsca.max_iterations {
+        crate::error::check_cancel(cancel)?;
         iterations += 1;
-        let (loadings, path_matrix, _r2) = update_parameters(&z, &blocks, &components, model);
+        let (loadings, path_matrix, _r2) =
+            update_parameters(&z, &blocks, &components, model, cancel)?;
         let mut max_change: f64 = 0.0;
         for t in 0..k {
+            crate::error::check_cancel(cancel)?;
             let (start, len) = blocks[t];
             // Gradient target for component t from measurement, own structural
             // equation and structural equations of its successors.
@@ -179,6 +221,9 @@ pub fn gsca(
                     continue;
                 }
                 for i in 0..n {
+                    if i % 4096 == 0 {
+                        crate::error::check_cancel(cancel)?;
+                    }
                     target[i] += lambda * z[start + m][i];
                 }
             }
@@ -187,6 +232,9 @@ pub fn gsca(
                 for &p in &own_preds {
                     let beta = path_matrix[p][t];
                     for i in 0..n {
+                        if i % 4096 == 0 {
+                            crate::error::check_cancel(cancel)?;
+                        }
                         target[i] += beta * components[p][i];
                     }
                 }
@@ -201,6 +249,9 @@ pub fn gsca(
                 }
                 // Residual of successor `to` excluding component t.
                 for i in 0..n {
+                    if i % 4096 == 0 {
+                        crate::error::check_cancel(cancel)?;
+                    }
                     let mut residual = components[to][i];
                     for q in predecessors(model, to) {
                         if q != t {
@@ -214,21 +265,40 @@ pub fn gsca(
             let mut gram = vec![vec![0.0; len]; len];
             let mut rhs = vec![0.0; len];
             for m in 0..len {
-                rhs[m] = (0..n).map(|i| z[start + m][i] * target[i]).sum();
+                crate::error::check_cancel(cancel)?;
+                let mut dot = 0.0;
+                for i in 0..n {
+                    if i % 4096 == 0 {
+                        crate::error::check_cancel(cancel)?;
+                    }
+                    dot += z[start + m][i] * target[i];
+                }
+                rhs[m] = dot;
                 for q in 0..len {
-                    gram[m][q] = (0..n).map(|i| z[start + m][i] * z[start + q][i]).sum();
+                    let mut dot = 0.0;
+                    for i in 0..n {
+                        if i % 4096 == 0 {
+                            crate::error::check_cancel(cancel)?;
+                        }
+                        dot += z[start + m][i] * z[start + q][i];
+                    }
+                    gram[m][q] = dot;
                 }
             }
             for (m, row) in gram.iter_mut().enumerate() {
                 row[m] += 1e-10;
             }
-            let Some(mut new_w) = linalg::solve(gram, rhs) else {
+            let Some(mut new_w) = linalg::solve_with_cancel(gram, rhs, cancel)? else {
                 continue;
             };
-            let raw: Vec<f64> = (0..n)
-                .map(|i| (0..len).map(|m| z[start + m][i] * new_w[m]).sum())
-                .collect();
-            let sd = linalg::sd(&raw);
+            let mut raw = Vec::with_capacity(n);
+            for i in 0..n {
+                if i % 4096 == 0 {
+                    crate::error::check_cancel(cancel)?;
+                }
+                raw.push((0..len).map(|m| z[start + m][i] * new_w[m]).sum());
+            }
+            let sd = linalg::sd_with_cancel(&raw, cancel)?;
             if sd <= 1e-12 {
                 continue;
             }
@@ -248,7 +318,7 @@ pub fn gsca(
         }
     }
     // Parameters for the final components.
-    let (loadings, path_matrix, r2) = update_parameters(&z, &blocks, &components, model);
+    let (loadings, path_matrix, r2) = update_parameters(&z, &blocks, &components, model, cancel)?;
 
     // Total effects.
     let mut system = linalg::identity(k);
@@ -257,7 +327,7 @@ pub fn gsca(
             system[i][j] -= path_matrix[i][j];
         }
     }
-    let mut total_effects = linalg::inverse(&system)
+    let mut total_effects = linalg::inverse_with_cancel(&system, cancel)?
         .ok_or_else(|| PlsError::Numerical("GSCA structural model is not invertible".into()))?;
     for i in 0..k {
         total_effects[i][i] -= 1.0;
@@ -267,9 +337,13 @@ pub fn gsca(
     let mut ss_res = 0.0;
     let mut ss_tot = 0.0;
     for (t, &(start, len)) in blocks.iter().enumerate() {
+        crate::error::check_cancel(cancel)?;
         for m in 0..len {
             let lambda = loadings[t][m];
             for i in 0..n {
+                if i % 4096 == 0 {
+                    crate::error::check_cancel(cancel)?;
+                }
                 let residual = z[start + m][i] - lambda * components[t][i];
                 ss_res += residual * residual;
                 ss_tot += z[start + m][i] * z[start + m][i];
@@ -278,6 +352,9 @@ pub fn gsca(
         let preds = predecessors(model, t);
         if !preds.is_empty() {
             for i in 0..n {
+                if i % 4096 == 0 {
+                    crate::error::check_cancel(cancel)?;
+                }
                 let predicted: f64 = preds
                     .iter()
                     .map(|&p| path_matrix[p][t] * components[p][i])
@@ -298,21 +375,19 @@ pub fn gsca(
         .iter()
         .map(|&(start, len)| (0..len).map(|m| z[start + m].clone()).collect())
         .collect();
-    let construct_metrics: Vec<ConstructMetrics> = model
-        .constructs
-        .iter()
-        .enumerate()
-        .map(|(t, construct)| {
-            metrics::construct_metrics(
-                &construct.name,
-                construct.mode,
-                &blocks_of_columns[t],
-                &weights[t],
-                &loadings[t],
-            )
-        })
-        .collect();
-    let htmt = metrics::htmt_matrix(&blocks_of_columns);
+    let mut construct_metrics: Vec<ConstructMetrics> = Vec::with_capacity(k);
+    for (t, construct) in model.constructs.iter().enumerate() {
+        crate::error::check_cancel(cancel)?;
+        construct_metrics.push(metrics::construct_metrics_with_cancel(
+            &construct.name,
+            construct.mode,
+            &blocks_of_columns[t],
+            &weights[t],
+            &loadings[t],
+            cancel,
+        )?);
+    }
+    let htmt = metrics::htmt_matrix_with_cancel(&blocks_of_columns, cancel)?;
 
     let indicator_names = model
         .constructs
@@ -379,12 +454,24 @@ pub fn gsca_bootstrap(
     gsca_options: &GscaOptions,
     bootstrap: &BootstrapOptions,
 ) -> Result<GscaBootstrapResult> {
+    gsca_bootstrap_with_cancel(dataset, model, options, gsca_options, bootstrap, None)
+}
+
+pub fn gsca_bootstrap_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    gsca_options: &GscaOptions,
+    bootstrap: &BootstrapOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<GscaBootstrapResult> {
+    crate::error::check_cancel(cancel)?;
     if bootstrap.samples == 0 {
         return Err(PlsError::Numerical(
             "bootstrap samples must be positive".into(),
         ));
     }
-    let original = gsca(dataset, model, options, gsca_options)?;
+    let original = gsca_with_cancel(dataset, model, options, gsca_options, cancel)?;
     let n = dataset.n_obs();
     let k = model.constructs.len();
     let mut rng = ChaCha8Rng::seed_from_u64(bootstrap.seed);
@@ -394,10 +481,13 @@ pub fn gsca_bootstrap(
     let mut weight_samples: Vec<Vec<f64>> = vec![Vec::new(); total_indicators];
     let mut successful = 0usize;
     for _ in 0..bootstrap.samples {
+        crate::error::check_cancel(cancel)?;
         let indices: Vec<usize> = (0..n).map(|_| rng.random_range(0..n)).collect();
-        let sample = dataset.subset_rows(&indices);
-        let Ok(result) = gsca(&sample, model, options, gsca_options) else {
-            continue;
+        let sample = dataset.subset_rows_with_cancel(&indices, cancel)?;
+        let result = match gsca_with_cancel(&sample, model, options, gsca_options, cancel) {
+            Ok(result) => result,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
         if !result.converged {
             continue;
@@ -425,12 +515,13 @@ pub fn gsca_bootstrap(
         paths.push(GscaBootstrapPath {
             from: model.constructs[from].name.clone(),
             to: model.constructs[to].name.clone(),
-            summary: summarize(
+            summary: summarize_with_cancel(
                 original.path_matrix[from][to],
                 &path_samples[slot],
                 bootstrap.level,
                 bootstrap.bias_corrected,
-            ),
+                cancel,
+            )?,
         });
     }
     let mut loadings = Vec::new();
@@ -442,22 +533,24 @@ pub fn gsca_bootstrap(
             loadings.push(BootstrapLoading {
                 construct: construct.name.clone(),
                 indicator: indicator.clone(),
-                summary: summarize(
+                summary: summarize_with_cancel(
                     original.loadings[j][position],
                     &loading_samples[flat],
                     bootstrap.level,
                     bootstrap.bias_corrected,
-                ),
+                    cancel,
+                )?,
             });
             weights.push(GscaBootstrapWeight {
                 construct: construct.name.clone(),
                 indicator,
-                summary: summarize(
+                summary: summarize_with_cancel(
                     original.weights[j][position],
                     &weight_samples[flat],
                     bootstrap.level,
                     bootstrap.bias_corrected,
-                ),
+                    cancel,
+                )?,
             });
             flat += 1;
         }
@@ -599,6 +692,8 @@ mod tests {
                 seed: 4,
                 level: 0.95,
                 bias_corrected: false,
+                confidence_method: crate::resample::ConfidenceMethod::Percentile,
+                two_sided: true,
             },
         )
         .unwrap();

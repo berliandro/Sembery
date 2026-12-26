@@ -12,6 +12,7 @@ Shared thinking behind Sembery: product, design, engineering notes, research and
 | [`engineering/`](engineering/) | [`FEATURE_PARITY.md`](engineering/FEATURE_PARITY.md): SmartPLS 4 feature mapping and honest scope notes. [`PORTING.md`](engineering/PORTING.md): algorithm mapping and approximations. |
 | [`research/`](research/) | Research artifacts, including the clean-room study material in [`research/craft-anything/smartpls.cany/`](research/craft-anything/smartpls.cany/). Treat vendor material as reference only; do not copy proprietary code or assets into the app. |
 | [`ideas/`](ideas/) | Unpromoted ideas and backlog seeds. Promote a settled idea into product docs or an ADR. |
+| [`review-queue/`](review-queue/) | Owner-parked items for the Sembery agent to review/answer on its next run (not for immediate implementation until confirmed). |
 
 ## Rules of thumb
 

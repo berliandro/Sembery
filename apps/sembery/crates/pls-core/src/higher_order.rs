@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::algorithm::{PlsOptions, PlsResult, estimate};
+use crate::algorithm::{PlsOptions, PlsResult, estimate_with_cancel};
 use crate::data::Dataset;
 use crate::error::{PlsError, Result};
 use crate::model::{ModelSpec, ResolvedModel};
@@ -29,19 +29,36 @@ pub fn two_stage(
     options: &PlsOptions,
     second_spec: &ModelSpec,
 ) -> Result<TwoStageResult> {
-    let first = estimate(dataset, first_model, options)?;
+    two_stage_with_cancel(dataset, first_model, options, second_spec, None)
+}
+
+/// Two-stage higher-order estimation with cooperative cancellation checked
+/// before each stage and while assembling the first-stage score dataset.
+pub fn two_stage_with_cancel(
+    dataset: &Dataset,
+    first_model: &ResolvedModel,
+    options: &PlsOptions,
+    second_spec: &ModelSpec,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<TwoStageResult> {
+    crate::error::check_cancel(cancel)?;
+    let first = estimate_with_cancel(dataset, first_model, options, cancel)?;
     let columns: Vec<String> = first_model
         .constructs
         .iter()
         .map(|construct| construct.name.clone())
         .collect();
-    let rows: Vec<Vec<f64>> = (0..dataset.n_obs())
-        .map(|row| {
+    let mut rows: Vec<Vec<f64>> = Vec::with_capacity(dataset.n_obs());
+    for row in 0..dataset.n_obs() {
+        if row % 256 == 0 {
+            crate::error::check_cancel(cancel)?;
+        }
+        rows.push(
             (0..columns.len())
                 .map(|construct| first.scores[construct][row])
-                .collect()
-        })
-        .collect();
+                .collect(),
+        );
+    }
     let score_dataset = Dataset::new(columns, rows)?;
     let second_resolved = second_spec.resolve(&score_dataset)?;
     for construct in &second_resolved.constructs {
@@ -49,7 +66,8 @@ pub fn two_stage(
             return Err(PlsError::EmptyConstruct(construct.name.clone()));
         }
     }
-    let second_stage = estimate(&score_dataset, &second_resolved, options)?;
+    crate::error::check_cancel(cancel)?;
+    let second_stage = estimate_with_cancel(&score_dataset, &second_resolved, options, cancel)?;
     Ok(TwoStageResult {
         first_stage_names: first_model
             .constructs

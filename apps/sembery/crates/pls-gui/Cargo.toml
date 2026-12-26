@@ -21,6 +21,7 @@ rfd.workspace = true
 image.workspace = true
 lewton.workspace = true
 zip.workspace = true
+arboard = "3.7.0"
 
 [dev-dependencies]
 pls-testkit = { path = "../pls-testkit" }

@@ -20,6 +20,14 @@ pub struct Problem {
     pub path: Option<usize>,
 }
 
+/// Formats the user-facing Calculate gate message for validation errors.
+/// Returns `None` when the model is valid.
+pub fn calculation_gate_message(errors: &[String]) -> Option<String> {
+    errors
+        .first()
+        .map(|first| format!("Cannot calculate: {first} Open Model → Problems for details."))
+}
+
 /// Validates the current model against the dataset. Errors block estimation;
 /// warnings (isolated constructs) are informational.
 pub fn validate_model(dataset: &Dataset, project: &Project) -> Vec<Problem> {
@@ -295,5 +303,18 @@ mod tests {
                 .any(|p| p.message.contains("unknown column missing"))
         );
         assert!(problems.iter().any(|p| p.message.contains("used by both")));
+    }
+
+    #[test]
+    fn calculation_gate_explains_first_error_and_points_to_problems() {
+        assert_eq!(calculation_gate_message(&[]), None);
+        let message =
+            calculation_gate_message(&["The model has no constructs.".to_string()]).unwrap();
+        assert!(message.contains("Cannot calculate"), "{message}");
+        assert!(
+            message.contains("The model has no constructs."),
+            "{message}"
+        );
+        assert!(message.contains("Problems"), "{message}");
     }
 }

@@ -1,4 +1,4 @@
-﻿//! Lightweight localization (English + Bahasa Indonesia).
+//! Lightweight localization (English + Bahasa Indonesia).
 //!
 //! UI source strings are written in English and passed through `tr("...")`;
 //! when Indonesian is active the dictionary below returns the translation and
@@ -69,6 +69,7 @@ pub fn tr(en: &'static str) -> &'static str {
         "Open" => "Buka",
         "Save" => "Simpan",
         "Run PLS" => "Jalankan PLS",
+        "Calculate" => "Hitung",
         "Open project" => "Buka proyek",
         "Import data file" => "Impor berkas data",
         "Export CSV" => "Ekspor CSV",
@@ -776,8 +777,8 @@ pub fn tr(en: &'static str) -> &'static str {
         "Light" => "Terang",
         "None" => "Tidak ada",
         "No rows match the current filter." => "Tidak ada baris yang cocok dengan filter saat ini.",
-        "No saved analyses yet. Run PLS or any analysis first." => {
-            "Belum ada analisis tersimpan. Jalankan PLS atau analisis lain terlebih dahulu."
+        "No saved analyses yet. Run Calculate or any analysis first." => {
+            "Belum ada analisis tersimpan. Jalankan Calculate atau analisis lain terlebih dahulu."
         }
         "Constructs on the canvas and their structural relationships." => {
             "Konstruk di kanvas dan hubungan strukturalnya."
@@ -791,8 +792,8 @@ pub fn tr(en: &'static str) -> &'static str {
         "Jump back into any result that was saved for this project." => {
             "Kembali ke hasil apa pun yang tersimpan untuk proyek ini."
         }
-        "Nothing saved yet. Run PLS or open the analysis launcher." => {
-            "Belum ada yang tersimpan. Jalankan PLS atau buka peluncur analisis."
+        "Nothing saved yet. Run Calculate or open the analysis launcher." => {
+            "Belum ada yang tersimpan. Jalankan Calculate atau buka peluncur analisis."
         }
         "Interface zoom (Ctrl+= / Ctrl+- / Ctrl+0)" => "Zoom antarmuka (Ctrl+= / Ctrl+- / Ctrl+0)",
         "Sounds per event" => "Suara per peristiwa",
@@ -877,6 +878,317 @@ pub fn tr(en: &'static str) -> &'static str {
         "Autosave writes recovery drafts to a separate folder after a short pause. Your project file changes only when you press Save, and unfinished drafts are offered for recovery after a crash." => {
             "Simpan otomatis menulis draf pemulihan ke folder terpisah setelah jeda singkat. Berkas proyek hanya berubah saat Anda menekan Simpan, dan draf yang belum selesai ditawarkan untuk dipulihkan setelah aplikasi berhenti mendadak."
         }
+        "Escape character" => "Karakter escape",
+        "Locale" => "Lokal",
+        "Encoding" => "Pengkodean",
+        "Bulk change" => "Ubah sekaligus",
+        "Apply to all" => "Terapkan ke semua",
+        "Include" => "Sertakan",
+        "Missing" => "Hilang",
+        "Scale" => "Skala",
+        "Min" => "Min",
+        "Max" => "Maks",
+        "Cases" => "Kasus",
+        "Missing > 0 means blank rows/cells or missing codes not marked by the missing value marker." => {
+            "Hilang > 0 berarti ada baris/sel kosong atau kode hilang yang belum ditandai penanda nilai hilang."
+        }
+        "Scale min/max come from data setup · Observed min/max and SD screen the data (SD below ~0.5 signals trouble on a 1–5 scale)." => {
+            "Skala min/maks berasal dari pengaturan data · Min/maks teramati dan SD menyaring data (SD di bawah ~0,5 menandakan masalah pada skala 1–5)."
+        }
+        "Pearson correlations between indicators (pairwise-complete observations)." => {
+            "Korelasi Pearson antarikator (observasi lengkap berpasangan)."
+        }
+        "Generated groups" => "Grup dibuat",
+        "No group column selected yet. Choose a column above or generate groups." => {
+            "Belum ada kolom grup dipilih. Pilih kolom di atas atau buat grup."
+        }
+        "Active group column" => "Kolom grup aktif",
+        "Group" => "Grup",
+        "Setup" => "Pengaturan",
+        "Back" => "Kembali",
+        "Correlations" => "Korelasi",
+        "Raw data" => "Data mentah",
+        "Use Calculate in the top bar to run the PLS-SEM algorithm, or open the analysis launcher for the full SmartPLS family." => {
+            "Gunakan Calculate di bilah atas untuk menjalankan algoritma PLS-SEM, atau buka peluncur analisis untuk seluruh keluarga SmartPLS."
+        }
+        "Missing value treatment" => "Perlakuan nilai hilang",
+        "Delimiter" => "Pemisah",
+        "Decimal separator" => "Pemisah desimal",
+        "Missing value marker" => "Penanda nilai hilang",
+        "Data setup" => "Pengaturan data",
+        "Apply settings" => "Terapkan pengaturan",
+        "Import" => "Impor",
+        "Indicators (rename or remove)" => "Indikator (ganti nama atau hapus)",
+        "Cronbach's alpha" => "Alpha Cronbach",
+        "1 Import data" => "1 Impor data",
+        "2 Build model" => "2 Bangun model",
+        "3 Calculate" => "3 Hitung",
+        "4 Review results" => "4 Tinjau hasil",
+        "Add to selected" => "Tambahkan ke pilihan",
+        "Adjust scales in Data setup…" => "Sesuaikan skala di Data setup…",
+        "Algorithm setup" => "Pengaturan algoritma",
+        "All analyses..." => "Semua analisis...",
+        "All categories" => "Semua kategori",
+        "Analyses" => "Analisis",
+        "Apply" => "Terapkan",
+        "Auto layout · arrange constructs automatically" => {
+            "Tata letak otomatis · susun konstruk secara otomatis"
+        }
+        "Canvas zoom · click to fit (F)" => "Zoom kanvas · klik untuk sesuaikan (F)",
+        "Caption in model" => "Keterangan di model",
+        "Caption in report" => "Keterangan di laporan",
+        "Choose a clip for each event, or None to silence it. Preview works even while notifications are off." => {
+            "Pilih klip untuk setiap peristiwa, atau None untuk membisukan. Pratinjau tetap berfungsi meski notifikasi mati."
+        }
+        "Choose saved result" => "Pilih hasil tersimpan",
+        "Choose workspace folder..." => "Pilih folder ruang kerja...",
+        "Clear column summary" => "Hapus ringkasan kolom",
+        "Clear selection" => "Hapus pilihan",
+        "Click a construct or path to open it in Model." => {
+            "Klik konstruk atau jalur untuk membukanya di Model."
+        }
+        "Click: open project · Right-click: more actions" => {
+            "Klik: buka proyek · Klik kanan: aksi lainnya"
+        }
+        "Comment" => "Komentar",
+        "Comments" => "Komentar",
+        "Compare" => "Bandingkan",
+        "Complete results" => "Hasil lengkap",
+        "Confidence interval method" => "Metode interval kepercayaan",
+        "Connect" => "Hubungkan",
+        "Connect tool: click the source construct (Esc cancels)" => {
+            "Alat hubungkan: klik konstruk sumber (Esc membatalkan)"
+        }
+        "Convert" => "Konversi",
+        "Copy selected" => "Salin pilihan",
+        "Create" => "Buat",
+        "Create construct" => "Buat konstruk",
+        "Create data file" => "Buat berkas data",
+        "Create model" => "Buat model",
+        "Create or clear data groups" => "Buat atau hapus grup data",
+        "Custom shortcuts" => "Pintasan khusus",
+        "Data file" => "Berkas data",
+        "Data setup..." => "Data setup...",
+        "Default settings" => "Pengaturan bawaan",
+        "Delete" => "Hapus",
+        "Descending" => "Menurun",
+        "Direct antecedents" => "Anteseden langsung",
+        "Discard results" => "Buang hasil",
+        "Documentation" => "Dokumentasi",
+        "Earliest antecedents" => "Anteseden paling awal",
+        "Edit" => "Ubah",
+        "Edit settings…" => "Ubah pengaturan…",
+        "Edit settings (Enter)" => "Ubah pengaturan (Enter)",
+        "Export CSV…" => "Ekspor CSV…",
+        "Export graph…" => "Ekspor grafik…",
+        "FAQ" => "FAQ",
+        "FIMIX segmentation" => "Segmentasi FIMIX",
+        "Factor weighting" => "Pembobotan faktor",
+        "File not found · Right-click to remove from recents" => {
+            "Berkas tidak ditemukan · Klik kanan untuk menghapus dari recent"
+        }
+        "Filter analyses by category" => "Saring analisis berdasarkan kategori",
+        "Filter indicators..." => "Saring indikator...",
+        "Folded" => "Terlipat",
+        "Formative" => "Formatif",
+        "Gaussian copula" => "Kopula Gaussian",
+        "Go to Overview (home) · Ctrl+1" => "Ke Ikhtisar (beranda) · Ctrl+1",
+        "Graphical output" => "Keluaran grafis",
+        "Group set name" => "Nama himpunan grup",
+        "IPMA overlay" => "Overlay IPMA",
+        "IPMA overlay on" => "Overlay IPMA aktif",
+        "Import data file…" => "Impor berkas data…",
+        "Import data into workspace..." => "Impor data ke ruang kerja...",
+        "Importance-performance map analysis (IPMA)" => "Analisis peta kepentingan-kinerja (IPMA)",
+        "Include this indicator" => "Sertakan indikator ini",
+        "Indicator alignment" => "Perataan indikator",
+        "Indicator scales (editable)" => "Skala indikator (dapat diubah)",
+        "Indicator sort order" => "Urutan indikator",
+        "Initial separation" => "Pemisahan awal",
+        "Initial weight" => "Bobot awal",
+        "Install sample" => "Pasang contoh",
+        "Inverted measurement model for selected construct(s)." => {
+            "Model pengukuran dibalikkan untuk konstruk terpilih."
+        }
+        "Inverted selected connection." => "Koneksi terpilih dibalikkan.",
+        "Latent variable" => "Variabel laten",
+        "Margin" => "Batas tepi",
+        "Measurement model" => "Model pengukuran",
+        "Model name" => "Nama model",
+        "Model type" => "Jenis model",
+        "Models" => "Model",
+        "Modify shortcuts" => "Ubah pintasan",
+        "More data actions" => "Aksi data lainnya",
+        "More info" => "Info lebih lanjut",
+        "More model actions" => "Aksi model lainnya",
+        "More project actions" => "Aksi proyek lainnya",
+        "Named data group sets" => "Himpunan grup data bernama",
+        "New construct name" => "Nama konstruk baru",
+        "New model" => "Model baru",
+        "New project" => "Proyek baru",
+        "New workspace..." => "Ruang kerja baru...",
+        "No indicators match the filter." => "Tidak ada indikator yang cocok dengan saringan.",
+        "No matching analyses." => "Tidak ada analisis yang cocok.",
+        "No saved results yet." => "Belum ada hasil tersimpan.",
+        "No workspace folder selected" => "Belum ada folder ruang kerja dipilih",
+        "Open Calculate to run the PLS-SEM algorithm or Bootstrapping" => {
+            "Buka Calculate untuk menjalankan algoritma PLS-SEM atau Bootstrapping"
+        }
+        "Open Data" => "Buka Data",
+        "Open Model" => "Buka Model",
+        "Open Overview" => "Buka Ikhtisar",
+        "Open Results" => "Buka Hasil",
+        "Open Results to browse every saved result" => {
+            "Buka Hasil untuk menelusuri semua hasil tersimpan"
+        }
+        "Open a project" => "Buka proyek",
+        "Open data" => "Buka data",
+        "Open full report" => "Buka laporan lengkap",
+        "Open keyboard shortcuts (F1)" => "Buka pintasan papan ketik (F1)",
+        "Open model" => "Buka model",
+        "Open report" => "Buka laporan",
+        "Open saved result in Results" => "Buka hasil tersimpan di Hasil",
+        "Open the Model editor to create constructs and indicators" => {
+            "Buka editor Model untuk membuat konstruk dan indikator"
+        }
+        "Other results" => "Hasil lainnya",
+        "PLSpredict / CVPAT" => "PLSpredict / CVPAT",
+        "Pairwise missing scores" => "Skor hilang berpasangan",
+        "Paste data" => "Tempel data",
+        "Paste data from clipboard..." => "Tempel data dari papan klip...",
+        "Path weighting" => "Pembobotan jalur",
+        "Prediction type" => "Jenis prediksi",
+        "Preview sound" => "Pratinjau suara",
+        "Progress" => "Kemajuan",
+        "Project name" => "Nama proyek",
+        "Quadratic effect" => "Efek kuadratik",
+        "Random assignment" => "Penugasan acak",
+        "Random number generator" => "Pembangkit angka acak",
+        "Recent workspaces" => "Ruang kerja terbaru",
+        "Reflective" => "Reflektif",
+        "Reliability" => "Reliabilitas",
+        "Report navigation" => "Navigasi laporan",
+        "Reset" => "Atur ulang",
+        "Reset table view" => "Atur ulang tampilan tabel",
+        "Results summary" => "Ringkasan hasil",
+        "Sample projects" => "Proyek contoh",
+        "Save named group" => "Simpan grup bernama",
+        "Save project (Ctrl+S) · Shift+click: Save as (Ctrl+Shift+S)" => {
+            "Simpan proyek (Ctrl+S) · Shift+klik: Simpan sebagai (Ctrl+Shift+S)"
+        }
+        "Save project (open a project first)" => "Simpan proyek (buka proyek terlebih dahulu)",
+        "Save as" => "Simpan sebagai",
+        "Saved result files included in this report" => {
+            "Berkas hasil tersimpan yang disertakan dalam laporan ini"
+        }
+        "Saved results" => "Hasil tersimpan",
+        "Search analyses…" => "Cari analisis…",
+        "Search rows…" => "Cari baris…",
+        "Select" => "Pilih",
+        "Select at least one indicator first." => {
+            "Pilih setidaknya satu indikator terlebih dahulu."
+        }
+        "Select next construct" => "Pilih konstruk berikutnya",
+        "Select next connection" => "Pilih koneksi berikutnya",
+        "Select tool" => "Alat pilih",
+        "Selected:" => "Dipilih:",
+        "Settings (Ctrl+,)" => "Pengaturan (Ctrl+,)",
+        "Show all" => "Tampilkan semua",
+        "Show indicator labels on canvas" => "Tampilkan label indikator di kanvas",
+        "Show or hide PLS algorithm settings" => {
+            "Tampilkan atau sembunyikan pengaturan algoritma PLS"
+        }
+        "Sort" => "Urutkan",
+        "Sort rows" => "Urutkan baris",
+        "Sort rows by a column" => "Urutkan baris berdasarkan kolom",
+        "Source column" => "Kolom sumber",
+        "Start calculation" => "Mulai perhitungan",
+        "Stop calculation" => "Hentikan perhitungan",
+        "Stop criteria" => "Kriteria berhenti",
+        "Switch to another saved result set" => "Beralih ke himpunan hasil tersimpan lain",
+        "Test type" => "Jenis uji",
+        "Tip: drop a project.json or data file (CSV, Excel, SPSS) anywhere in this window. Ctrl+O opens a project." => {
+            "Tip: jatuhkan project.json atau berkas data (CSV, Excel, SPSS) di mana saja di jendela ini. Ctrl+O membuka proyek."
+        }
+        "Two-sided significance test" => "Uji signifikansi dua arah",
+        "Type of results" => "Jenis hasil",
+        "Use pre-segmentation in the first round" => "Gunakan pra-segmentasi pada putaran pertama",
+        "Validation problems · click to review" => "Masalah validasi · klik untuk meninjau",
+        "View all" => "Lihat semua",
+        "Visible columns" => "Kolom terlihat",
+        "Weighting mode" => "Mode pembobotan",
+        "Workflow" => "Alur kerja",
+        "Workspace folder..." => "Folder ruang kerja...",
+        "Workspace..." => "Ruang kerja...",
+        "active" => "aktif",
+        "choose a group column above" => "pilih kolom grup di atas",
+        "no data file" => "tidak ada berkas data",
+        "raw" => "mentah",
+        "report sections" => "bagian laporan",
+        "standardised" => "terstandarisasi",
+        "Duplicate" => "Duplikat",
+        "Invert connection" => "Balikkan koneksi",
+        "Align top" => "Ratakan ke atas",
+        "Align bottom" => "Ratakan ke bawah",
+        "Align left" => "Ratakan ke kiri",
+        "Align right" => "Ratakan ke kanan",
+        "Connect tool" => "Alat hubungkan",
+        "Delete tool" => "Alat hapus",
+        "Zoom in" => "Perbesar",
+        "Zoom out" => "Perkecil",
+        "Zoom reset" => "Atur ulang zoom",
+        "Bottleneck table steps" => "Langkah tabel bottleneck",
+        "Ceiling search steps" => "Langkah pencarian batas",
+        "Search depth" => "Kedalaman pencarian",
+        "Canvas comments" => "Komentar kanvas",
+        "Add comment" => "Tambah komentar",
+        "Edit settings" => "Ubah pengaturan",
+        "Rescaled outer weight" => "Bobot luar diskalakan ulang",
+        "Rescaled outer weights" => "Bobot luar diskalakan ulang",
+        "Area chart" => "Grafik area",
+        "Tone" => "Warna status",
+        "Shortcut" => "Pintasan",
+        "Default:" => "Bawaan:",
+        "Confirm" => "Konfirmasi",
+        "Cancel action, close dialog, or clear table selection" => {
+            "Batalkan aksi, tutup dialog, atau bersihkan pilihan tabel"
+        }
+        "Optimization criterion" => "Kriteria optimasi",
+        "Sum of all construct R²" => "Jumlah R² semua konstruk",
+        "Sum of target construct R²" => "Jumlah R² konstruk target",
+        "Sum of all weighted construct R²" => "Jumlah R² terboboti semua konstruk",
+        "Sum of target construct weighted R²" => "Jumlah R² terboboti konstruk target",
         _ => en,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn smartpls_terminology_has_indonesian_translations() {
+        set_language(Lang::Id);
+        assert_eq!(tr("Calculate"), "Hitung");
+        assert_eq!(tr("Escape character"), "Karakter escape");
+        assert_eq!(tr("Bulk change"), "Ubah sekaligus");
+        assert_eq!(tr("Cronbach's alpha"), "Alpha Cronbach");
+        assert_eq!(tr("Indicators"), "Indikator");
+        assert_eq!(tr("Prediction type"), "Jenis prediksi");
+        assert_eq!(tr("Earliest antecedents"), "Anteseden paling awal");
+        assert_eq!(tr("Bottleneck table steps"), "Langkah tabel bottleneck");
+        assert_eq!(tr("Named data group sets"), "Himpunan grup data bernama");
+        assert_eq!(tr("Modify shortcuts"), "Ubah pintasan");
+        assert!(
+            tr("No saved analyses yet. Run Calculate or any analysis first.").contains("Calculate")
+        );
+        assert_eq!(
+            tr(
+                "Use Calculate in the top bar to run the PLS-SEM algorithm, or open the analysis launcher for the full SmartPLS family."
+            ),
+            "Gunakan Calculate di bilah atas untuk menjalankan algoritma PLS-SEM, atau buka peluncur analisis untuk seluruh keluarga SmartPLS."
+        );
+        set_language(Lang::En);
+        assert_eq!(tr("Calculate"), "Calculate");
     }
 }

@@ -1,4 +1,4 @@
-﻿//! Reusable Material 3 styled widgets and hand-drawn line icons.
+//! Reusable Material 3 styled widgets and hand-drawn line icons.
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, CursorIcon, FontId, Id, Margin, Pos2, Rect, Response,
@@ -1296,6 +1296,58 @@ pub fn chip(ui: &mut Ui, p: &Palette, label: &str, selected: bool) -> Response {
         .corner_radius(CornerRadius::same(10))
         .min_size(Vec2::new(0.0, 28.0)),
     );
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
+    if response.clicked() {
+        crate::sounds::play_tap();
+    }
+    response
+}
+
+/// A compact chip that supports both click toggling and drag-and-drop.
+pub fn draggable_chip(ui: &mut Ui, p: &Palette, label: &str, selected: bool) -> Response {
+    let text_color = if selected {
+        p.on_primary_container
+    } else {
+        p.on_surface_variant
+    };
+    let galley =
+        ui.painter()
+            .layout_no_wrap(label.to_string(), FontId::proportional(12.5), text_color);
+    let desired = Vec2::new((galley.size().x + 24.0).max(36.0), 28.0);
+    let (rect, response) = ui.allocate_exact_size(desired, Sense::click_and_drag());
+    let fill = if selected {
+        p.primary_container
+    } else {
+        p.surface_container
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
+    if selected {
+        ui.painter().rect_stroke(
+            rect,
+            CornerRadius::same(10),
+            Stroke::new(1.0, p.primary),
+            StrokeKind::Inside,
+        );
+    } else if response.hovered() {
+        ui.painter().rect_stroke(
+            rect,
+            CornerRadius::same(10),
+            Stroke::new(1.0, p.outline_variant),
+            StrokeKind::Inside,
+        );
+    }
+    let text_pos = Pos2::new(
+        rect.center().x - galley.size().x / 2.0,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    ui.painter().galley(text_pos, galley, text_color);
+    if response.hovered() || response.dragged() {
+        ui.ctx().set_cursor_icon(if response.dragged() {
+            CursorIcon::Grabbing
+        } else {
+            CursorIcon::Grab
+        });
+    }
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
     if response.clicked() {
         crate::sounds::play_tap();
@@ -2677,13 +2729,14 @@ pub fn badge(ui: &mut Ui, p: &Palette, text: &str, tone: Tone) {
 /// Compact read-only table: click a header to sort, double-click a cell to
 /// copy it, or right-click a cell for Copy cell / Copy row. Returns the copied
 /// text when an interaction copied something (so callers can update status).
-pub fn render_table(
+pub fn render_table_tones(
     ui: &mut Ui,
     p: &Palette,
     id: &str,
     headers: &[String],
     rows: &[Vec<String>],
     max_rows: usize,
+    tones: Option<&[Vec<Option<pls_io::report::ThresholdTone>>]>,
 ) -> Option<String> {
     if rows.is_empty() {
         ui.label(
@@ -2760,9 +2813,26 @@ pub fn render_table(
                         let row = &rows[row_index];
                         let row_text = row.join("\t");
                         for (column, cell) in row.iter().enumerate() {
+                            let tone = tones
+                                .and_then(|rows| rows.get(row_index))
+                                .and_then(|row| row.get(column))
+                                .copied()
+                                .flatten();
+                            let tone_color = match tone {
+                                Some(pls_io::report::ThresholdTone::Good) => {
+                                    Some(egui::Color32::from_rgb(21, 128, 61))
+                                }
+                                Some(pls_io::report::ThresholdTone::Attention) => {
+                                    Some(p.on_surface)
+                                }
+                                Some(pls_io::report::ThresholdTone::Poor) => {
+                                    Some(egui::Color32::from_rgb(185, 28, 28))
+                                }
+                                None => None,
+                            };
                             let numeric = cell.parse::<f64>().is_ok()
                                 || matches!(cell.as_str(), "n/a" | "NaN" | "true" | "false");
-                            let text = if column == 0 && !numeric {
+                            let mut text = if column == 0 && !numeric {
                                 RichText::new(cell).size(13.5).color(p.on_surface)
                             } else if numeric {
                                 RichText::new(cell)
@@ -2772,6 +2842,9 @@ pub fn render_table(
                             } else {
                                 RichText::new(cell).size(13.5).color(p.on_surface_variant)
                             };
+                            if let Some(color) = tone_color {
+                                text = text.color(color).strong();
+                            }
                             let response = ui.add(egui::Label::new(text).sense(Sense::click()));
                             if response.double_clicked() {
                                 ui.ctx().copy_text(cell.clone());

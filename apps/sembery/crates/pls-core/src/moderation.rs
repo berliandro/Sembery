@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::algorithm::{PlsOptions, PlsResult, estimate};
+use crate::algorithm::{PlsOptions, PlsResult, estimate_with_cancel};
 use crate::data::Dataset;
 use crate::error::{PlsError, Result};
 use crate::model::{Mode, ResolvedConstruct, ResolvedModel};
@@ -50,6 +50,19 @@ pub fn moderation(
     options: &PlsOptions,
     spec: &InteractionSpec,
 ) -> Result<InteractionResult> {
+    moderation_with_cancel(dataset, model, options, spec, None)
+}
+
+/// Runs the two-stage moderation analysis with cooperative cancellation across
+/// both PLS estimations and the interaction score construction.
+pub fn moderation_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    spec: &InteractionSpec,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<InteractionResult> {
+    crate::error::check_cancel(cancel)?;
     let k = model.constructs.len();
     if spec.from >= k || spec.moderator >= k || spec.to >= k {
         return Err(PlsError::Numerical(
@@ -70,7 +83,8 @@ pub fn moderation(
         ));
     }
 
-    let base = estimate(dataset, model, options)?;
+    let base = estimate_with_cancel(dataset, model, options, cancel)?;
+    crate::error::check_cancel(cancel)?;
     let interaction_column = "__interaction__".to_string();
     if dataset.column_index(&interaction_column).is_some() {
         return Err(PlsError::Data(
@@ -104,7 +118,8 @@ pub fn moderation(
         paths,
     };
 
-    let augmented = estimate(&augmented_dataset, &augmented_model, options)?;
+    crate::error::check_cancel(cancel)?;
+    let augmented = estimate_with_cancel(&augmented_dataset, &augmented_model, options, cancel)?;
     let r2_base = base.r2[spec.to];
     let r2_interaction = augmented.r2[spec.to];
     let f2 = if (1.0 - r2_interaction).abs() > 1e-12 {

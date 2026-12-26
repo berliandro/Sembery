@@ -15,6 +15,8 @@ use eframe::egui::{
 };
 use pls_core::algorithm::PlsResult;
 use pls_core::model::{ConstructSpec, Mode, PathSpec};
+use pls_io::ConstructSettings;
+use pls_io::report::{ThresholdTone, loading_tone};
 
 use crate::theme::Palette;
 use crate::widgets::mix;
@@ -23,6 +25,14 @@ pub const LOGICAL_WIDTH: f32 = 900.0;
 pub const LOGICAL_HEIGHT: f32 = 520.0;
 const NODE_WIDTH: f32 = 166.0;
 const NODE_HEIGHT: f32 = 64.0;
+
+/// IPMA results overlay data for the model diagram: rescaled outer weights on
+/// indicator arrows and LV performance values inside construct nodes.
+#[derive(Clone, Debug, Default)]
+pub struct CanvasOverlay {
+    pub indicator_weights: BTreeMap<(String, String), f64>,
+    pub lv_performance: BTreeMap<String, f64>,
+}
 
 /// View transform of the model canvas (pan in screen pixels, zoom factor).
 #[derive(Clone, Copy, Debug)]
@@ -177,6 +187,15 @@ fn rubber_band_pan(raw: Vec2, limits: PanLimits, canvas_rect: Rect) -> Vec2 {
 
 /// Semi-implicit damped spring step on one axis. Returns true while still
 /// moving toward the target. Sub-steps keep it stable on slow frames.
+fn canvas_tone_color(tone: Option<ThresholdTone>, p: &Palette) -> Color32 {
+    match tone {
+        Some(ThresholdTone::Good) => Color32::from_rgb(21, 128, 61),
+        Some(ThresholdTone::Attention) => p.chart_amber,
+        Some(ThresholdTone::Poor) => Color32::from_rgb(185, 28, 28),
+        None => p.on_surface,
+    }
+}
+
 fn spring_axis(
     value: &mut f32,
     velocity: &mut f32,
@@ -254,20 +273,36 @@ pub enum CanvasAction {
     BeginConnect(String),
     CancelConnect,
     BeginDrag,
-    BoxSelect { names: Vec<String>, additive: bool },
+    BoxSelect {
+        names: Vec<String>,
+        additive: bool,
+    },
     RenameRequest(String),
+    EditSettings(String),
     ToggleMode(String),
+    SelectIndicator {
+        construct: String,
+        indicator: String,
+    },
+    DeleteIndicator {
+        construct: String,
+        indicator: String,
+    },
     DeleteConstruct(String),
     DeleteSelection,
     DeletePath(usize),
     SwapPath(usize),
     CopyConstruct(String),
     CopySelection,
-    DuplicateConstructs { names: Vec<String>, delta: [f32; 2] },
+    DuplicateConstructs {
+        names: Vec<String>,
+        delta: [f32; 2],
+    },
     AutoLayout,
     FitView,
     AddConstructAt([f32; 2]),
     PasteAt([f32; 2]),
+    EditComment(usize),
 }
 
 #[derive(Clone)]
@@ -516,9 +551,11 @@ pub fn show(
     paths: &[PathSpec],
     layout: &mut BTreeMap<String, [f32; 2]>,
     result: Option<&PlsResult>,
+    settings: &BTreeMap<String, ConstructSettings>,
     selected_construct: Option<&str>,
     selected_set: &[String],
     selected_path: Option<usize>,
+    selected_indicator: Option<(&str, &str)>,
     connect_from: Option<&str>,
     add_path_mode: bool,
     view: &mut CanvasView,
@@ -530,6 +567,8 @@ pub fn show(
     show_grid: bool,
     snap_to_grid: bool,
     can_paste: bool,
+    overlay: Option<&CanvasOverlay>,
+    comments: &[pls_io::CanvasComment],
 ) -> Vec<CanvasAction> {
     let mut actions: Vec<CanvasAction> = Vec::new();
     let desired = Vec2::new(ui.available_width(), ui.available_height().max(360.0));
@@ -1068,6 +1107,10 @@ pub fn show(
                 node_menu_action = Some(CanvasAction::RenameRequest(construct.name.clone()));
                 ui.close();
             }
+            if ui.button("Edit settings (Enter)").clicked() {
+                node_menu_action = Some(CanvasAction::EditSettings(construct.name.clone()));
+                ui.close();
+            }
             if multi_selected {
                 if ui
                     .button(format!(
@@ -1092,8 +1135,8 @@ pub fn show(
                 ui.close();
             }
             let mode_label = match construct.mode {
-                Mode::A => "Switch to formative (Mode B)",
-                Mode::B => "Switch to reflective (Mode A)",
+                Mode::A => "Invert measurement model (to Mode B)",
+                Mode::B => "Invert measurement model (to Mode A)",
             };
             if ui.button(mode_label).clicked() {
                 node_menu_action = Some(CanvasAction::ToggleMode(construct.name.clone()));
@@ -1281,6 +1324,63 @@ pub fn show(
         })
         .collect();
 
+    // Per-indicator values aligned with each construct's blocks (respecting
+    // the Latent variable dialog indicator sort order).
+    let indicator_blocks: Vec<Vec<(String, f64, f64)>> = constructs
+        .iter()
+        .enumerate()
+        .map(|(construct_index, construct)| {
+            let result_index = result
+                .and_then(|result| {
+                    result
+                        .construct_names
+                        .iter()
+                        .position(|name| name == &construct.name)
+                })
+                .unwrap_or(construct_index);
+            let mut values: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+            if let Some(result) = result {
+                let offset: usize = result
+                    .loadings
+                    .iter()
+                    .take(result_index)
+                    .map(Vec::len)
+                    .sum();
+                if let Some(block_loadings) = result.loadings.get(result_index) {
+                    for (position, loading) in block_loadings.iter().enumerate() {
+                        let name = result
+                            .indicator_names
+                            .get(offset + position)
+                            .cloned()
+                            .unwrap_or_default();
+                        let weight = result
+                            .weights
+                            .get(result_index)
+                            .and_then(|block| block.get(position))
+                            .copied()
+                            .unwrap_or(f64::NAN);
+                        values.insert(name, (*loading, weight));
+                    }
+                }
+            }
+            let mut names = construct.indicators.clone();
+            if settings
+                .get(&construct.name)
+                .is_some_and(|setting| setting.indicator_sort_order == "Alphabetic")
+            {
+                names.sort();
+            }
+            names
+                .into_iter()
+                .map(|name| {
+                    let (loading, weight) =
+                        values.get(&name).copied().unwrap_or((f64::NAN, f64::NAN));
+                    (name, loading, weight)
+                })
+                .collect()
+        })
+        .collect();
+
     // Paths are drawn under the nodes.
     for (path_index, path) in paths.iter().enumerate() {
         let (Some(from), Some(to)) = (index_of(&path.from), index_of(&path.to)) else {
@@ -1402,15 +1502,18 @@ pub fn show(
         let has_warning = warning_constructs
             .iter()
             .any(|name| name == &construct.name);
+        let connected = paths
+            .iter()
+            .any(|path| path.from == construct.name || path.to == construct.name);
         painter.rect_filled(rect, CornerRadius::same(16), p.surface);
-        let border_color = if has_error {
+        // SmartPLS state cue: red when incomplete/error/isolated, blue/secondary
+        // when connected; selection/source accents stay visible.
+        let border_color = if has_error || has_warning {
             p.error
-        } else if has_warning {
-            p.chart_amber
-        } else if is_source {
-            p.secondary
         } else if selected {
             p.primary
+        } else if is_source || connected {
+            p.secondary
         } else {
             p.outline_variant
         };
@@ -1449,7 +1552,11 @@ pub fn show(
                 Color32::WHITE,
             );
         }
-        let name_size = if construct.name.chars().count() > 14 {
+        let caption = settings
+            .get(&construct.name)
+            .map(|setting| setting.display_caption(&construct.name))
+            .unwrap_or(&construct.name);
+        let name_size = if caption.chars().count() > 14 {
             11.5 * font_scale
         } else {
             13.5 * font_scale
@@ -1460,7 +1567,7 @@ pub fn show(
                 rect.top() + 18.0 * font_scale,
             ),
             Align2::LEFT_CENTER,
-            &construct.name,
+            caption,
             FontId::proportional(name_size),
             p.on_surface,
         );
@@ -1496,7 +1603,10 @@ pub fn show(
                 .position(|name| name == &construct.name)
             {
                 let r2 = result.r2[pls_index];
-                let label = format!("R² {r2:.2}");
+                let label = overlay
+                    .and_then(|overlay| overlay.lv_performance.get(&construct.name).copied())
+                    .map(|performance| format!("Perf {performance:.1}"))
+                    .unwrap_or_else(|| format!("R² {r2:.2}"));
                 let galley = painter.layout_no_wrap(
                     label,
                     FontId::monospace(10.5 * font_scale),
@@ -1518,43 +1628,198 @@ pub fn show(
             }
         }
         if show_indicators {
-            let total = construct.indicators.len();
-            let mut labels: Vec<String> = Vec::new();
-            if total <= 2 {
-                labels.extend(construct.indicators.iter().cloned());
-            } else if let Some(first) = construct.indicators.first() {
-                labels.push(first.clone());
-                labels.push(format!("+{}", total - 1));
-            }
-            let mut pill_x = rect.left();
-            let pill_y = rect.bottom() + 8.0;
-            for label in labels {
-                let galley = painter.layout_no_wrap(
-                    label,
+            let block = &indicator_blocks[index];
+            let count = block.len();
+            let rx = screen_half.x + 46.0 * font_scale;
+            let ry = screen_half.y + 42.0 * font_scale;
+            for (position, (indicator, loading, weight)) in block.iter().enumerate() {
+                let angle = if count == 0 {
+                    -std::f32::consts::FRAC_PI_2
+                } else {
+                    -std::f32::consts::FRAC_PI_2
+                        + position as f32 * std::f32::consts::TAU / count as f32
+                };
+                let node_center = center + Vec2::new(angle.cos() * rx, angle.sin() * ry);
+                let label_galley = painter.layout_no_wrap(
+                    indicator.clone(),
                     FontId::proportional(10.0 * font_scale),
-                    p.on_surface_variant,
+                    p.on_surface,
                 );
-                let pill_width = galley.size().x + 14.0;
-                if pill_x + pill_width > rect.right() + 8.0 && pill_x > rect.left() {
-                    break;
+                let node_size =
+                    Vec2::new((label_galley.size().x + 18.0).max(44.0), 22.0 * font_scale);
+                let node_rect = Rect::from_center_size(node_center, node_size);
+                let direction = (center - node_center).normalized();
+                let boundary = edge_point(center, screen_half, node_center);
+                let node_edge = node_center + direction * (node_size.y * 0.5 + 1.0);
+                let (start, end) = match construct.mode {
+                    Mode::A => (node_edge, boundary),
+                    Mode::B => (boundary, node_edge),
+                };
+                let arrow_color = mix(p.outline_variant, p.secondary, 0.35);
+                painter.line_segment([start, end], Stroke::new(1.4 * font_scale, arrow_color));
+                let delta = end - start;
+                if delta.length_sq() > 1.0 {
+                    let dir = delta.normalized();
+                    let normal = Vec2::new(-dir.y, dir.x);
+                    let head_len = 8.0 * font_scale;
+                    let base = end - dir * head_len;
+                    painter.add(Shape::convex_polygon(
+                        vec![
+                            end,
+                            base + normal * 3.5 * font_scale,
+                            base - normal * 3.5 * font_scale,
+                        ],
+                        arrow_color,
+                        Stroke::NONE,
+                    ));
                 }
-                let pill =
-                    Rect::from_min_size(Pos2::new(pill_x, pill_y), Vec2::new(pill_width, 18.0));
-                painter.rect_filled(pill, CornerRadius::same(8), p.surface_container);
-                painter.rect_stroke(
-                    pill,
+                let value = match construct.mode {
+                    Mode::A => *loading,
+                    Mode::B => *weight,
+                };
+                let overlay_weight = overlay.and_then(|overlay| {
+                    overlay
+                        .indicator_weights
+                        .get(&(construct.name.clone(), indicator.clone()))
+                        .copied()
+                });
+                let displayed = overlay_weight.unwrap_or(value);
+                if displayed.is_finite() {
+                    let color = if overlay_weight.is_some() {
+                        p.primary
+                    } else {
+                        canvas_tone_color(loading_tone(displayed), p)
+                    };
+                    let midpoint = start + (end - start) * 0.5;
+                    painter.text(
+                        midpoint + Vec2::new(0.0, -8.0 * font_scale),
+                        Align2::CENTER_CENTER,
+                        format!("{displayed:.3}"),
+                        FontId::monospace(9.5 * font_scale),
+                        color,
+                    );
+                }
+                let is_selected =
+                    selected_indicator == Some((construct.name.as_str(), indicator.as_str()));
+                let node_response = ui.interact(
+                    node_rect,
+                    ui.make_persistent_id((
+                        "canvas_indicator",
+                        construct.name.as_str(),
+                        indicator.as_str(),
+                    )),
+                    Sense::click(),
+                );
+                let hovered_indicator = node_response.hovered();
+                painter.rect_filled(
+                    node_rect,
                     CornerRadius::same(8),
-                    Stroke::new(1.0, p.outline_variant),
+                    if is_selected {
+                        p.primary_container
+                    } else if hovered_indicator {
+                        p.surface_container
+                    } else {
+                        p.surface
+                    },
+                );
+                painter.rect_stroke(
+                    node_rect,
+                    CornerRadius::same(8),
+                    Stroke::new(
+                        if is_selected { 2.0 } else { 1.1 * font_scale },
+                        if is_selected || hovered_indicator {
+                            p.primary
+                        } else {
+                            p.secondary
+                        },
+                    ),
                     StrokeKind::Inside,
                 );
                 painter.galley(
-                    pill.center() - galley.size() * 0.5,
-                    galley,
-                    p.on_surface_variant,
+                    node_rect.center() - label_galley.size() * 0.5,
+                    label_galley,
+                    if is_selected {
+                        p.on_primary_container
+                    } else {
+                        p.on_surface
+                    },
                 );
-                pill_x += pill_width + 5.0;
+                if node_response.clicked() {
+                    actions.push(CanvasAction::SelectIndicator {
+                        construct: construct.name.clone(),
+                        indicator: indicator.clone(),
+                    });
+                }
+                if node_response.double_clicked() {
+                    actions.push(CanvasAction::ToggleMode(construct.name.clone()));
+                }
+                let delete_action = CanvasAction::DeleteIndicator {
+                    construct: construct.name.clone(),
+                    indicator: indicator.clone(),
+                };
+                node_response.context_menu(|ui| {
+                    ui.label(egui::RichText::new(indicator).strong());
+                    ui.separator();
+                    if ui.button("Delete indicator").clicked() {
+                        actions.push(delete_action);
+                        ui.close();
+                    }
+                    if ui.button("Invert measurement model").clicked() {
+                        actions.push(CanvasAction::ToggleMode(construct.name.clone()));
+                        ui.close();
+                    }
+                });
+                if is_selected && ui.input(|input| input.key_pressed(egui::Key::Delete)) {
+                    actions.push(CanvasAction::DeleteIndicator {
+                        construct: construct.name.clone(),
+                        indicator: indicator.clone(),
+                    });
+                }
             }
         }
+    }
+
+    // Free-form canvas comment boxes (independent from construct captions).
+    for (index, comment) in comments.iter().enumerate() {
+        let pos = to_screen([comment.x, comment.y]);
+        let text = if comment.text.trim().is_empty() {
+            "Comment".to_string()
+        } else {
+            comment.text.clone()
+        };
+        let galley = painter.layout(
+            text,
+            FontId::proportional(11.5 * font_scale),
+            p.on_surface,
+            220.0,
+        );
+        let size = Vec2::new(
+            (galley.size().x + 20.0).max(130.0),
+            (galley.size().y + 18.0).max(30.0),
+        );
+        let rect = Rect::from_min_size(pos, size);
+        painter.rect_filled(rect, CornerRadius::same(8), p.surface_container);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(8),
+            Stroke::new(1.3 * font_scale, p.secondary),
+            StrokeKind::Inside,
+        );
+        painter.galley(rect.min + Vec2::new(10.0, 8.0), galley, p.on_surface);
+        let response = ui.interact(
+            rect,
+            ui.make_persistent_id(("canvas_comment", index)),
+            Sense::click(),
+        );
+        if response.clicked() {
+            actions.push(CanvasAction::EditComment(index));
+        }
+        response.context_menu(|ui| {
+            if ui.button("Edit comment").clicked() {
+                actions.push(CanvasAction::EditComment(index));
+                ui.close();
+            }
+        });
     }
 
     // Floating tooltips painted above the canvas content.

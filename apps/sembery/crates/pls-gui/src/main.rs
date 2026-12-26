@@ -19,6 +19,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -26,7 +27,8 @@ use i18n::{Lang, tr};
 
 use analysis::{
     AnalysisForm, AnalysisKind, collect_report_sections, export_report, humanize, load_pls_result,
-    load_results, run_analysis, save_outputs,
+    load_pls_result_with_cancel, load_results, load_results_with_cancel, run_analysis,
+    run_analysis_with_cancel, save_outputs,
 };
 use canvas::{CanvasAction, LOGICAL_HEIGHT, LOGICAL_WIDTH};
 use eframe::egui::{
@@ -35,19 +37,23 @@ use eframe::egui::{
 };
 use motion::AnimationLevel;
 use pls_core::Dataset;
-use pls_core::algorithm::{PlsResult, WeightingScheme, estimate};
+use pls_core::algorithm::{PairwiseScoreHandling, PlsResult, WeightingScheme, estimate};
 use pls_core::model::{ConstructSpec, Mode, ModelSpec, PathSpec};
+use pls_core::resample::PredictionType;
 use pls_io::Project;
-use pls_io::formats::{MissingStrategy, read_data};
-use prefs::Preferences;
+use pls_io::formats::{
+    DataPreview, ImportOptions, IndicatorSettings, MissingStrategy, ScaleType, TextEncoding,
+    detect_delimiter, preview_data_with_options, read_data_with_options, read_delimited_text,
+};
+use prefs::{Preferences, SHORTCUT_ACTIONS, cycle_dialog_focus, shortcut_matches};
 use serde_json::Value;
 use sounds::SoundEvent;
 use theme::{Palette, ThemeSet};
 use update::UpdateState;
 use widgets::{
     Icon, Tone, badge, banner, empty_state, field_label, icon_button, icon_button_enabled, mix,
-    nav_item, outlined_button, paint_icon, primary_button_icon, render_table, soft_card, stat_tile,
-    tonal_button, tonal_button_icon,
+    nav_item, outlined_button, paint_icon, primary_button_icon, soft_card, stat_tile, tonal_button,
+    tonal_button_icon,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -82,6 +88,50 @@ impl View {
             View::Analysis => "Analysis",
             View::Report => "Report",
         })
+    }
+}
+
+/// Explicit dialog focus orders (Tab / Shift+Tab / Enter), mirroring the
+/// calculation-dialog pattern via `cycle_dialog_focus`.
+/// Workspace: Close, Choose workspace folder..., New project, Import data,
+/// Documentation, FAQ.
+const WORKSPACE_FOCUS_ITEMS: usize = 6;
+/// Latent variable: Close, Reflective (Mode A), Formative (Mode B), Folded,
+/// Cancel, Apply.
+const LATENT_FOCUS_ITEMS: usize = 6;
+/// Data setup: Close, delimiter Auto/Semicolon/Comma/Tab, Apply to all,
+/// Cancel, Apply/Import.
+const DATA_SETUP_FOCUS_ITEMS: usize = 8;
+/// Settings: Close settings, 8 category entries, Reset all settings, Done.
+const SETTINGS_FOCUS_ITEMS: usize = 11;
+/// Shortcuts: Close header, 32 shortcut inputs, Close footer.
+const SHORTCUTS_FOCUS_ITEMS: usize = 34;
+
+fn modal_focus_nav(ctx: &egui::Context, current: usize, count: usize) -> (usize, bool) {
+    let text_focused = ctx.text_edit_focused();
+    let (forward, backward, enter) = ctx.input(|input| {
+        (
+            !text_focused && input.key_pressed(egui::Key::Tab) && !input.modifiers.shift,
+            !text_focused && input.key_pressed(egui::Key::Tab) && input.modifiers.shift,
+            !text_focused && input.key_pressed(egui::Key::Enter),
+        )
+    });
+    let updated = if forward || backward {
+        cycle_dialog_focus(current.min(count.saturating_sub(1)), forward, count)
+    } else {
+        current.min(count.saturating_sub(1))
+    };
+    (updated, enter)
+}
+
+fn draw_focus_ring(ui: &Ui, p: &Palette, response: &egui::Response, focused: bool) {
+    if focused {
+        ui.painter().rect_stroke(
+            response.rect.expand(2.0),
+            CornerRadius::same(8),
+            Stroke::new(1.5, p.primary),
+            egui::StrokeKind::Outside,
+        );
     }
 }
 
@@ -312,6 +362,621 @@ enum PendingCloseAction {
     ImportData(PathBuf),
 }
 
+#[derive(Clone, Debug)]
+struct WorkspaceProject {
+    path: PathBuf,
+    name: String,
+    modified: Option<std::time::SystemTime>,
+    data: String,
+    cases: Option<usize>,
+    models: Vec<String>,
+}
+
+#[derive(Clone)]
+pub(crate) struct NameDialogDraft {
+    pub(crate) name: String,
+    pub(crate) error: Option<String>,
+}
+
+#[derive(Clone)]
+pub(crate) struct ModelDialogDraft {
+    pub(crate) name: String,
+    pub(crate) model_type: String,
+    pub(crate) error: Option<String>,
+}
+
+fn scan_workspace_projects(dir: &Path) -> Vec<WorkspaceProject> {
+    scan_workspace_projects_with_cancel(dir, None).unwrap_or_default()
+}
+
+/// Cooperative-cancellable workspace preview scan: reads each candidate
+/// project JSON through `pls_io::read_json_with_cancel` and loads its data via
+/// `Project::load_with_cancel`, checking cancellation per directory entry.
+/// Cancellation aborts with `Err(PlsError::Cancelled)`; non-project/invalid
+/// files are skipped like the legacy wrapper. The workspace browser still
+/// calls the synchronous legacy wrapper on the UI thread.
+fn scan_workspace_projects_with_cancel(
+    dir: &Path,
+    cancel: Option<&AtomicBool>,
+) -> pls_core::Result<Vec<WorkspaceProject>> {
+    let cancelled =
+        |cancel: Option<&AtomicBool>| cancel.is_some_and(|flag| flag.load(Ordering::Relaxed));
+    if cancelled(cancel) {
+        return Err(pls_core::PlsError::Cancelled);
+    }
+    let mut projects = Vec::new();
+    let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    while let Some((current, depth)) = stack.pop() {
+        if cancelled(cancel) {
+            return Err(pls_core::PlsError::Cancelled);
+        }
+        if depth > 3 {
+            continue;
+        }
+        let Ok(read_dir) = std::fs::read_dir(&current) else {
+            continue;
+        };
+        for entry in read_dir.flatten() {
+            if cancelled(cancel) {
+                return Err(pls_core::PlsError::Cancelled);
+            }
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') || name == "target" || name == "node_modules" {
+                continue;
+            }
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            if file_type.is_dir() {
+                stack.push((path, depth + 1));
+                continue;
+            }
+            if !file_type.is_file() {
+                continue;
+            }
+            let extension = path
+                .extension()
+                .and_then(|value| value.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if extension != "json" {
+                continue;
+            }
+            let is_project_file = name == "project.json";
+            if !is_project_file && depth > 0 {
+                continue;
+            }
+            let project = match pls_io::read_json_with_cancel::<Project>(&path, cancel) {
+                Ok(project) => project,
+                Err(pls_core::PlsError::Cancelled) => return Err(pls_core::PlsError::Cancelled),
+                Err(_) => continue,
+            };
+            let modified = entry.metadata().ok().and_then(|meta| meta.modified().ok());
+            let models = project.model_names();
+            let data = project.data.clone();
+            let cases = if data.trim().is_empty() {
+                None
+            } else {
+                match Project::load_with_cancel(&path, cancel) {
+                    Ok((_, dataset)) => Some(dataset.n_obs()),
+                    Err(pls_core::PlsError::Cancelled) => {
+                        return Err(pls_core::PlsError::Cancelled);
+                    }
+                    Err(_) => None,
+                }
+            };
+            projects.push(WorkspaceProject {
+                path,
+                name: project.name,
+                modified,
+                data,
+                cases,
+                models,
+            });
+        }
+    }
+    projects.sort_by(|a, b| {
+        b.modified
+            .cmp(&a.modified)
+            .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Ok(projects)
+}
+
+struct WorkspaceScanTask {
+    folder: String,
+    cancel: Arc<AtomicBool>,
+    receiver: Receiver<pls_core::Result<Vec<WorkspaceProject>>>,
+}
+
+fn spawn_workspace_scan(
+    path: PathBuf,
+    folder: String,
+    cancel: Arc<AtomicBool>,
+) -> WorkspaceScanTask {
+    let worker_cancel = Arc::clone(&cancel);
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let result = scan_workspace_projects_with_cancel(&path, Some(&worker_cancel));
+        let _ = sender.send(result);
+    });
+    WorkspaceScanTask {
+        folder,
+        cancel,
+        receiver,
+    }
+}
+
+#[derive(Clone)]
+struct SetupIndicatorRow {
+    /// Original column name in the data file.
+    original: String,
+    /// Current display name before this setup edit (revisit) or original.
+    current_name: String,
+    include: bool,
+    name_draft: String,
+    missing: usize,
+    observed_min: Option<f64>,
+    observed_max: Option<f64>,
+    scale_type: ScaleType,
+    scale_min: String,
+    scale_max: String,
+}
+
+#[derive(Clone)]
+struct DataSetupState {
+    path: PathBuf,
+    for_current: bool,
+    delimiter_choice: String,
+    escape_choice: String,
+    encoding_choice: String,
+    missing_strategy: MissingStrategy,
+    missing_marker: String,
+    decimal_choice: String,
+    columns: Vec<SetupIndicatorRow>,
+    cases: usize,
+    missing_total: usize,
+    bulk_scale_type: ScaleType,
+    bulk_min: String,
+    bulk_max: String,
+    error: Option<String>,
+    refresh: bool,
+}
+
+fn trim_bound(value: f64) -> String {
+    if value.fract().abs() < 1e-9 {
+        format!("{value:.0}")
+    } else {
+        let text = format!("{value:.6}");
+        text.trim_end_matches('0').trim_end_matches('.').to_string()
+    }
+}
+
+fn parse_bound(text: &str) -> std::result::Result<Option<f64>, ()> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    trimmed
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
+        .map(Some)
+        .ok_or(())
+}
+
+impl DataSetupState {
+    fn import_options(&self) -> ImportOptions {
+        ImportOptions {
+            delimiter: match self.delimiter_choice.as_str() {
+                ";" => Some(b';'),
+                "," => Some(b','),
+                "tab" => Some(b'\t'),
+                _ => None,
+            },
+            missing_strategy: self.missing_strategy,
+            missing_marker: if self.missing_marker.trim().is_empty() {
+                None
+            } else {
+                Some(self.missing_marker.clone())
+            },
+            decimal_separator: match self.decimal_choice.as_str() {
+                "." => Some('.'),
+                "," => Some(','),
+                _ => None,
+            },
+            escape: match self.escape_choice.as_str() {
+                "\\" => Some(b'\\'),
+                "\"" => Some(b'"'),
+                _ => None,
+            },
+            encoding: TextEncoding::parse(&self.encoding_choice).unwrap_or_default(),
+        }
+    }
+
+    /// Re-reads the file preview with the current setup options and updates
+    /// cases, total missing and per-indicator missing/observed bounds.
+    fn sync_preview(&mut self) -> pls_core::Result<()> {
+        let preview = preview_data_with_options(&self.path, &self.import_options())?;
+        self.cases = preview.cases;
+        self.missing_total = preview.missing_total();
+        let same_shape = self.columns.len() == preview.columns.len()
+            && self
+                .columns
+                .iter()
+                .zip(&preview.columns)
+                .all(|(row, column)| row.original == column.name);
+        if same_shape {
+            for (row, column) in self.columns.iter_mut().zip(&preview.columns) {
+                let old_min_default = row.observed_min.map(trim_bound).unwrap_or_default();
+                let old_max_default = row.observed_max.map(trim_bound).unwrap_or_default();
+                if row.scale_min == old_min_default {
+                    row.scale_min = column.observed_min.map(trim_bound).unwrap_or_default();
+                }
+                if row.scale_max == old_max_default {
+                    row.scale_max = column.observed_max.map(trim_bound).unwrap_or_default();
+                }
+                row.missing = column.missing;
+                row.observed_min = column.observed_min;
+                row.observed_max = column.observed_max;
+            }
+        } else {
+            let previous: Vec<(String, SetupIndicatorRow)> = self
+                .columns
+                .iter()
+                .map(|row| (row.original.clone(), row.clone()))
+                .collect();
+            self.columns = preview
+                .columns
+                .iter()
+                .map(|column| {
+                    if let Some((_, old)) = previous
+                        .iter()
+                        .find(|(original, _)| original == &column.name)
+                    {
+                        let mut row = old.clone();
+                        let old_min_default = row.observed_min.map(trim_bound).unwrap_or_default();
+                        let old_max_default = row.observed_max.map(trim_bound).unwrap_or_default();
+                        if row.scale_min == old_min_default {
+                            row.scale_min = column.observed_min.map(trim_bound).unwrap_or_default();
+                        }
+                        if row.scale_max == old_max_default {
+                            row.scale_max = column.observed_max.map(trim_bound).unwrap_or_default();
+                        }
+                        row.missing = column.missing;
+                        row.observed_min = column.observed_min;
+                        row.observed_max = column.observed_max;
+                        return row;
+                    }
+                    SetupIndicatorRow {
+                        original: column.name.clone(),
+                        current_name: column.name.clone(),
+                        include: true,
+                        name_draft: column.name.clone(),
+                        missing: column.missing,
+                        observed_min: column.observed_min,
+                        observed_max: column.observed_max,
+                        scale_type: ScaleType::Metric,
+                        scale_min: column.observed_min.map(trim_bound).unwrap_or_default(),
+                        scale_max: column.observed_max.map(trim_bound).unwrap_or_default(),
+                    }
+                })
+                .collect();
+        }
+        self.missing_total = self.columns.iter().map(|row| row.missing).sum();
+        Ok(())
+    }
+
+    fn apply_bulk_change(&mut self) {
+        for row in self.columns.iter_mut().filter(|row| row.include) {
+            row.scale_type = self.bulk_scale_type;
+            if !self.bulk_min.trim().is_empty() {
+                row.scale_min = self.bulk_min.trim().to_string();
+            }
+            if !self.bulk_max.trim().is_empty() {
+                row.scale_max = self.bulk_max.trim().to_string();
+            }
+        }
+    }
+}
+
+/// Applies a revisit of data setup to the current project: clears the
+/// exclusion edit, blocks removing used indicators, renames model references
+/// and persists scale metadata. Returns the new dataset and removed columns.
+fn apply_revisit_setup(
+    project: &mut Project,
+    raw_dataset: &Dataset,
+    state: &DataSetupState,
+    settings_by_final: &BTreeMap<String, IndicatorSettings>,
+    delimiter: String,
+    encoding: String,
+) -> std::result::Result<(Dataset, Vec<String>), String> {
+    let old_renames = project.column_renames.clone();
+    let previously_removed = project.removed_columns.clone();
+    let mut current_to_final: BTreeMap<String, String> = BTreeMap::new();
+    let mut removed_current: Vec<String> = Vec::new();
+    let mut persisted_renames = BTreeMap::new();
+    let mut removed_originals: Vec<String> = Vec::new();
+    let mut kept_columns = Vec::new();
+    let mut kept_indices = Vec::new();
+    let mut kept_settings = BTreeMap::new();
+    for (index, original) in raw_dataset.columns.iter().enumerate() {
+        let was_removed = previously_removed.contains(original);
+        let current = old_renames
+            .get(original)
+            .cloned()
+            .unwrap_or_else(|| original.clone());
+        let Some(row) = state.columns.iter().find(|row| &row.original == original) else {
+            if !was_removed {
+                kept_indices.push(index);
+                kept_columns.push(current);
+            }
+            continue;
+        };
+        if !row.include {
+            if !was_removed {
+                if let Some(owner) = project
+                    .model
+                    .constructs
+                    .iter()
+                    .find(|construct| construct.indicators.iter().any(|item| item == &current))
+                {
+                    return Err(format!(
+                        "Indicator {current} is used by construct {}; remove it from the model first.",
+                        owner.name
+                    ));
+                }
+            }
+            removed_originals.push(original.clone());
+            removed_current.push(current);
+            continue;
+        }
+        let final_name = row.name_draft.trim().to_string();
+        if final_name != *original {
+            persisted_renames.insert(original.clone(), final_name.clone());
+        }
+        if current != final_name {
+            current_to_final.insert(current.clone(), final_name.clone());
+        }
+        if let Some(settings) = settings_by_final.get(&final_name) {
+            kept_settings.insert(final_name.clone(), settings.clone());
+        }
+        kept_indices.push(index);
+        kept_columns.push(final_name);
+    }
+    let mut rows = Vec::with_capacity(raw_dataset.rows.len());
+    for row in &raw_dataset.rows {
+        rows.push(kept_indices.iter().map(|&index| row[index]).collect());
+    }
+    let working = Dataset::new(kept_columns, rows).map_err(|error| error.to_string())?;
+    for construct in project.model.constructs.iter_mut() {
+        construct
+            .indicators
+            .retain(|indicator| !removed_current.contains(indicator));
+        for indicator in construct.indicators.iter_mut() {
+            if let Some(final_name) = current_to_final.get(indicator) {
+                *indicator = final_name.clone();
+            }
+        }
+    }
+    project.delimiter = delimiter;
+    project.missing_strategy = state.missing_strategy;
+    project.missing_marker = state.missing_marker.clone();
+    project.decimal_separator = state.decimal_choice.clone();
+    project.escape_character = state.escape_choice.clone();
+    project.encoding = encoding;
+    project.column_renames = persisted_renames;
+    project.removed_columns = removed_originals;
+    project.indicator_settings = kept_settings;
+    Ok((working, removed_current))
+}
+
+type CalcOutcome = std::result::Result<Vec<(String, Value)>, String>;
+
+enum CalcMsg {
+    Step(String, u8),
+    Done(CalcOutcome),
+}
+
+struct CalculationDialog {
+    form: AnalysisForm,
+    pls_options: pls_core::PlsOptions,
+    tab: u8,
+    focus: usize,
+    open_report: bool,
+    more_info: bool,
+    running: bool,
+    started: Option<Instant>,
+    progress: Vec<(String, u8)>,
+    percent: u8,
+    receiver: Option<Receiver<CalcMsg>>,
+    cancel: Arc<AtomicBool>,
+    error: Option<String>,
+    done: bool,
+    output_files: Vec<String>,
+}
+
+#[derive(Debug)]
+struct LoadedProjectBundle {
+    project: Project,
+    dataset: Dataset,
+    results: BTreeMap<String, Value>,
+    pls_result: Option<PlsResult>,
+}
+
+type ProjectLoadOutcome = Result<LoadedProjectBundle, String>;
+
+#[derive(Default)]
+struct ProjectLoadRequest {
+    view: Option<View>,
+    model: Option<String>,
+    from_workspace: bool,
+    reload_status: bool,
+}
+
+struct ProjectLoadTask {
+    path: PathBuf,
+    request: ProjectLoadRequest,
+    cancel: Arc<AtomicBool>,
+    receiver: Receiver<ProjectLoadOutcome>,
+}
+
+fn load_project_with_cancel(
+    path: &Path,
+    cancel: Option<&AtomicBool>,
+) -> pls_core::Result<(Project, Dataset)> {
+    Project::load_with_cancel(path, cancel)
+}
+
+/// Loads the project, its data file and saved result JSON files as one
+/// cooperative-cancellable bundle for the background project-open worker.
+/// Results use `analysis::load_results_with_cancel` /
+/// `load_pls_result_with_cancel` so large result folders stop on Cancel too.
+fn load_project_bundle_with_cancel(
+    path: &Path,
+    cancel: Option<&AtomicBool>,
+) -> Result<LoadedProjectBundle, String> {
+    let (project, dataset) =
+        load_project_with_cancel(path, cancel).map_err(|error| error.to_string())?;
+    let dir = path.parent().unwrap_or_else(|| Path::new("."));
+    let results = load_results_with_cancel(dir, cancel).map_err(|error| error.to_string())?;
+    let pls_result = load_pls_result_with_cancel(dir, cancel).map_err(|error| error.to_string())?;
+    Ok(LoadedProjectBundle {
+        project,
+        dataset,
+        results,
+        pls_result,
+    })
+}
+
+fn spawn_project_load(
+    path: PathBuf,
+    request: ProjectLoadRequest,
+    cancel: Arc<AtomicBool>,
+) -> ProjectLoadTask {
+    let worker_path = path.clone();
+    let worker_cancel = Arc::clone(&cancel);
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let result = load_project_bundle_with_cancel(&worker_path, Some(&worker_cancel));
+        let _ = sender.send(result);
+    });
+    ProjectLoadTask {
+        path,
+        request,
+        cancel,
+        receiver,
+    }
+}
+
+struct RecoveryScanTask {
+    _cancel: Arc<AtomicBool>,
+    receiver: Receiver<pls_core::Result<Vec<recovery::RecoveryEntry>>>,
+}
+
+fn spawn_recovery_scan(config_dir: PathBuf, cancel: Arc<AtomicBool>) -> RecoveryScanTask {
+    let worker_cancel = Arc::clone(&cancel);
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let result = recovery::scan_with_cancel(&config_dir, Some(&worker_cancel));
+        let _ = sender.send(result);
+    });
+    RecoveryScanTask {
+        _cancel: cancel,
+        receiver,
+    }
+}
+
+#[derive(Debug)]
+struct LoadedRecoveryBundle {
+    entry: recovery::RecoveryEntry,
+    project: Project,
+    dataset: Dataset,
+    results: BTreeMap<String, Value>,
+    pls_result: Option<PlsResult>,
+}
+
+type RecoveryLoadOutcome = Result<LoadedRecoveryBundle, String>;
+
+struct RecoveryLoadTask {
+    entry_path: PathBuf,
+    label: String,
+    cancel: Arc<AtomicBool>,
+    receiver: Receiver<RecoveryLoadOutcome>,
+}
+
+fn recovery_snapshot_dir(snapshot: &recovery::RecoverySnapshot) -> Option<PathBuf> {
+    let source_path = snapshot.source_path.as_deref().map(PathBuf::from);
+    snapshot
+        .project_dir
+        .as_deref()
+        .map(PathBuf::from)
+        .or_else(|| {
+            source_path
+                .as_deref()
+                .and_then(Path::parent)
+                .map(Path::to_path_buf)
+        })
+}
+
+fn load_recovery_bundle_with_cancel(
+    entry: recovery::RecoveryEntry,
+    cancel: Option<&AtomicBool>,
+) -> RecoveryLoadOutcome {
+    let (project, dataset) = entry.snapshot.load_project_dataset_with_cancel(cancel)?;
+    let dir = recovery_snapshot_dir(&entry.snapshot);
+    let (results, pls_result) = match dir.as_ref() {
+        Some(dir) => (
+            load_results_with_cancel(dir, cancel).map_err(|error| error.to_string())?,
+            load_pls_result_with_cancel(dir, cancel).map_err(|error| error.to_string())?,
+        ),
+        None => (BTreeMap::new(), None),
+    };
+    Ok(LoadedRecoveryBundle {
+        entry,
+        project,
+        dataset,
+        results,
+        pls_result,
+    })
+}
+
+fn spawn_recovery_load(
+    entry: recovery::RecoveryEntry,
+    cancel: Arc<AtomicBool>,
+) -> RecoveryLoadTask {
+    let entry_path = entry.path.clone();
+    let label = entry.snapshot.project.name.clone();
+    let worker_cancel = Arc::clone(&cancel);
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let result = load_recovery_bundle_with_cancel(entry, Some(&worker_cancel));
+        let _ = sender.send(result);
+    });
+    RecoveryLoadTask {
+        entry_path,
+        label,
+        cancel,
+        receiver,
+    }
+}
+
+#[derive(Clone)]
+struct LatentVariableDraft {
+    construct: String,
+    caption_in_model: String,
+    caption_in_report: String,
+    mode: Mode,
+    weighting_mode: String,
+    reliability: String,
+    indicator_alignment: String,
+    indicator_sort_order: String,
+    margin: String,
+    folded: bool,
+    error: Option<String>,
+}
+
 #[derive(Clone, PartialEq, Eq)]
 struct DataRowsKey {
     revision: u64,
@@ -364,6 +1029,8 @@ pub(crate) struct SemberyApp {
     recovery_entries: Vec<recovery::RecoveryEntry>,
     recovery_open: bool,
     recovery_file: Option<PathBuf>,
+    recovery_scan: Option<RecoveryScanTask>,
+    recovery_load: Option<RecoveryLoadTask>,
     allow_close: bool,
     geometry_dirty: bool,
     last_geometry_save: Option<Instant>,
@@ -374,6 +1041,8 @@ pub(crate) struct SemberyApp {
     last_window_title: String,
     pub(crate) status: Option<(Tone, String)>,
     pub(crate) data_page: usize,
+    pub(crate) data_tab: DataTab,
+    pub(crate) results_target: Option<pls_io::report::ReportTreeTarget>,
     pub(crate) data_rows_per_page: usize,
     pub(crate) data_filter: String,
     pub(crate) data_selected_rows: BTreeSet<usize>,
@@ -387,6 +1056,9 @@ pub(crate) struct SemberyApp {
     pub(crate) data_group_count: usize,
     pub(crate) data_group_source: String,
     pub(crate) generated_group_column: Option<String>,
+    pub(crate) named_group_name: String,
+    pub(crate) ipma_overlay: bool,
+    pub(crate) selected_comment: Option<usize>,
     pub(crate) selected_construct: Option<String>,
     pub(crate) selected_set: Vec<String>,
     pub(crate) selected_path: Option<usize>,
@@ -395,6 +1067,11 @@ pub(crate) struct SemberyApp {
     pub(crate) rename_buffer: String,
     pub(crate) rename_focus: bool,
     pub(crate) new_construct_name: String,
+    pub(crate) indicator_filter: String,
+    pub(crate) indicator_construct_name: String,
+    pub(crate) selected_indicators: BTreeSet<String>,
+    pub(crate) dragging_indicator: Option<String>,
+    pub(crate) new_model_name: String,
     pub(crate) canvas_view: canvas::CanvasView,
     pub(crate) show_indicators: bool,
     pub(crate) clipboard: Vec<ConstructSpec>,
@@ -402,6 +1079,11 @@ pub(crate) struct SemberyApp {
     redo_stack: Vec<Snapshot>,
     recent: Vec<String>,
     pub(crate) shortcuts_open: bool,
+    workspace_focus: usize,
+    latent_focus: usize,
+    data_setup_focus: usize,
+    settings_focus: usize,
+    shortcuts_focus: usize,
     pub(crate) autosave_enabled: bool,
     pub(crate) auto_recalculate: bool,
     model_dirty: bool,
@@ -414,11 +1096,24 @@ pub(crate) struct SemberyApp {
     pub(crate) data_sort_column: String,
     pub(crate) data_sort_asc: bool,
     pub(crate) results_file: String,
+    pub(crate) results_section: usize,
     pub(crate) form: AnalysisForm,
     pub(crate) form_error: Option<String>,
     pub(crate) analysis_filter: String,
     pub(crate) analysis_category: usize,
     pub(crate) overview_pls_settings_open: bool,
+    data_setup: Option<DataSetupState>,
+    calc_dialog: Option<CalculationDialog>,
+    project_load: Option<ProjectLoadTask>,
+    latent_dialog: Option<LatentVariableDraft>,
+    pub(crate) selected_indicator: Option<(String, String)>,
+    workspace_open: bool,
+    workspace_projects: Vec<WorkspaceProject>,
+    workspace_error: Option<String>,
+    workspace_scan: Option<WorkspaceScanTask>,
+    pub(crate) new_project_dialog: Option<NameDialogDraft>,
+    pub(crate) model_dialog: Option<ModelDialogDraft>,
+    pending_project_name: Option<String>,
     brand_icon: Option<egui::TextureHandle>,
     pub(crate) report_message: Option<(Tone, String)>,
     pub(crate) graph_dialog_open: bool,
@@ -448,6 +1143,257 @@ fn unique_construct_name(constructs: &[ConstructSpec], base: &str) -> String {
         suffix += 1;
     }
     candidate
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum DataTab {
+    #[default]
+    Indicators,
+    Correlations,
+    DataGroups,
+    RawData,
+}
+
+impl DataTab {
+    fn parse(text: &str) -> Option<Self> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "indicators" | "stats" => Some(Self::Indicators),
+            "correlations" | "corr" => Some(Self::Correlations),
+            "groups" | "data-groups" | "data_groups" => Some(Self::DataGroups),
+            "raw" | "raw-data" | "raw_data" => Some(Self::RawData),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct IndicatorStatRow {
+    name: String,
+    number: usize,
+    type_code: String,
+    missings: usize,
+    mean: f64,
+    median: f64,
+    scale_min: Option<f64>,
+    scale_max: Option<f64>,
+    observed_min: Option<f64>,
+    observed_max: Option<f64>,
+    sd: f64,
+}
+
+fn finite_column_values(dataset: &Dataset, column: usize) -> Vec<f64> {
+    dataset
+        .rows
+        .iter()
+        .map(|row| row[column])
+        .filter(|value| value.is_finite())
+        .collect()
+}
+
+fn median_of(mut values: Vec<f64>) -> f64 {
+    if values.is_empty() {
+        return f64::NAN;
+    }
+    values.sort_by(|a, b| a.total_cmp(b));
+    let mid = values.len() / 2;
+    if values.len() % 2 == 0 {
+        (values[mid - 1] + values[mid]) / 2.0
+    } else {
+        values[mid]
+    }
+}
+
+/// Computes the SmartPLS-style Indicators statistics rows from a dataset and
+/// project settings; `source_missing` overrides the missing count (raw file
+/// missing before mean replacement / casewise deletion) when available.
+fn indicator_statistics(
+    dataset: &Dataset,
+    project: &Project,
+    source_missing: Option<&[usize]>,
+) -> Vec<IndicatorStatRow> {
+    let mut rows = Vec::with_capacity(dataset.n_vars());
+    for (index, name) in dataset.columns.iter().enumerate() {
+        let values = finite_column_values(dataset, index);
+        let missing = source_missing
+            .and_then(|counts| counts.get(index).copied())
+            .unwrap_or_else(|| dataset.n_obs() - values.len());
+        let observed_min = values.iter().copied().reduce(f64::min);
+        let observed_max = values.iter().copied().reduce(f64::max);
+        let mean = if values.is_empty() {
+            f64::NAN
+        } else {
+            values.iter().sum::<f64>() / values.len() as f64
+        };
+        let sd = if values.len() < 2 {
+            f64::NAN
+        } else {
+            let m = mean;
+            (values.iter().map(|value| (value - m).powi(2)).sum::<f64>()
+                / (values.len() - 1) as f64)
+                .sqrt()
+        };
+        let settings = project.indicator_settings(name);
+        let scale_type = settings
+            .map(|settings| settings.scale_type)
+            .unwrap_or_default();
+        let scale_min = settings
+            .and_then(|settings| settings.scale_min)
+            .or(observed_min);
+        let scale_max = settings
+            .and_then(|settings| settings.scale_max)
+            .or(observed_max);
+        rows.push(IndicatorStatRow {
+            name: name.clone(),
+            number: index + 1,
+            type_code: scale_type.code().to_string(),
+            missings: missing,
+            mean,
+            median: median_of(values),
+            scale_min,
+            scale_max,
+            observed_min,
+            observed_max,
+            sd,
+        });
+    }
+    rows
+}
+
+fn indicator_statistics_table(
+    dataset: &Dataset,
+    project: &Project,
+    source_missing: Option<&[usize]>,
+) -> (Vec<String>, Vec<Vec<String>>) {
+    let format_opt = |value: Option<f64>| value.map(format_cell).unwrap_or_else(|| "n/a".into());
+    let rows = indicator_statistics(dataset, project, source_missing)
+        .into_iter()
+        .map(|row| {
+            vec![
+                row.name,
+                row.number.to_string(),
+                row.type_code,
+                row.missings.to_string(),
+                format_cell(row.mean),
+                format_cell(row.median),
+                format_opt(row.scale_min),
+                format_opt(row.scale_max),
+                format_opt(row.observed_min),
+                format_opt(row.observed_max),
+                format_cell(row.sd),
+            ]
+        })
+        .collect();
+    let headers = [
+        "Name",
+        "No.",
+        "Type",
+        "Missings",
+        "Mean",
+        "Median",
+        "Scale min",
+        "Scale max",
+        "Observed min",
+        "Observed max",
+        "Standard deviation",
+    ]
+    .iter()
+    .map(|value| value.to_string())
+    .collect();
+    (headers, rows)
+}
+
+fn correlation_table(dataset: &Dataset) -> (Vec<String>, Vec<Vec<String>>) {
+    let mut headers = vec!["Indicator".to_string()];
+    headers.extend(dataset.columns.iter().cloned());
+    let matrix = dataset.correlation_matrix();
+    let rows = dataset
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(row, name)| {
+            let mut cells = vec![name.clone()];
+            for value in &matrix[row] {
+                cells.push(format!("{value:.3}"));
+            }
+            cells
+        })
+        .collect();
+    (headers, rows)
+}
+
+fn group_counts(dataset: &Dataset, column: &str) -> Vec<(String, usize)> {
+    let Some(index) = dataset.column_index(column) else {
+        return Vec::new();
+    };
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for row in &dataset.rows {
+        *counts.entry(format_cell(row[index])).or_insert(0) += 1;
+    }
+    counts.into_iter().collect()
+}
+
+/// Resolves raw-file missing counts onto the displayed dataset columns using
+/// the project renames, falling back to NaN counts for generated columns.
+fn source_missing_counts(
+    project: &Project,
+    dataset: &Dataset,
+    preview: Option<&DataPreview>,
+) -> Vec<usize> {
+    dataset
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(index, name)| {
+            if let Some(preview) = preview {
+                if let Some(column) = preview.columns.iter().find(|column| {
+                    let display = project
+                        .column_renames
+                        .get(&column.name)
+                        .cloned()
+                        .unwrap_or_else(|| column.name.clone());
+                    display == *name
+                }) {
+                    return column.missing;
+                }
+            }
+            dataset
+                .rows
+                .iter()
+                .filter(|row| !row[index].is_finite())
+                .count()
+        })
+        .collect()
+}
+
+fn column_summary_text(column: &str, values: &[f64]) -> String {
+    let finite: Vec<f64> = values
+        .iter()
+        .copied()
+        .filter(|value| value.is_finite())
+        .collect();
+    let missing = values.len().saturating_sub(finite.len());
+    if finite.is_empty() {
+        return format!("Column summary · {column}: n=0 · missing {missing}");
+    }
+    let count = finite.len();
+    let sum: f64 = finite.iter().sum();
+    let mean = sum / count as f64;
+    let min = finite.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = finite.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let sd = if count < 2 {
+        f64::NAN
+    } else {
+        (finite
+            .iter()
+            .map(|value| (value - mean).powi(2))
+            .sum::<f64>()
+            / (count - 1) as f64)
+            .sqrt()
+    };
+    let median = median_of(finite);
+    format!(
+        "Column summary · {column}: n={count} · missing {missing} · mean {mean:.3} · median {median:.3} · sd {sd:.3} · min {min:.3} · max {max:.3} · sum {sum:.3}"
+    )
 }
 
 #[derive(Clone, Debug)]
@@ -572,9 +1518,12 @@ fn parse_flag_f32(args: &[String], flag: &str) -> Option<f32> {
 
 /// Returns the first positional argument that is not a value of a known flag.
 fn positional_project_arg(args: &[String]) -> Option<String> {
-    const VALUE_FLAGS: [&str; 11] = [
+    const VALUE_FLAGS: [&str; 21] = [
         "--project",
         "--view",
+        "--results-section",
+        "--results-file",
+        "--workspace",
         "--theme",
         "--lang",
         "--select",
@@ -584,6 +1533,13 @@ fn positional_project_arg(args: &[String]) -> Option<String> {
         "--animation-level",
         "--settings",
         "--flip-preview",
+        "--data-tab",
+        "--import-setup",
+        "--setup-marker",
+        "--setup-locale",
+        "--data-group-column",
+        "--latent-dialog",
+        "--calculation-dialog",
     ];
     let mut index = 1;
     while index < args.len() {
@@ -690,6 +1646,147 @@ fn saved_window_visible(_position: [f32; 2], _size: [f32; 2]) -> bool {
     true
 }
 
+fn open_url(url: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(url).spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+    }
+}
+
+fn copy_dir_all(source: &Path, destination: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(destination)?;
+    for entry in std::fs::read_dir(source)? {
+        let entry = entry?;
+        let target = destination.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir_all(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+fn bundled_example_dir() -> Option<PathBuf> {
+    let mut candidates = vec![
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("examples")
+            .join("corporate_reputation"),
+    ];
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            candidates.push(parent.join("examples").join("corporate_reputation"));
+            candidates.push(
+                parent
+                    .join("..")
+                    .join("examples")
+                    .join("corporate_reputation"),
+            );
+        }
+    }
+    candidates
+        .into_iter()
+        .find(|candidate| candidate.join("project.json").is_file())
+}
+
+/// Installs a bundled or synthetic sample project into the workspace sample
+/// folder and returns the installed project.json path.
+fn install_sample_project(kind: &str, workspace_dir: Option<&Path>) -> Result<PathBuf, String> {
+    let base = workspace_dir
+        .map(|dir| dir.join("Samples"))
+        .unwrap_or_else(|| Preferences::config_dir().join("samples"));
+    std::fs::create_dir_all(&base).map_err(|error| error.to_string())?;
+    match kind {
+        "corporate" => {
+            let source = bundled_example_dir()
+                .ok_or_else(|| "Bundled Corporate Reputation example was not found.".to_string())?;
+            let destination = base.join("corporate_reputation");
+            copy_dir_all(&source, &destination).map_err(|error| error.to_string())?;
+            Ok(destination.join("project.json"))
+        }
+        "synthetic" => {
+            let destination = base.join("synthetic_two_construct");
+            std::fs::create_dir_all(&destination).map_err(|error| error.to_string())?;
+            let mut rows = String::from("x1;x2;x3;y1;y2;y3\n");
+            let mut noise = 98765_u64;
+            let mut next_noise = || {
+                noise = noise
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                ((noise >> 33) as f64 / (u32::MAX as f64)) - 0.5
+            };
+            for index in 0..40 {
+                let a = (index as f64 / 39.0) * 4.0 + 1.0;
+                let b = 6.0 - a * 0.5;
+                let x1 = (a + next_noise() * 0.8).clamp(1.0, 7.0);
+                let x2 = (a + next_noise() * 0.8).clamp(1.0, 7.0);
+                let x3 = (a + next_noise() * 0.8).clamp(1.0, 7.0);
+                let y1 = (b * 0.45 + a * 0.35 + next_noise() * 0.8).clamp(1.0, 7.0);
+                let y2 = (b * 0.45 + a * 0.35 + next_noise() * 0.8).clamp(1.0, 7.0);
+                let y3 = (b * 0.45 + a * 0.35 + next_noise() * 0.8).clamp(1.0, 7.0);
+                rows.push_str(&format!(
+                    "{x1:.4};{x2:.4};{x3:.4};{y1:.4};{y2:.4};{y3:.4}\n"
+                ));
+            }
+            let data_path = destination.join("data.csv");
+            std::fs::write(&data_path, rows).map_err(|error| error.to_string())?;
+            let mut project = Project::new(
+                "Synthetic two-construct demo",
+                "data.csv",
+                ModelSpec {
+                    name: "Synthetic PLS-SEM model".into(),
+                    constructs: vec![
+                        ConstructSpec {
+                            name: "A".into(),
+                            indicators: vec!["x1".into(), "x2".into(), "x3".into()],
+                            mode: Mode::A,
+                        },
+                        ConstructSpec {
+                            name: "B".into(),
+                            indicators: vec!["y1".into(), "y2".into(), "y3".into()],
+                            mode: Mode::A,
+                        },
+                    ],
+                    paths: vec![PathSpec {
+                        from: "A".into(),
+                        to: "B".into(),
+                    }],
+                },
+            );
+            project.delimiter = ";".into();
+            project.layout.insert("A".into(), [160.0, 130.0]);
+            project.layout.insert("B".into(), [420.0, 130.0]);
+            project
+                .model_types
+                .insert("Synthetic PLS-SEM model".into(), "PLS-SEM".into());
+            for indicator in ["x1", "x2", "x3", "y1", "y2", "y3"] {
+                project.indicator_settings.insert(
+                    indicator.into(),
+                    IndicatorSettings::new(ScaleType::Metric, Some(1.0), Some(7.0)),
+                );
+            }
+            let project_path = destination.join("project.json");
+            project
+                .save(&project_path)
+                .map_err(|error| error.to_string())?;
+            Ok(project_path)
+        }
+        other => Err(format!("Unknown sample project {other}")),
+    }
+}
+
 impl SemberyApp {
     fn new(cc: &eframe::CreationContext<'_>, startup_crash: Option<String>) -> Self {
         let args: Vec<String> = std::env::args().collect();
@@ -758,6 +1855,8 @@ impl SemberyApp {
             recovery_entries: Vec::new(),
             recovery_open: false,
             recovery_file: None,
+            recovery_scan: None,
+            recovery_load: None,
             allow_close: false,
             geometry_dirty: false,
             last_geometry_save: None,
@@ -768,6 +1867,8 @@ impl SemberyApp {
             last_window_title: String::new(),
             status: None,
             data_page: 0,
+            data_tab: DataTab::Indicators,
+            results_target: None,
             data_rows_per_page: ready,
             data_filter: String::new(),
             data_selected_rows: BTreeSet::new(),
@@ -781,6 +1882,9 @@ impl SemberyApp {
             data_group_count: 2,
             data_group_source: String::new(),
             generated_group_column: None,
+            named_group_name: String::new(),
+            ipma_overlay: args.iter().any(|argument| argument == "--ipma-overlay"),
+            selected_comment: None,
             selected_construct: None,
             selected_set: Vec::new(),
             selected_path: None,
@@ -789,6 +1893,11 @@ impl SemberyApp {
             rename_buffer: String::new(),
             rename_focus: false,
             new_construct_name: String::new(),
+            indicator_filter: String::new(),
+            indicator_construct_name: String::new(),
+            selected_indicators: BTreeSet::new(),
+            dragging_indicator: None,
+            new_model_name: String::new(),
             canvas_view: canvas::CanvasView::default(),
             show_indicators: true,
             clipboard: Vec::new(),
@@ -796,6 +1905,11 @@ impl SemberyApp {
             redo_stack: Vec::new(),
             recent: Self::load_recent(),
             shortcuts_open: args.iter().any(|argument| argument == "--shortcuts"),
+            workspace_focus: 1,
+            latent_focus: 1,
+            data_setup_focus: 1,
+            settings_focus: 1,
+            shortcuts_focus: 1,
             autosave_enabled: true,
             auto_recalculate: false,
             model_dirty: false,
@@ -808,11 +1922,24 @@ impl SemberyApp {
             data_sort_column: String::new(),
             data_sort_asc: true,
             results_file: String::new(),
+            results_section: 0,
             form: AnalysisForm::default(),
             form_error: None,
             analysis_filter: String::new(),
             analysis_category: 0,
             overview_pls_settings_open: false,
+            data_setup: None,
+            calc_dialog: None,
+            project_load: None,
+            latent_dialog: None,
+            selected_indicator: None,
+            workspace_open: false,
+            workspace_projects: Vec::new(),
+            workspace_error: None,
+            workspace_scan: None,
+            new_project_dialog: None,
+            model_dialog: None,
+            pending_project_name: None,
             brand_icon: None,
             report_message: None,
             graph_dialog_open: args.iter().any(|argument| argument == "--graph-export"),
@@ -858,11 +1985,66 @@ impl SemberyApp {
         sweep_staging_dir(&config_dir);
         sweep_staging_dir(&recovery::recovery_dir(&config_dir));
         if app.screenshot_path.is_none() {
-            app.recovery_entries = recovery::scan(&Preferences::config_dir());
-            app.recovery_open = !app.recovery_entries.is_empty();
+            app.recovery_scan = Some(spawn_recovery_scan(
+                config_dir.clone(),
+                Arc::new(AtomicBool::new(false)),
+            ));
         }
         if args.iter().any(|argument| argument == "--graph-export") {
             app.graph_dialog_open = true;
+        }
+        if args.iter().any(|argument| argument == "--data-setup") {
+            if let (Some(project), Some(dir)) = (app.project.as_ref(), app.project_dir.as_ref()) {
+                let data_path = project.data_path(&dir.join("project.json"));
+                let path = if data_path.exists() {
+                    data_path
+                } else {
+                    PathBuf::from(&project.data)
+                };
+                app.open_data_setup(path, true);
+            }
+        }
+        if let Some(path) = parse_arg(&args, "--import-setup") {
+            app.open_data_setup(PathBuf::from(path), false);
+            if let Some(state) = app.data_setup.as_mut() {
+                if let Some(marker) = parse_arg(&args, "--setup-marker") {
+                    state.missing_marker = marker;
+                }
+                if let Some(locale) = parse_arg(&args, "--setup-locale") {
+                    state.decimal_choice = match locale.as_str() {
+                        "comma" | "id" | "," => ",".to_string(),
+                        "dot" | "us" | "." => ".".to_string(),
+                        _ => String::new(),
+                    };
+                }
+                if let Err(error) = state.sync_preview() {
+                    state.error = Some(error.to_string());
+                }
+            }
+        }
+        if let Some(tab) = parse_arg(&args, "--data-tab")
+            .as_deref()
+            .and_then(DataTab::parse)
+        {
+            app.data_tab = tab;
+        }
+        if let Some(column) = parse_arg(&args, "--data-group-column") {
+            app.form.group_column = column.clone();
+            app.data_group_source = column;
+        }
+        if let Some(folder) = parse_arg(&args, "--workspace") {
+            app.prefs.workspace_folder = Some(folder);
+            app.open_workspace_browser();
+        }
+        if let Some(section) =
+            parse_arg(&args, "--results-section").and_then(|value| value.parse::<usize>().ok())
+        {
+            app.results_section = section;
+        }
+        if let Some(file) = parse_arg(&args, "--results-file") {
+            app.results_file = file;
+            app.results_section = 0;
+            app.results_target = None;
         }
         if let Some(view) = parse_arg(&args, "--view").as_deref().and_then(View::parse) {
             app.view = view;
@@ -873,6 +2055,52 @@ impl SemberyApp {
         {
             app.form.kind = kind;
             app.form_error = None;
+        }
+        if let Some(name) = parse_arg(&args, "--latent-dialog") {
+            app.open_latent_dialog(&name);
+        }
+        if args
+            .iter()
+            .any(|argument| argument == "--new-project-dialog")
+        {
+            app.new_project_dialog = Some(NameDialogDraft {
+                name: String::new(),
+                error: None,
+            });
+        }
+        if args
+            .iter()
+            .any(|argument| argument == "--create-model-dialog")
+        {
+            app.model_dialog = Some(ModelDialogDraft {
+                name: String::new(),
+                model_type: "PLS-SEM".into(),
+                error: None,
+            });
+        }
+        if let Some(kind) = parse_arg(&args, "--calculation-dialog")
+            .as_deref()
+            .and_then(AnalysisKind::from_slug)
+        {
+            let mut form = app.form.clone();
+            form.kind = kind;
+            app.open_calculation_dialog(form);
+            if args
+                .iter()
+                .any(|argument| argument == "--calculation-progress-preview")
+            {
+                if let Some(dialog) = app.calc_dialog.as_mut() {
+                    dialog.tab = 2;
+                    dialog.running = true;
+                    dialog.started = Some(Instant::now());
+                    dialog.percent = 40;
+                    dialog.progress = vec![
+                        ("Reading score matrix of complete data set".to_string(), 4),
+                        ("Original sample".to_string(), 10),
+                        ("Running bootstrap samples [4000 done]".to_string(), 40),
+                    ];
+                }
+            }
         }
         if let Some(selected) = parse_arg(&args, "--select") {
             if app.project.as_ref().is_some_and(|project| {
@@ -1085,9 +2313,425 @@ impl SemberyApp {
         self.prefs_open
             || self.shortcuts_open
             || self.graph_dialog_open
+            || self.data_setup.is_some()
+            || self.calc_dialog.is_some()
+            || self.project_load.is_some()
+            || self.recovery_load.is_some()
+            || self.latent_dialog.is_some()
+            || self.workspace_open
+            || self.new_project_dialog.is_some()
+            || self.model_dialog.is_some()
             || self.save_conflict.is_some()
             || self.close_confirm_open
             || self.recovery_open
+    }
+
+    fn refresh_workspace_projects(&mut self) {
+        if let Some(previous) = self.workspace_scan.take() {
+            previous.cancel.store(true, Ordering::SeqCst);
+        }
+        self.workspace_projects.clear();
+        self.workspace_error = None;
+        let Some(folder) = self.prefs.workspace_folder.clone() else {
+            return;
+        };
+        let path = PathBuf::from(&folder);
+        if !path.is_dir() {
+            self.workspace_error = Some(format!("Workspace folder not found: {folder}"));
+            return;
+        }
+        if self.screenshot_path.is_some() {
+            self.workspace_projects = scan_workspace_projects(&path);
+            return;
+        }
+        self.workspace_scan = Some(spawn_workspace_scan(
+            path,
+            folder,
+            Arc::new(AtomicBool::new(false)),
+        ));
+    }
+
+    fn open_workspace_browser(&mut self) {
+        if let Some(folder) = self.prefs.workspace_folder.clone() {
+            self.remember_workspace(&folder);
+        }
+        self.refresh_workspace_projects();
+        self.prefs_open = false;
+        self.shortcuts_open = false;
+        self.graph_dialog_open = false;
+        self.recovery_open = false;
+        self.workspace_open = true;
+    }
+
+    fn choose_workspace_folder(&mut self) {
+        if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+            let folder_text = folder.display().to_string();
+            self.prefs.workspace_folder = Some(folder_text.clone());
+            self.remember_workspace(&folder_text);
+            self.prefs.save();
+            self.refresh_workspace_projects();
+        }
+    }
+
+    fn remember_workspace(&mut self, folder: &str) {
+        self.prefs.recent_workspaces.retain(|item| item != folder);
+        self.prefs.recent_workspaces.insert(0, folder.to_string());
+        self.prefs.recent_workspaces.truncate(8);
+    }
+
+    fn workspace_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        if !self.workspace_open {
+            return;
+        }
+        let mut close = false;
+        let mut cancel_scan = false;
+        let scanning = self.workspace_scan.is_some();
+        let mut choose = false;
+        let mut open_project: Option<PathBuf> = None;
+        let mut open_data_project: Option<PathBuf> = None;
+        let mut open_model: Option<(PathBuf, String)> = None;
+        let mut import_data = false;
+        let mut new_project_clicked = false;
+        let mut install_sample: Option<String> = None;
+        let mut recent_clicked: Option<String> = None;
+        let mut docs_clicked = false;
+        let mut faq_clicked = false;
+        let (focus, enter) = modal_focus_nav(ctx, self.workspace_focus, WORKSPACE_FOCUS_ITEMS);
+        let projects = self.workspace_projects.clone();
+        let folder = self.prefs.workspace_folder.clone();
+        let recent_workspaces = self.prefs.recent_workspaces.clone();
+        let error = self.workspace_error.clone();
+        let (_, backdrop) = widgets::animated_modal(
+            ctx,
+            Id::unique("workspace_modal"),
+            true,
+            p,
+            130,
+            true,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(680.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(tr("Workspace"))
+                                    .size(18.0)
+                                    .strong()
+                                    .color(p.on_surface),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let response = icon_button(ui, p, Icon::Close, tr("Close"));
+                                draw_focus_ring(ui, p, &response, focus == 0);
+                                if response.clicked() || (enter && focus == 0) {
+                                    close = true;
+                                }
+                            });
+                        });
+                        ui.label(
+                            RichText::new(
+                                folder
+                                    .clone()
+                                    .unwrap_or_else(|| tr("No workspace folder selected").to_string()),
+                            )
+                            .size(12.0)
+                            .color(p.on_surface_variant),
+                        );
+                        ui.add_space(6.0);
+                        ui.horizontal_wrapped(|ui| {
+                            let choose_response =
+                                outlined_button(ui, p, tr("Choose workspace folder..."));
+                            draw_focus_ring(ui, p, &choose_response, focus == 1);
+                            if choose_response.clicked() || (enter && focus == 1) {
+                                choose = true;
+                            }
+                            if outlined_button(ui, p, tr("New workspace...")).clicked() {
+                                choose = true;
+                            }
+                            let new_project_response = tonal_button(ui, p, tr("New project"));
+                            draw_focus_ring(ui, p, &new_project_response, focus == 2);
+                            if new_project_response.clicked() || (enter && focus == 2) {
+                                new_project_clicked = true;
+                            }
+                            let import_response =
+                                outlined_button(ui, p, tr("Import data into workspace..."));
+                            draw_focus_ring(ui, p, &import_response, focus == 3);
+                            if import_response.clicked() || (enter && focus == 3) {
+                                import_data = true;
+                            }
+                            let docs_response =
+                                outlined_button(ui, p, tr("Documentation"));
+                            draw_focus_ring(ui, p, &docs_response, focus == 4);
+                            if docs_response.clicked() || (enter && focus == 4) {
+                                docs_clicked = true;
+                            }
+                            let faq_response = outlined_button(ui, p, tr("FAQ"));
+                            draw_focus_ring(ui, p, &faq_response, focus == 5);
+                            if faq_response.clicked() || (enter && focus == 5) {
+                                faq_clicked = true;
+                            }
+                        });
+                        if !recent_workspaces.is_empty() {
+                            ui.add_space(6.0);
+                            field_label(ui, p, tr("Recent workspaces"));
+                            ui.horizontal_wrapped(|ui| {
+                                for recent in &recent_workspaces {
+                                    if widgets::chip(
+                                        ui,
+                                        p,
+                                        recent,
+                                        folder.as_deref() == Some(recent.as_str()),
+                                    )
+                                    .clicked()
+                                    {
+                                        recent_clicked = Some(recent.clone());
+                                    }
+                                }
+                            });
+                        }
+                        ui.add_space(8.0);
+                        if let Some(error) = &error {
+                            banner(ui, p, Tone::Error, error);
+                        }
+                        if scanning {
+                            ui.add_space(4.0);
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                if outlined_button(ui, p, tr("Cancel")).clicked() {
+                                    cancel_scan = true;
+                                }
+                            });
+                        }
+                        if !scanning && folder.is_some() && projects.is_empty() && error.is_none() {
+                            ui.label(
+                                RichText::new(tr(
+                                    "No Sembery projects found in this folder. Save a project.json inside the workspace folder to see it here.",
+                                ))
+                                .size(12.5)
+                                .color(p.on_surface_variant),
+                            );
+                        }
+                        ScrollArea::vertical()
+                            .id_salt("workspace_projects_scroll")
+                            .max_height(340.0)
+                            .show(ui, |ui| {
+                                for project in &projects {
+                                    widgets::card(p).show(ui, |ui| {
+                                        ui.set_width(ui.available_width());
+                                        ui.horizontal(|ui| {
+                                            ui.vertical(|ui| {
+                                                ui.label(
+                                                    RichText::new(&project.name)
+                                                        .size(14.0)
+                                                        .strong()
+                                                        .color(p.on_surface),
+                                                );
+                                                ui.label(
+                                                    RichText::new(project.path.display().to_string())
+                                                        .size(11.5)
+                                                        .color(p.on_surface_variant),
+                                                );
+                                            });
+                                            ui.with_layout(
+                                                Layout::right_to_left(Align::Center),
+                                                |ui| {
+                                                    if tonal_button(
+                                                        ui,
+                                                        p,
+                                                        tr("Open project"),
+                                                    )
+                                                    .clicked()
+                                                    {
+                                                        open_project =
+                                                            Some(project.path.clone());
+                                                    }
+                                                },
+                                            );
+                                        });
+                                        ui.add_space(4.0);
+                                        if project.data.trim().is_empty() {
+                                            ui.label(
+                                                RichText::new(format!("{}: {}", tr("Data"), tr("no data file")))
+                                                    .size(12.0)
+                                                    .color(p.on_surface_variant),
+                                            );
+                                        } else {
+                                            let data_name = Path::new(&project.data)
+                                                .file_name()
+                                                .map(|name| name.to_string_lossy().to_string())
+                                                .unwrap_or_else(|| project.data.clone());
+                                            ui.horizontal(|ui| {
+                                                let cases = project
+                                                    .cases
+                                                    .map(|count| format!(" [{count}]"))
+                                                    .unwrap_or_default();
+                                                ui.label(
+                                                    RichText::new(format!(
+                                                        "{}: {data_name}{cases}",
+                                                        tr("Data")
+                                                    ))
+                                                    .size(12.0)
+                                                    .color(p.on_surface_variant),
+                                                );
+                                                if outlined_button(ui, p, tr("Open data")).clicked()
+                                                {
+                                                    open_data_project =
+                                                        Some(project.path.clone());
+                                                }
+                                            });
+                                        }
+                                        ui.label(
+                                            RichText::new(tr("Models"))
+                                                .size(11.5)
+                                                .strong()
+                                                .color(p.on_surface_variant),
+                                        );
+                                        for (index, model) in project.models.iter().enumerate() {
+                                            ui.horizontal(|ui| {
+                                                let suffix = if index == 0 {
+                                                    format!(" ({})", tr("active"))
+                                                } else {
+                                                    String::new()
+                                                };
+                                                ui.label(
+                                                    RichText::new(format!("{model}{suffix}"))
+                                                        .size(12.0)
+                                                        .color(p.on_surface),
+                                                );
+                                                if outlined_button(ui, p, tr("Open model"))
+                                                    .clicked()
+                                                {
+                                                    open_model = Some((
+                                                        project.path.clone(),
+                                                        model.clone(),
+                                                    ));
+                                                }
+                                            });
+                                        }
+                                    });
+                                    ui.add_space(6.0);
+                                }
+                            });
+                        ui.add_space(8.0);
+                        widgets::card(p).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                RichText::new(tr("Sample projects"))
+                                    .size(13.5)
+                                    .strong()
+                                    .color(p.on_surface),
+                            );
+                            ui.label(
+                                RichText::new(tr(
+                                    "Install a ready-made project into the workspace sample folder with one click.",
+                                ))
+                                .size(11.5)
+                                .color(p.on_surface_variant),
+                            );
+                            for (slug, label, description) in [
+                                (
+                                    "corporate",
+                                    "Corporate Reputation (PLS-SEM primer)",
+                                    "Bundled example with data, model and saved results.",
+                                ),
+                                (
+                                    "synthetic",
+                                    "Synthetic two-construct demo",
+                                    "Generated Likert-scale dataset with A -> B model.",
+                                ),
+                            ] {
+                                ui.horizontal(|ui| {
+                                    ui.vertical(|ui| {
+                                        ui.label(
+                                            RichText::new(label)
+                                                .size(12.5)
+                                                .strong()
+                                                .color(p.on_surface),
+                                        );
+                                        ui.label(
+                                            RichText::new(description)
+                                                .size(11.0)
+                                                .color(p.on_surface_variant),
+                                        );
+                                    });
+                                    ui.with_layout(
+                                        Layout::right_to_left(Align::Center),
+                                        |ui| {
+                                            if outlined_button(ui, p, tr("Install sample"))
+                                                .clicked()
+                                            {
+                                                install_sample = Some(slug.to_string());
+                                            }
+                                        },
+                                    );
+                                });
+                            }
+                        });
+                    });
+            },
+        );
+        if backdrop || close {
+            if let Some(task) = self.workspace_scan.take() {
+                task.cancel.store(true, Ordering::SeqCst);
+            }
+            self.workspace_open = false;
+            self.workspace_focus = 1;
+            return;
+        }
+        if cancel_scan {
+            self.cancel_workspace_scan();
+        }
+        self.workspace_focus = focus;
+        if choose {
+            self.choose_workspace_folder();
+        }
+        if let Some(recent) = recent_clicked {
+            self.prefs.workspace_folder = Some(recent.clone());
+            self.remember_workspace(&recent);
+            self.prefs.save();
+            self.refresh_workspace_projects();
+        }
+        if new_project_clicked {
+            self.workspace_open = false;
+            self.new_project_dialog = Some(NameDialogDraft {
+                name: String::new(),
+                error: None,
+            });
+        }
+        if let Some(kind) = install_sample {
+            match install_sample_project(&kind, folder.as_deref().map(Path::new)) {
+                Ok(path) => {
+                    self.workspace_open = false;
+                    self.open_workspace_project(path, Some(View::Overview), None);
+                    self.status = Some((
+                        Tone::Success,
+                        format!("Installed sample project {kind} and opened it."),
+                    ));
+                }
+                Err(error) => {
+                    self.workspace_error = Some(format!("Could not install sample: {error}"));
+                }
+            }
+        }
+        if import_data {
+            self.workspace_open = false;
+            self.import_data_dialog();
+        }
+        if docs_clicked {
+            open_url("https://github.com/berliandro/Sembery#readme");
+        }
+        if faq_clicked {
+            open_url("https://github.com/berliandro/Sembery/issues");
+        }
+        if let Some(path) = open_project {
+            self.open_workspace_project(path, None, None);
+        }
+        if let Some(path) = open_data_project {
+            self.open_workspace_project(path, Some(View::Data), None);
+        }
+        if let Some((path, model)) = open_model {
+            self.open_workspace_project(path, Some(View::Model), Some(model));
+        }
     }
 
     fn open_settings(&mut self, category: SettingsCategory) {
@@ -1384,6 +3028,7 @@ impl SemberyApp {
         self.results.clear();
         self.pls_result = None;
         self.results_file.clear();
+        self.results_section = 0;
         self.view = View::Overview;
         self.selected_construct = None;
         self.selected_set.clear();
@@ -1393,6 +3038,9 @@ impl SemberyApp {
         self.rename_buffer.clear();
         self.rename_focus = false;
         self.new_construct_name.clear();
+        self.indicator_filter.clear();
+        self.indicator_construct_name.clear();
+        self.selected_indicators.clear();
         self.canvas_view.fit();
         self.show_indicators = true;
         self.undo_stack.clear();
@@ -1453,17 +3101,438 @@ impl SemberyApp {
             self.close_confirm_action = PendingCloseAction::OpenProject(path);
             self.begin_close_confirm();
         } else {
-            self.load_project(path);
+            self.begin_project_load(path, ProjectLoadRequest::default());
         }
     }
 
     fn request_import_data(&mut self, path: PathBuf) {
-        if self.project.is_some() && self.dirty {
+        let empty_project = self
+            .project
+            .as_ref()
+            .is_some_and(|project| project.data.trim().is_empty());
+        if self.project.is_some() && self.dirty && !empty_project {
             self.close_confirm_action = PendingCloseAction::ImportData(path);
             self.begin_close_confirm();
         } else {
-            self.import_data_file(path);
+            self.open_data_setup(path, false);
         }
+    }
+
+    fn open_data_setup(&mut self, path: PathBuf, for_current: bool) {
+        let extension = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let is_text = matches!(extension.as_str(), "csv" | "txt" | "tsv");
+        let delimiter_choice = if for_current {
+            match self
+                .project
+                .as_ref()
+                .map(|project| project.delimiter.clone())
+                .unwrap_or_default()
+                .as_str()
+            {
+                ";" => ";".to_string(),
+                "," => ",".to_string(),
+                "\t" => "tab".to_string(),
+                _ => "auto".to_string(),
+            }
+        } else if is_text {
+            match detect_delimiter(&path).ok() {
+                Some(b';') => ";".to_string(),
+                Some(b',') => ",".to_string(),
+                Some(b'\t') => "tab".to_string(),
+                _ => "auto".to_string(),
+            }
+        } else {
+            "auto".to_string()
+        };
+        let (missing_strategy, missing_marker, decimal_choice, escape_choice, encoding_choice) =
+            if for_current {
+                let project = self.project.as_ref();
+                (
+                    project
+                        .map(|project| project.missing_strategy)
+                        .unwrap_or(MissingStrategy::MeanReplacement),
+                    project
+                        .map(|project| project.missing_marker.clone())
+                        .unwrap_or_default(),
+                    project
+                        .map(|project| project.decimal_separator.clone())
+                        .unwrap_or_default(),
+                    project
+                        .map(|project| project.escape_character.clone())
+                        .unwrap_or_default(),
+                    project
+                        .map(|project| project.encoding.clone())
+                        .filter(|encoding| !encoding.trim().is_empty())
+                        .unwrap_or_else(|| "utf-8".to_string()),
+                )
+            } else {
+                (
+                    MissingStrategy::MeanReplacement,
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    "utf-8".to_string(),
+                )
+            };
+        let mut state = DataSetupState {
+            path,
+            for_current,
+            delimiter_choice,
+            escape_choice,
+            encoding_choice,
+            missing_strategy,
+            missing_marker,
+            decimal_choice,
+            columns: Vec::new(),
+            cases: 0,
+            missing_total: 0,
+            bulk_scale_type: ScaleType::Metric,
+            bulk_min: String::new(),
+            bulk_max: String::new(),
+            error: None,
+            refresh: false,
+        };
+        if let Err(error) = state.sync_preview() {
+            state.error = Some(error.to_string());
+        }
+        if for_current {
+            if let Some(project) = self.project.as_ref() {
+                for row in &mut state.columns {
+                    let original = row.original.clone();
+                    let previously_removed = project.removed_columns.contains(&original);
+                    if previously_removed {
+                        row.include = false;
+                    }
+                    let display = project
+                        .column_renames
+                        .get(&original)
+                        .cloned()
+                        .unwrap_or_else(|| original.clone());
+                    row.current_name = display.clone();
+                    row.name_draft = display.clone();
+                    if let Some(settings) = project.indicator_settings.get(&display) {
+                        row.scale_type = settings.scale_type;
+                        if let Some(value) = settings.scale_min {
+                            row.scale_min = trim_bound(value);
+                        }
+                        if let Some(value) = settings.scale_max {
+                            row.scale_max = trim_bound(value);
+                        }
+                    }
+                }
+            }
+        }
+        self.prefs_open = false;
+        self.shortcuts_open = false;
+        self.graph_dialog_open = false;
+        self.recovery_open = false;
+        self.data_setup = Some(state);
+    }
+
+    fn fail_data_setup(&mut self, mut state: DataSetupState, message: String) {
+        state.error = Some(message);
+        state.refresh = false;
+        self.data_setup = Some(state);
+    }
+
+    fn apply_data_setup(&mut self) {
+        let Some(state) = self.data_setup.take() else {
+            return;
+        };
+        let options = state.import_options();
+        let raw_dataset = match read_data_with_options(&state.path, &options) {
+            Ok(dataset) => dataset,
+            Err(error) => {
+                self.fail_data_setup(state, error.to_string());
+                return;
+            }
+        };
+        // Validate the per-indicator table before touching the project.
+        let mut final_names: std::collections::BTreeMap<String, String> =
+            std::collections::BTreeMap::new();
+        let mut settings_by_final: std::collections::BTreeMap<String, IndicatorSettings> =
+            std::collections::BTreeMap::new();
+        let validation: std::result::Result<(), String> = (|| {
+            for row in &state.columns {
+                if !row.include {
+                    continue;
+                }
+                let name = row.name_draft.trim().to_string();
+                if name.is_empty() {
+                    return Err(format!(
+                        "Indicator {} needs a name before importing.",
+                        row.original
+                    ));
+                }
+                if settings_by_final.contains_key(&name) {
+                    return Err(format!("Indicator name {name} is used more than once."));
+                }
+                let min = parse_bound(&row.scale_min)
+                    .map_err(|()| format!("Scale min for {name} must be a number or blank."))?;
+                let max = parse_bound(&row.scale_max)
+                    .map_err(|()| format!("Scale max for {name} must be a number or blank."))?;
+                final_names.insert(row.original.clone(), name.clone());
+                settings_by_final.insert(
+                    name.clone(),
+                    IndicatorSettings::new(row.scale_type, min, max),
+                );
+            }
+            Ok(())
+        })();
+        if let Err(message) = validation {
+            self.fail_data_setup(state, message);
+            return;
+        }
+        let delimiter = match state.delimiter_choice.as_str() {
+            ";" => ";".to_string(),
+            "," => ",".to_string(),
+            "tab" => "\t".to_string(),
+            _ => ";".to_string(),
+        };
+        let encoding = TextEncoding::parse(&state.encoding_choice)
+            .unwrap_or_default()
+            .slug()
+            .to_string();
+        if !state.for_current {
+            let empty_project_name = self
+                .project
+                .as_ref()
+                .filter(|project| project.data.trim().is_empty())
+                .map(|project| (project.name.clone(), project.model.name.clone()));
+            let project_name = self
+                .pending_project_name
+                .take()
+                .or_else(|| empty_project_name.as_ref().map(|(name, _)| name.clone()))
+                .unwrap_or_else(|| {
+                    state
+                        .path
+                        .file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .unwrap_or("Imported dataset")
+                        .to_string()
+                });
+            let absolute =
+                std::fs::canonicalize(&state.path).unwrap_or_else(|_| state.path.clone());
+            let spec = ModelSpec {
+                name: empty_project_name
+                    .map(|(_, model_name)| model_name)
+                    .unwrap_or_else(|| format!("{project_name} model")),
+                constructs: Vec::new(),
+                paths: Vec::new(),
+            };
+            let mut project =
+                Project::new(project_name.clone(), absolute.display().to_string(), spec);
+            let mut kept_columns = Vec::new();
+            let mut kept_indices = Vec::new();
+            let mut persisted_renames = std::collections::BTreeMap::new();
+            let mut removed_columns = Vec::new();
+            let mut kept_settings = std::collections::BTreeMap::new();
+            for (index, original) in raw_dataset.columns.iter().enumerate() {
+                if let Some(final_name) = final_names.get(original) {
+                    if final_name != original {
+                        persisted_renames.insert(original.clone(), final_name.clone());
+                    }
+                    kept_columns.push(final_name.clone());
+                    kept_indices.push(index);
+                    if let Some(settings) = settings_by_final.get(final_name) {
+                        kept_settings.insert(final_name.clone(), settings.clone());
+                    }
+                } else {
+                    removed_columns.push(original.clone());
+                }
+            }
+            let rows: Vec<Vec<f64>> = raw_dataset
+                .rows
+                .iter()
+                .map(|row| kept_indices.iter().map(|&index| row[index]).collect())
+                .collect();
+            let working = match Dataset::new(kept_columns, rows) {
+                Ok(dataset) => dataset,
+                Err(error) => {
+                    self.fail_data_setup(state, error.to_string());
+                    return;
+                }
+            };
+            project.data = absolute.display().to_string();
+            project.delimiter = delimiter;
+            project.missing_strategy = state.missing_strategy;
+            project.missing_marker = state.missing_marker.clone();
+            project.decimal_separator = state.decimal_choice.clone();
+            project.escape_character = state.escape_choice.clone();
+            project.encoding = encoding;
+            project.column_renames = persisted_renames;
+            project.removed_columns = removed_columns;
+            project.indicator_settings = kept_settings;
+            let parent = state.path.parent().unwrap_or_else(|| Path::new("."));
+            sweep_staging_dir(parent);
+            self.project_dir = Some(parent.to_path_buf());
+            self.project_file = None;
+            self.project_path_input.clear();
+            self.results.clear();
+            self.pls_result = None;
+            self.results_file.clear();
+            self.results_section = 0;
+            self.undo_stack.clear();
+            self.redo_stack.clear();
+            self.data_page = 0;
+            self.data_tab = DataTab::Indicators;
+            self.selected_construct = None;
+            self.selected_set.clear();
+            self.selected_path = None;
+            self.rename_buffer.clear();
+            self.rename_focus = false;
+            self.new_construct_name.clear();
+            self.indicator_filter.clear();
+            self.indicator_construct_name.clear();
+            self.selected_indicators.clear();
+            self.add_path_mode = false;
+            self.connect_from = None;
+            self.canvas_view.fit();
+            self.data_summary_column.clear();
+            self.data_sort_column.clear();
+            self.data_filter.clear();
+            self.data_selected_rows.clear();
+            self.data_row_anchor = None;
+            self.data_context_column = None;
+            self.hidden_columns.clear();
+            self.form = AnalysisForm::default();
+            self.form_error = None;
+            self.report_message = None;
+            let observations = working.n_obs();
+            let columns = working.n_vars();
+            self.dataset = Some(working);
+            self.project = Some(project);
+            self.generated_group_column = None;
+            self.loaded_stamp = None;
+            self.save_conflict = None;
+            self.recovery_file = None;
+            self.last_autosave = None;
+            self.invalidate_data_caches();
+            self.init_form_defaults();
+            self.dirty = true;
+            self.dirty_since = Some(Instant::now());
+            self.status = Some((
+                Tone::Success,
+                format!(
+                    "Imported {project_name}: {observations} observations, {columns} columns. Next: build the model in Model, then Calculate."
+                ),
+            ));
+            self.view = View::Data;
+            return;
+        }
+
+        // Revisiting data setup for the current project: apply renames/removals,
+        // block removing indicators used by a construct, and persist scales.
+        let outcome = match self.project.as_mut() {
+            Some(project) => apply_revisit_setup(
+                project,
+                &raw_dataset,
+                &state,
+                &settings_by_final,
+                delimiter,
+                encoding,
+            ),
+            None => Err("No project is open.".to_string()),
+        };
+        let (working, removed_current) = match outcome {
+            Ok(value) => value,
+            Err(message) => {
+                self.fail_data_setup(state, message);
+                return;
+            }
+        };
+        let observations = working.n_obs();
+        let columns = working.n_vars();
+        self.dataset = Some(working);
+        self.data_page = 0;
+        self.data_filter.clear();
+        self.data_selected_rows.clear();
+        self.data_row_anchor = None;
+        self.data_sort_column.clear();
+        self.data_summary_column.clear();
+        self.hidden_columns
+            .retain(|name| !removed_current.contains(name));
+        self.selected_indicators.clear();
+        self.invalidate_data_caches();
+        self.mark_dirty();
+        self.status = Some((
+            Tone::Success,
+            format!("Updated data setup: {observations} observations, {columns} columns."),
+        ));
+    }
+
+    pub(crate) fn open_current_data_setup(&mut self) {
+        if let Some(project) = self.project.as_ref() {
+            if let Some(dir) = self.project_dir.as_ref() {
+                let data_path = project.data_path(&dir.join("project.json"));
+                let path = if data_path.exists() {
+                    data_path
+                } else {
+                    PathBuf::from(&project.data)
+                };
+                self.open_data_setup(path, true);
+            }
+        }
+    }
+
+    pub(crate) fn paste_data_from_clipboard(&mut self) {
+        let text = match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.get_text()) {
+            Ok(text) => text,
+            Err(error) => {
+                self.status = Some((
+                    Tone::Error,
+                    format!("Could not read the clipboard: {error}"),
+                ));
+                return;
+            }
+        };
+        if let Err(error) = read_delimited_text(&text, None, MissingStrategy::MeanReplacement) {
+            self.status = Some((
+                Tone::Error,
+                format!("Clipboard data could not be parsed: {error}"),
+            ));
+            return;
+        }
+        let dir = Preferences::config_dir().join("pasted");
+        if let Err(error) = std::fs::create_dir_all(&dir) {
+            self.status = Some((
+                Tone::Error,
+                format!("Could not prepare pasted data file: {error}"),
+            ));
+            return;
+        }
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let path = dir.join(format!("pasted_{stamp}.csv"));
+        if let Err(error) = std::fs::write(&path, text.as_bytes()) {
+            self.status = Some((Tone::Error, format!("Could not save pasted data: {error}")));
+            return;
+        }
+        self.open_data_setup(path, false);
+    }
+
+    pub(crate) fn import_data_dialog(&mut self) {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter(
+                "Data files",
+                &[
+                    "csv", "txt", "tsv", "xlsx", "xls", "xlsm", "xlsb", "ods", "sav", "zsav",
+                ],
+            )
+            .pick_file()
+        {
+            self.request_import_data(path);
+        }
+    }
+
+    pub(crate) fn import_data_file(&mut self, path: PathBuf) {
+        self.open_data_setup(path, false);
     }
 
     fn begin_close_confirm(&mut self) {
@@ -1489,7 +3558,7 @@ impl SemberyApp {
                 self.unload_project();
             }
             PendingCloseAction::OpenProject(path) => {
-                self.load_project(path);
+                self.begin_project_load(path, ProjectLoadRequest::default());
             }
             PendingCloseAction::ImportData(path) => {
                 self.import_data_file(path);
@@ -1504,80 +3573,13 @@ impl SemberyApp {
     fn load_project(&mut self, path: PathBuf) {
         match Project::load(&path) {
             Ok((project, dataset)) => {
-                let stamp = file_stamp(&path);
-                let dir = path
-                    .parent()
-                    .unwrap_or_else(|| Path::new("."))
-                    .to_path_buf();
-                sweep_staging_dir(&dir);
-                self.results = load_results(&dir);
-                self.pls_result = load_pls_result(&dir);
-                self.results_file = if self.results.contains_key("results.json") {
-                    "results.json".to_string()
-                } else {
-                    self.results.keys().next().cloned().unwrap_or_default()
-                };
-                diagnostics::log(
-                    "file",
-                    &format!(
-                        "opened {} ({} observations, {} variables)",
-                        path.display(),
-                        dataset.n_obs(),
-                        dataset.n_vars()
-                    ),
+                self.apply_loaded_project(
+                    path,
+                    project,
+                    dataset,
+                    ProjectLoadRequest::default(),
+                    None,
                 );
-                self.project_path_input = path.display().to_string();
-                self.project_file = Some(path);
-                self.project_dir = Some(dir);
-                self.status = Some((
-                    Tone::Success,
-                    format!(
-                        "Loaded {} ({} observations, {} columns).",
-                        project.name,
-                        dataset.n_obs(),
-                        dataset.n_vars()
-                    ),
-                ));
-                self.project = Some(project);
-                self.dataset = Some(dataset);
-                self.data_page = 0;
-                self.selected_construct = None;
-                self.selected_set.clear();
-                self.selected_path = None;
-                self.add_path_mode = false;
-                self.connect_from = None;
-                self.rename_focus = false;
-                self.new_construct_name.clear();
-                self.canvas_view.fit();
-                self.show_indicators = true;
-                self.undo_stack.clear();
-                self.redo_stack.clear();
-                self.dirty = false;
-                self.model_dirty = false;
-                self.dirty_since = None;
-                self.last_autosave = None;
-                self.auto_recalculate = false;
-                self.data_summary_column.clear();
-                self.data_sort_column.clear();
-                self.data_filter.clear();
-                self.data_selected_rows.clear();
-                self.data_row_anchor = None;
-                self.data_context_column = None;
-                self.hidden_columns.clear();
-                self.generated_group_column = None;
-                self.graph_dialog_open = false;
-                self.graph_override_background = false;
-                self.save_conflict = None;
-                self.form = AnalysisForm::default();
-                self.form_error = None;
-                self.report_message = None;
-                self.init_form_defaults();
-                self.loaded_stamp = stamp;
-                self.recovery_file = None;
-                self.invalidate_data_caches();
-                if let Some(path) = self.project_file.clone() {
-                    self.remember_recent(&path);
-                }
             }
             Err(error) => {
                 diagnostics::log(
@@ -1589,6 +3591,395 @@ impl SemberyApp {
                     format!("Could not load project: {error}. Check the path and its data file."),
                 ));
             }
+        }
+    }
+
+    fn begin_project_load(&mut self, path: PathBuf, request: ProjectLoadRequest) {
+        if let Some(previous) = self.project_load.take() {
+            previous.cancel.store(true, Ordering::SeqCst);
+        }
+        self.project_load = Some(spawn_project_load(
+            path,
+            request,
+            Arc::new(AtomicBool::new(false)),
+        ));
+    }
+
+    fn poll_project_load(&mut self, ctx: &egui::Context) {
+        let Some(task) = self.project_load.as_ref() else {
+            return;
+        };
+        match task.receiver.try_recv() {
+            Ok(Ok(bundle)) => {
+                let task = self.project_load.take().expect("project load task");
+                self.apply_loaded_project(
+                    task.path,
+                    bundle.project,
+                    bundle.dataset,
+                    task.request,
+                    Some((bundle.results, bundle.pls_result)),
+                );
+            }
+            Ok(Err(error)) => {
+                let task = self.project_load.take().expect("project load task");
+                diagnostics::log(
+                    "file",
+                    &format!("failed to open {}: {error}", task.path.display()),
+                );
+                self.status = Some((
+                    Tone::Error,
+                    format!("Could not load project: {error}. Check the path and its data file."),
+                ));
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint();
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                let task = self.project_load.take().expect("project load task");
+                diagnostics::log(
+                    "file",
+                    &format!("project loader stopped: {}", task.path.display()),
+                );
+                self.status = Some((
+                    Tone::Error,
+                    format!(
+                        "Could not load project: {}. Check the path and its data file.",
+                        task.path.display()
+                    ),
+                ));
+            }
+        }
+    }
+
+    fn cancel_project_load(&mut self) {
+        if let Some(task) = self.project_load.take() {
+            task.cancel.store(true, Ordering::SeqCst);
+            diagnostics::log(
+                "file",
+                &format!("project load cancelled: {}", task.path.display()),
+            );
+            self.status = Some((Tone::Info, "Project load cancelled.".into()));
+        }
+    }
+
+    fn poll_workspace_scan(&mut self, ctx: &egui::Context) {
+        let Some(task) = self.workspace_scan.as_ref() else {
+            return;
+        };
+        match task.receiver.try_recv() {
+            Ok(Ok(projects)) => {
+                let task = self.workspace_scan.take().expect("workspace scan task");
+                if self.prefs.workspace_folder.as_deref() == Some(task.folder.as_str()) {
+                    self.workspace_projects = projects;
+                    self.workspace_error = None;
+                }
+            }
+            Ok(Err(pls_core::PlsError::Cancelled)) => {
+                let task = self.workspace_scan.take().expect("workspace scan task");
+                diagnostics::log(
+                    "file",
+                    &format!("workspace scan cancelled: {}", task.folder),
+                );
+                self.workspace_projects.clear();
+            }
+            Ok(Err(error)) => {
+                let task = self.workspace_scan.take().expect("workspace scan task");
+                diagnostics::log(
+                    "file",
+                    &format!("workspace scan failed: {}: {error}", task.folder),
+                );
+                self.workspace_error = Some(format!("Workspace scan failed: {error}"));
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint();
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                let task = self.workspace_scan.take().expect("workspace scan task");
+                diagnostics::log(
+                    "file",
+                    &format!("workspace scanner stopped: {}", task.folder),
+                );
+                self.workspace_error = Some("Workspace scan stopped unexpectedly.".into());
+            }
+        }
+    }
+
+    fn cancel_workspace_scan(&mut self) {
+        if let Some(task) = self.workspace_scan.take() {
+            task.cancel.store(true, Ordering::SeqCst);
+            diagnostics::log(
+                "file",
+                &format!("workspace scan cancelled: {}", task.folder),
+            );
+            self.status = Some((Tone::Info, "Workspace scan cancelled.".into()));
+        }
+    }
+
+    fn poll_recovery_scan(&mut self, ctx: &egui::Context) {
+        let Some(task) = self.recovery_scan.as_ref() else {
+            return;
+        };
+        match task.receiver.try_recv() {
+            Ok(Ok(entries)) => {
+                let _task = self.recovery_scan.take().expect("recovery scan task");
+                self.recovery_entries = entries;
+                self.recovery_open = !self.recovery_entries.is_empty();
+            }
+            Ok(Err(error)) => {
+                let _task = self.recovery_scan.take().expect("recovery scan task");
+                diagnostics::log("file", &format!("recovery draft scan stopped: {error}"));
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint();
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                let _task = self.recovery_scan.take().expect("recovery scan task");
+                diagnostics::log("file", "recovery draft scanner stopped unexpectedly");
+            }
+        }
+    }
+
+    fn poll_recovery_load(&mut self, ctx: &egui::Context) {
+        let Some(task) = self.recovery_load.as_ref() else {
+            return;
+        };
+        match task.receiver.try_recv() {
+            Ok(Ok(bundle)) => {
+                let _task = self.recovery_load.take().expect("recovery load task");
+                self.apply_recovered_entry(bundle);
+            }
+            Ok(Err(error)) => {
+                let task = self.recovery_load.take().expect("recovery load task");
+                diagnostics::log(
+                    "file",
+                    &format!(
+                        "failed to recover draft {}: {error}",
+                        task.entry_path.display()
+                    ),
+                );
+                self.status = Some((
+                    Tone::Error,
+                    format!("Could not recover that draft: {error}"),
+                ));
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint();
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                let task = self.recovery_load.take().expect("recovery load task");
+                diagnostics::log(
+                    "file",
+                    &format!("recovery loader stopped: {}", task.entry_path.display()),
+                );
+                self.status = Some((
+                    Tone::Error,
+                    "Could not recover that draft: recovery loader stopped.".into(),
+                ));
+            }
+        }
+    }
+
+    fn cancel_recovery_load(&mut self) {
+        if let Some(task) = self.recovery_load.take() {
+            task.cancel.store(true, Ordering::SeqCst);
+            diagnostics::log(
+                "file",
+                &format!("recovery load cancelled: {}", task.entry_path.display()),
+            );
+            self.status = Some((Tone::Info, "Recovery cancelled.".into()));
+        }
+    }
+
+    fn apply_loaded_project(
+        &mut self,
+        path: PathBuf,
+        project: Project,
+        dataset: Dataset,
+        request: ProjectLoadRequest,
+        preloaded_results: Option<(BTreeMap<String, Value>, Option<PlsResult>)>,
+    ) {
+        let stamp = file_stamp(&path);
+        let dir = path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
+        sweep_staging_dir(&dir);
+        let (results, pls_result) =
+            preloaded_results.unwrap_or_else(|| (load_results(&dir), load_pls_result(&dir)));
+        self.results = results;
+        self.pls_result = pls_result;
+        self.results_file = if self.results.contains_key("results.json") {
+            "results.json".to_string()
+        } else {
+            self.results.keys().next().cloned().unwrap_or_default()
+        };
+        diagnostics::log(
+            "file",
+            &format!(
+                "opened {} ({} observations, {} variables)",
+                path.display(),
+                dataset.n_obs(),
+                dataset.n_vars()
+            ),
+        );
+        self.project_path_input = path.display().to_string();
+        self.project_file = Some(path);
+        self.project_dir = Some(dir);
+        self.status = Some((
+            Tone::Success,
+            format!(
+                "Loaded {} ({} observations, {} columns).",
+                project.name,
+                dataset.n_obs(),
+                dataset.n_vars()
+            ),
+        ));
+        self.project = Some(project);
+        self.dataset = Some(dataset);
+        self.data_page = 0;
+        self.selected_construct = None;
+        self.selected_set.clear();
+        self.selected_path = None;
+        self.add_path_mode = false;
+        self.connect_from = None;
+        self.rename_focus = false;
+        self.new_construct_name.clear();
+        self.canvas_view.fit();
+        self.show_indicators = true;
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.dirty = false;
+        self.model_dirty = false;
+        self.dirty_since = None;
+        self.last_autosave = None;
+        self.auto_recalculate = false;
+        self.data_summary_column.clear();
+        self.data_sort_column.clear();
+        self.data_filter.clear();
+        self.data_selected_rows.clear();
+        self.data_row_anchor = None;
+        self.data_context_column = None;
+        self.hidden_columns.clear();
+        self.generated_group_column = None;
+        self.graph_dialog_open = false;
+        self.graph_override_background = false;
+        self.save_conflict = None;
+        self.form = AnalysisForm::default();
+        self.form_error = None;
+        self.report_message = None;
+        self.init_form_defaults();
+        self.loaded_stamp = stamp;
+        self.recovery_file = None;
+        self.invalidate_data_caches();
+        if let Some(path) = self.project_file.clone() {
+            self.remember_recent(&path);
+        }
+        if request.from_workspace {
+            if let Some(name) = request.model {
+                if self
+                    .project
+                    .as_mut()
+                    .is_some_and(|project| project.switch_model(&name))
+                {
+                    self.selected_construct = None;
+                    self.selected_set.clear();
+                    self.selected_path = None;
+                    self.selected_indicator = None;
+                    self.canvas_view.fit();
+                }
+            }
+            if let Some(view) = request.view {
+                self.view = view;
+            }
+            self.workspace_open = false;
+        }
+        if request.reload_status {
+            self.status = Some((Tone::Info, tr("Reloaded project from disk.").into()));
+        }
+    }
+
+    fn project_load_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let Some(task) = self.project_load.as_ref() else {
+            return;
+        };
+        let path = task.path.display().to_string();
+        let mut cancel_clicked = false;
+        let (_, _) = widgets::animated_modal(
+            ctx,
+            Id::unique("project_load_modal"),
+            true,
+            p,
+            150,
+            false,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(460.0);
+                        ui.label(
+                            RichText::new(tr("Open project"))
+                                .size(18.0)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        ui.add_space(6.0);
+                        ui.label(RichText::new(&path).size(12.5).color(p.on_surface_variant));
+                        ui.add_space(12.0);
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if outlined_button(ui, p, tr("Cancel")).clicked() {
+                                cancel_clicked = true;
+                            }
+                        });
+                    });
+            },
+        );
+        if cancel_clicked || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+            self.cancel_project_load();
+        }
+    }
+
+    fn recovery_load_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let Some(task) = self.recovery_load.as_ref() else {
+            return;
+        };
+        let label = task.label.clone();
+        let path = task.entry_path.display().to_string();
+        let mut cancel_clicked = false;
+        let (_, _) = widgets::animated_modal(
+            ctx,
+            Id::unique("recovery_load_modal"),
+            true,
+            p,
+            150,
+            false,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(460.0);
+                        ui.label(
+                            RichText::new(tr("Recover unsaved work"))
+                                .size(18.0)
+                                .strong()
+                                .color(p.on_surface),
+                        );
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label(RichText::new(&label).size(12.5).color(p.on_surface_variant));
+                        });
+                        ui.label(RichText::new(&path).size(12.5).color(p.on_surface_variant));
+                        ui.add_space(12.0);
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if outlined_button(ui, p, tr("Cancel")).clicked() {
+                                cancel_clicked = true;
+                            }
+                        });
+                    });
+            },
+        );
+        if cancel_clicked || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+            self.cancel_recovery_load();
         }
     }
 
@@ -1713,99 +4104,6 @@ impl SemberyApp {
         self.recent.insert(0, entry);
         self.recent.truncate(8);
         self.persist_recent();
-    }
-
-    pub(crate) fn import_data_dialog(&mut self) {
-        if let Some(path) = rfd::FileDialog::new()
-            .add_filter(
-                "Data files",
-                &[
-                    "csv", "txt", "tsv", "xlsx", "xls", "xlsm", "xlsb", "ods", "sav", "zsav",
-                ],
-            )
-            .pick_file()
-        {
-            self.request_import_data(path);
-        }
-    }
-
-    pub(crate) fn import_data_file(&mut self, path: PathBuf) {
-        match read_data(&path, None, MissingStrategy::MeanReplacement) {
-            Ok(dataset) => {
-                let stem = path
-                    .file_stem()
-                    .and_then(|stem| stem.to_str())
-                    .unwrap_or("Imported dataset")
-                    .to_string();
-                let absolute = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
-                let spec = ModelSpec {
-                    name: format!("{stem} model"),
-                    constructs: Vec::new(),
-                    paths: Vec::new(),
-                };
-                let mut project = Project::new(stem.clone(), absolute.display().to_string(), spec);
-                project.data = absolute.display().to_string();
-                let parent = path.parent().unwrap_or_else(|| Path::new("."));
-                sweep_staging_dir(parent);
-                self.project_dir = Some(parent.to_path_buf());
-                self.project_file = None;
-                self.project_path_input.clear();
-                self.results.clear();
-                self.pls_result = None;
-                self.results_file.clear();
-                self.undo_stack.clear();
-                self.redo_stack.clear();
-                self.data_page = 0;
-                self.selected_construct = None;
-                self.selected_set.clear();
-                self.selected_path = None;
-                self.rename_buffer.clear();
-                self.rename_focus = false;
-                self.new_construct_name.clear();
-                self.add_path_mode = false;
-                self.connect_from = None;
-                self.canvas_view.fit();
-                self.data_summary_column.clear();
-                self.data_sort_column.clear();
-                self.data_filter.clear();
-                self.data_selected_rows.clear();
-                self.data_row_anchor = None;
-                self.data_context_column = None;
-                self.form = AnalysisForm::default();
-                self.form_error = None;
-                self.report_message = None;
-                let observations = dataset.n_obs();
-                let columns = dataset.n_vars();
-                self.dataset = Some(dataset);
-                self.project = Some(project);
-                self.generated_group_column = None;
-                self.loaded_stamp = None;
-                self.save_conflict = None;
-                self.recovery_file = None;
-                self.last_autosave = None;
-                self.invalidate_data_caches();
-                self.init_form_defaults();
-                self.dirty = true;
-                self.dirty_since = Some(Instant::now());
-                self.status = Some((
-                    Tone::Success,
-                    format!(
-                        "Imported {stem}: {observations} observations, {columns} columns. Add constructs in Model, then Save."
-                    ),
-                ));
-                self.view = View::Data;
-            }
-            Err(error) => {
-                diagnostics::log(
-                    "file",
-                    &format!("failed to import {}: {error}", path.display()),
-                );
-                self.status = Some((
-                    Tone::Error,
-                    format!("Could not import {}: {error}", path.display()),
-                ));
-            }
-        }
     }
 
     fn handle_dropped_file(&mut self, path: PathBuf) {
@@ -2347,43 +4645,7 @@ impl SemberyApp {
             run_analysis(project, dataset, form)
         };
         match result {
-            Ok(outputs) => {
-                if let Some(dir) = self.project_dir.clone() {
-                    if let Err(error) = save_outputs(&dir, &outputs) {
-                        self.status =
-                            Some((Tone::Error, format!("Could not save results: {error}")));
-                        return None;
-                    }
-                }
-                for (file, value) in &outputs {
-                    self.results.insert(file.clone(), value.clone());
-                    if file == "results.json" && form.kind == AnalysisKind::Pls {
-                        if let Ok(parsed) = serde_json::from_value::<PlsResult>(value.clone()) {
-                            self.pls_result = Some(parsed);
-                        }
-                    }
-                }
-                if let Some(dir) = self.project_dir.clone() {
-                    if let Some(updated) = load_pls_result(&dir) {
-                        self.pls_result = Some(updated);
-                    }
-                }
-                let primary = outputs
-                    .first()
-                    .map(|(file, _)| file.clone())
-                    .unwrap_or_else(|| form.kind.output_file().to_string());
-                let files: Vec<String> = outputs.iter().map(|(file, _)| file.clone()).collect();
-                self.form_error = None;
-                self.status = Some((
-                    Tone::Success,
-                    format!(
-                        "{} finished. Saved {}.",
-                        form.kind.label(),
-                        files.join(", ")
-                    ),
-                ));
-                Some(primary)
-            }
+            Ok(outputs) => self.commit_analysis_outputs(form, outputs),
             Err(error) => {
                 diagnostics::log(
                     "analysis",
@@ -2399,25 +4661,61 @@ impl SemberyApp {
         }
     }
 
+    pub(crate) fn model_validation_errors(&self) -> Vec<String> {
+        let (Some(project), Some(dataset)) = (self.project.as_ref(), self.dataset.as_ref()) else {
+            return vec!["Open or import a project first.".to_string()];
+        };
+        crate::validation::validate_model(dataset, project)
+            .into_iter()
+            .filter(|problem| problem.severity == crate::validation::Severity::Error)
+            .map(|problem| problem.message)
+            .collect()
+    }
+
+    pub(crate) fn ensure_valid_model(&mut self) -> bool {
+        let errors = self.model_validation_errors();
+        let Some(message) = crate::validation::calculation_gate_message(&errors) else {
+            return true;
+        };
+        self.status = Some((Tone::Error, message));
+        self.view = View::Model;
+        false
+    }
+
     fn run_pls(&mut self) {
         let mut form = self.form.clone();
         form.kind = AnalysisKind::Pls;
-        if let Some(file) = self.run_form(&form) {
-            self.results_file = file;
-            self.view = View::Results;
+        self.open_calculation_dialog(form);
+    }
+
+    pub(crate) fn run_bootstrap(&mut self) {
+        let mut form = self.form.clone();
+        form.kind = AnalysisKind::Bootstrap;
+        if form.bootstrap_samples == 0 {
+            form.bootstrap_samples = form.kind.default_bootstrap_samples();
         }
+        self.open_calculation_dialog(form);
     }
 
     pub(crate) fn handle_canvas_actions(&mut self, actions: Vec<CanvasAction>) {
         for action in actions {
             match action {
+                CanvasAction::EditComment(index) => {
+                    self.selected_comment = Some(index);
+                    self.status = Some((
+                        Tone::Info,
+                        "Comment selected; edit its text in the Inspector comments card.".into(),
+                    ));
+                }
                 CanvasAction::ClearSelection => {
                     self.selected_construct = None;
                     self.selected_set.clear();
                     self.selected_path = None;
+                    self.selected_indicator = None;
                     self.rename_focus = false;
                 }
                 CanvasAction::SelectConstruct(name, additive) => {
+                    self.selected_indicator = None;
                     if additive {
                         if let Some(position) =
                             self.selected_set.iter().position(|item| item == &name)
@@ -2488,6 +4786,7 @@ impl SemberyApp {
                     self.selected_path = Some(index);
                     self.selected_construct = None;
                     self.selected_set.clear();
+                    self.selected_indicator = None;
                     self.rename_focus = false;
                 }
                 CanvasAction::SelectAll => {
@@ -2542,6 +4841,65 @@ impl SemberyApp {
                     self.selected_path = None;
                     self.rename_buffer = name;
                     self.rename_focus = true;
+                }
+                CanvasAction::EditSettings(name) => {
+                    self.open_latent_dialog(&name);
+                }
+                CanvasAction::SelectIndicator {
+                    construct,
+                    indicator,
+                } => {
+                    self.selected_indicator = Some((construct.clone(), indicator));
+                    self.selected_construct = Some(construct.clone());
+                    self.selected_set = vec![construct.clone()];
+                    self.rename_buffer = construct;
+                    self.selected_path = None;
+                    self.rename_focus = false;
+                }
+                CanvasAction::DeleteIndicator {
+                    construct,
+                    indicator,
+                } => {
+                    let count = self
+                        .project
+                        .as_ref()
+                        .and_then(|project| {
+                            project
+                                .model
+                                .constructs
+                                .iter()
+                                .find(|item| item.name == construct)
+                                .map(|item| item.indicators.len())
+                        })
+                        .unwrap_or(0);
+                    if count <= 1 {
+                        self.status = Some((
+                            Tone::Error,
+                            "A construct needs at least one indicator.".into(),
+                        ));
+                        continue;
+                    }
+                    self.push_undo();
+                    if let Some(project) = self.project.as_mut() {
+                        if let Some(item) = project
+                            .model
+                            .constructs
+                            .iter_mut()
+                            .find(|item| item.name == construct)
+                        {
+                            item.indicators.retain(|name| name != &indicator);
+                        }
+                    }
+                    if self.selected_indicator.as_ref()
+                        == Some(&(construct.clone(), indicator.clone()))
+                    {
+                        self.selected_indicator = None;
+                    }
+                    self.mark_dirty();
+                    self.status = Some((
+                        Tone::Success,
+                        format!("Deleted indicator {indicator} from {construct}."),
+                    ));
                 }
                 CanvasAction::ToggleMode(name) => {
                     let current = self.project.as_ref().and_then(|project| {
@@ -2931,6 +5289,1837 @@ impl SemberyApp {
         });
     }
 
+    fn commit_analysis_outputs(
+        &mut self,
+        form: &AnalysisForm,
+        outputs: Vec<(String, Value)>,
+    ) -> Option<String> {
+        if let Some(dir) = self.project_dir.clone() {
+            if let Err(error) = save_outputs(&dir, &outputs) {
+                self.status = Some((Tone::Error, format!("Could not save results: {error}")));
+                return None;
+            }
+        }
+        for (file, value) in &outputs {
+            self.results.insert(file.clone(), value.clone());
+            if file == "results.json" && form.kind == AnalysisKind::Pls {
+                if let Ok(parsed) = serde_json::from_value::<PlsResult>(value.clone()) {
+                    self.pls_result = Some(parsed);
+                }
+            }
+        }
+        if let Some(dir) = self.project_dir.clone() {
+            if let Some(updated) = load_pls_result(&dir) {
+                self.pls_result = Some(updated);
+            }
+        }
+        let primary = outputs
+            .first()
+            .map(|(file, _)| file.clone())
+            .unwrap_or_else(|| form.kind.output_file().to_string());
+        let files: Vec<String> = outputs.iter().map(|(file, _)| file.clone()).collect();
+        self.form_error = None;
+        self.status = Some((
+            Tone::Success,
+            format!(
+                "{} finished. Saved {}.",
+                form.kind.label(),
+                files.join(", ")
+            ),
+        ));
+        Some(primary)
+    }
+
+    pub(crate) fn open_calculation_dialog(&mut self, form: AnalysisForm) {
+        if !self.is_ready() {
+            self.status = Some((Tone::Error, "Open a project before calculating.".into()));
+            return;
+        }
+        if !self.ensure_valid_model() {
+            return;
+        }
+        let pls_options = self
+            .project
+            .as_ref()
+            .map(|project| project.options.clone())
+            .unwrap_or_default();
+        let mut form = form;
+        if form.kind == AnalysisKind::Bootstrap && form.bootstrap_samples == 0 {
+            form.bootstrap_samples = form.kind.default_bootstrap_samples();
+        }
+        if form.kind == AnalysisKind::Ipma && form.target.trim().is_empty() {
+            if let Some(project) = self.project.as_ref() {
+                if let Some(first) = project.model.constructs.first() {
+                    form.target = first.name.clone();
+                }
+            }
+        }
+        self.form = form.clone();
+        self.form_error = None;
+        self.prefs_open = false;
+        self.shortcuts_open = false;
+        self.data_setup = None;
+        self.latent_dialog = None;
+        self.graph_dialog_open = false;
+        self.recovery_open = false;
+        self.calc_dialog = Some(CalculationDialog {
+            form,
+            pls_options,
+            tab: 0,
+            focus: 0,
+            open_report: true,
+            more_info: false,
+            running: false,
+            started: None,
+            progress: Vec::new(),
+            percent: 0,
+            receiver: None,
+            cancel: Arc::new(AtomicBool::new(false)),
+            error: None,
+            done: false,
+            output_files: Vec::new(),
+        });
+    }
+
+    fn start_calculation(&mut self) {
+        let Some(mut dialog) = self.calc_dialog.take() else {
+            return;
+        };
+        if dialog.running {
+            self.calc_dialog = Some(dialog);
+            return;
+        }
+        if let Some(project) = self.project.as_mut() {
+            project.options = dialog.pls_options.clone();
+        }
+        let Some(project) = self.project.clone() else {
+            dialog.error = Some("Open a project before calculating.".into());
+            self.calc_dialog = Some(dialog);
+            return;
+        };
+        let Some(dataset) = self.dataset.clone() else {
+            dialog.error = Some("The project has no dataset.".into());
+            self.calc_dialog = Some(dialog);
+            return;
+        };
+        let form = dialog.form.clone();
+        dialog.running = true;
+        dialog.done = false;
+        dialog.error = None;
+        dialog.started = Some(Instant::now());
+        dialog.percent = 4;
+        dialog.progress.clear();
+        dialog.output_files.clear();
+        dialog
+            .progress
+            .push(("Reading score matrix of complete data set".to_string(), 4));
+        let cancel = Arc::new(AtomicBool::new(false));
+        dialog.cancel = Arc::clone(&cancel);
+        let (sender, receiver) = mpsc::channel();
+        dialog.receiver = Some(receiver);
+        let kind = form.kind;
+        std::thread::spawn(move || {
+            let phase = match kind {
+                AnalysisKind::Pls => "Running PLS-SEM iterations (max 3000)",
+                AnalysisKind::Bootstrap => "Running bootstrap samples",
+                AnalysisKind::Ipma => "Importance-performance map analysis",
+                AnalysisKind::Predict => "PLSpredict cross-validation",
+                AnalysisKind::Cvpat => "CVPAT loss comparison",
+                _ => "Running analysis",
+            };
+            let _ = sender.send(CalcMsg::Step(phase.to_string(), 25));
+            let result = run_analysis_with_cancel(&project, &dataset, &form, &cancel);
+            if !cancel.load(Ordering::Relaxed) {
+                let _ = sender.send(CalcMsg::Step("Writing output files".to_string(), 95));
+            }
+            let _ = sender.send(CalcMsg::Done(result));
+        });
+        self.calc_dialog = Some(dialog);
+    }
+
+    fn stop_calculation(&mut self, ctx: &egui::Context) {
+        if let Some(dialog) = self.calc_dialog.as_mut() {
+            if dialog.running {
+                dialog.cancel.store(true, Ordering::Relaxed);
+                dialog.running = false;
+                dialog.receiver = None;
+                dialog.error = Some("Stopped calculation.".into());
+                dialog
+                    .progress
+                    .push(("Stopped by user".to_string(), dialog.percent));
+                self.status = Some((Tone::Info, "Calculation stopped.".into()));
+                ctx.request_repaint();
+            }
+        }
+    }
+
+    fn poll_calculation(&mut self, ctx: &egui::Context) {
+        let mut finished: Option<(AnalysisForm, CalcOutcome)> = None;
+        if let Some(dialog) = self.calc_dialog.as_mut() {
+            if dialog.running {
+                ctx.request_repaint();
+                let mut messages = Vec::new();
+                if let Some(receiver) = dialog.receiver.as_ref() {
+                    while let Ok(message) = receiver.try_recv() {
+                        messages.push(message);
+                    }
+                }
+                for message in messages {
+                    match message {
+                        CalcMsg::Step(label, percent) => {
+                            dialog.progress.push((label, percent));
+                            dialog.percent = percent;
+                        }
+                        CalcMsg::Done(result) => {
+                            dialog.running = false;
+                            dialog.done = true;
+                            dialog.receiver = None;
+                            dialog.percent = 100;
+                            finished = Some((dialog.form.clone(), result));
+                        }
+                    }
+                }
+            }
+        }
+        let Some((form, result)) = finished else {
+            return;
+        };
+        match result {
+            Ok(outputs) => {
+                let files: Vec<String> = outputs.iter().map(|(file, _)| file.clone()).collect();
+                let primary = self.commit_analysis_outputs(&form, outputs);
+                if let Some(dialog) = self.calc_dialog.as_mut() {
+                    dialog.progress.push(("Complete results".to_string(), 100));
+                    dialog.output_files = files;
+                    dialog.percent = 100;
+                }
+                let open_report = self
+                    .calc_dialog
+                    .as_ref()
+                    .is_some_and(|dialog| dialog.open_report);
+                if open_report {
+                    if let Some(file) = primary {
+                        self.results_file = file;
+                        self.results_section = 0;
+                        self.results_target = None;
+                    }
+                    self.view = View::Results;
+                    self.calc_dialog = None;
+                }
+            }
+            Err(error) => {
+                diagnostics::log(
+                    "analysis",
+                    &format!("{} failed: {error}", form.kind.label()),
+                );
+                self.form_error = Some(error.clone());
+                self.status = Some((
+                    Tone::Error,
+                    format!("{} failed: {error}", form.kind.label()),
+                ));
+                if let Some(dialog) = self.calc_dialog.as_mut() {
+                    dialog.running = false;
+                    dialog.receiver = None;
+                    dialog.error = Some(error.clone());
+                    dialog
+                        .progress
+                        .push((format!("Failed: {error}"), dialog.percent));
+                }
+            }
+        }
+    }
+
+    fn calculation_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let Some(mut dialog) = self.calc_dialog.take() else {
+            return;
+        };
+        let dialog_text_focused = ctx.text_edit_focused();
+        let (tab_forward, tab_backward, enter_pressed) = ctx.input(|input| {
+            (
+                !dialog_text_focused && input.key_pressed(egui::Key::Tab) && !input.modifiers.shift,
+                !dialog_text_focused && input.key_pressed(egui::Key::Tab) && input.modifiers.shift,
+                !dialog_text_focused && input.key_pressed(egui::Key::Enter),
+            )
+        });
+        if tab_forward || tab_backward {
+            dialog.focus = cycle_dialog_focus(dialog.focus, tab_forward, 7);
+        }
+        let dialog_focus = dialog.focus;
+        let focus_ring = |ui: &Ui, response: &egui::Response, index: usize| {
+            if dialog_focus == index {
+                ui.painter().rect_stroke(
+                    response.rect.expand(2.0),
+                    CornerRadius::same(8),
+                    Stroke::new(1.5, p.primary),
+                    egui::StrokeKind::Outside,
+                );
+            }
+        };
+        let activate = |index: usize| dialog_focus == index && enter_pressed;
+        let constructs: Vec<String> = self
+            .project
+            .as_ref()
+            .map(|project| {
+                project
+                    .model
+                    .constructs
+                    .iter()
+                    .map(|construct| construct.name.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let data_path = self
+            .project
+            .as_ref()
+            .map(|project| project.data.clone())
+            .unwrap_or_default();
+        let dataset_info = self
+            .dataset
+            .as_ref()
+            .map(|dataset| {
+                format!(
+                    "{} observations · {} columns · missing treatment: {}",
+                    dataset.n_obs(),
+                    dataset.n_vars(),
+                    self.project
+                        .as_ref()
+                        .map(|project| project.missing_strategy.label())
+                        .unwrap_or("Mean replacement")
+                )
+            })
+            .unwrap_or_else(|| "No dataset loaded".into());
+        let mut ipma_rows: Vec<Vec<String>> = Vec::new();
+        if dialog.form.kind == AnalysisKind::Ipma {
+            if let (Some(project), Some(dataset)) = (self.project.as_ref(), self.dataset.as_ref()) {
+                for construct in &project.model.constructs {
+                    for indicator in &construct.indicators {
+                        let Some(column) = dataset.column_index(indicator) else {
+                            continue;
+                        };
+                        let values: Vec<f64> = dataset
+                            .rows
+                            .iter()
+                            .map(|row| row[column])
+                            .filter(|value| value.is_finite())
+                            .collect();
+                        let observed_min = values.iter().copied().reduce(f64::min);
+                        let observed_max = values.iter().copied().reduce(f64::max);
+                        let settings = project.indicator_settings.get(indicator);
+                        let scale_min = settings
+                            .and_then(|settings| settings.scale_min)
+                            .or(observed_min);
+                        let scale_max = settings
+                            .and_then(|settings| settings.scale_max)
+                            .or(observed_max);
+                        let format_opt = |value: Option<f64>| {
+                            value
+                                .map(|value| format!("{value:.3}"))
+                                .unwrap_or_else(|| "n/a".into())
+                        };
+                        ipma_rows.push(vec![
+                            indicator.clone(),
+                            format_opt(scale_min),
+                            format_opt(scale_max),
+                            format_opt(observed_min),
+                            format_opt(observed_max),
+                        ]);
+                    }
+                }
+            }
+        }
+        let mut close = false;
+        let mut start = false;
+        let mut stop = false;
+        let mut defaults = false;
+        let (_, backdrop) = widgets::animated_modal(
+            ctx,
+            Id::unique("calculation_modal"),
+            true,
+            p,
+            130,
+            true,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(620.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(dialog.form.kind.label())
+                                    .size(18.0)
+                                    .strong()
+                                    .color(p.on_surface),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let response = icon_button(ui, p, Icon::Close, tr("Close"));
+                                focus_ring(ui, &response, 5);
+                                if response.clicked() || activate(5) {
+                                    close = true;
+                                }
+                            });
+                        });
+                        ui.label(
+                            RichText::new(dialog.form.kind.description())
+                                .size(12.0)
+                                .color(p.on_surface_variant),
+                        );
+                        ui.add_space(6.0);
+                        ui.horizontal_wrapped(|ui| {
+                            for (index, label) in
+                                [(0_u8, tr("Setup")), (1, tr("Data")), (2, tr("Progress"))]
+                            {
+                                let response =
+                                    widgets::chip(ui, p, label, dialog.tab == index);
+                                focus_ring(ui, &response, index as usize);
+                                if response.clicked() || activate(index as usize) {
+                                    dialog.tab = index;
+                                }
+                            }
+                            let more = outlined_button(ui, p, tr("More info"));
+                            focus_ring(ui, &more, 3);
+                            if more.clicked() || activate(3) {
+                                dialog.more_info = !dialog.more_info;
+                            }
+                            let default_button = outlined_button(ui, p, tr("Default settings"));
+                            focus_ring(ui, &default_button, 4);
+                            if default_button.clicked() || activate(4) {
+                                defaults = true;
+                            }
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.checkbox(&mut dialog.open_report, tr("Open report"));
+                            });
+                        });
+                        if dialog.more_info {
+                            ui.add_space(4.0);
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} · {}",
+                                    dialog.form.kind.label(),
+                                    dialog.form.kind.description()
+                                ))
+                                .size(12.0)
+                                .color(p.on_surface_variant),
+                            );
+                        }
+                        ui.add_space(8.0);
+                        match dialog.tab {
+                            0 => match dialog.form.kind {
+                                AnalysisKind::Pls => {
+                                    field_label(ui, p, tr("Weighting scheme"));
+                                    ui.horizontal_wrapped(|ui| {
+                                        for (scheme, label) in [
+                                            (WeightingScheme::Path, "Path (default)"),
+                                            (WeightingScheme::Factor, "Factor"),
+                                            (WeightingScheme::Pca, "PCA"),
+                                        ] {
+                                            if widgets::chip(
+                                                ui,
+                                                p,
+                                                label,
+                                                dialog.pls_options.weighting == scheme,
+                                            )
+                                            .clicked()
+                                            {
+                                                dialog.pls_options.weighting = scheme;
+                                            }
+                                        }
+                                    });
+                                    ui.add_space(6.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        field_label(ui, p, tr("Type of results"));
+                                        ui.horizontal(|ui| {
+                                            if widgets::chip(
+                                                ui,
+                                                p,
+                                                "Standardized",
+                                                dialog.pls_options.standardize,
+                                            )
+                                            .clicked()
+                                            {
+                                                dialog.pls_options.standardize = true;
+                                            }
+                                            if widgets::chip(
+                                                ui,
+                                                p,
+                                                "Unstandardized",
+                                                !dialog.pls_options.standardize,
+                                            )
+                                            .clicked()
+                                            {
+                                                dialog.pls_options.standardize = false;
+                                            }
+                                        });
+                                        field_label(ui, p, tr("Initial weight"));
+                                        ui.label(
+                                            RichText::new("Default").size(12.5).color(p.on_surface),
+                                        );
+                                    });
+                                    ui.add_space(6.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        field_label(ui, p, tr("Convergence tolerance"));
+                                        ui.add(
+                                            egui::DragValue::new(&mut dialog.pls_options.tolerance)
+                                                .range(1e-12..=1e-2)
+                                                .speed(1e-8)
+                                                .fixed_decimals(8),
+                                        );
+                                        field_label(ui, p, tr("Max iterations"));
+                                        ui.add(
+                                            egui::DragValue::new(
+                                                &mut dialog.pls_options.max_iterations,
+                                            )
+                                            .range(10..=3000)
+                                            .speed(10.0),
+                                        );
+                                    });
+                                    ui.add_space(6.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        field_label(ui, p, tr("Pairwise missing scores"));
+                                        if widgets::chip(
+                                            ui,
+                                            p,
+                                            "Zero-filled means",
+                                            dialog.pls_options.pairwise_scores
+                                                == PairwiseScoreHandling::ZeroFilledMeans,
+                                        )
+                                        .clicked()
+                                        {
+                                            dialog.pls_options.pairwise_scores =
+                                                PairwiseScoreHandling::ZeroFilledMeans;
+                                        }
+                                        if widgets::chip(
+                                            ui,
+                                            p,
+                                            "Available-case scores",
+                                            dialog.pls_options.pairwise_scores
+                                                == PairwiseScoreHandling::AvailableCaseScores,
+                                        )
+                                        .clicked()
+                                        {
+                                            dialog.pls_options.pairwise_scores =
+                                                PairwiseScoreHandling::AvailableCaseScores;
+                                        }
+                                    });
+                                }
+                                AnalysisKind::Bootstrap => {
+                                    ui.horizontal_wrapped(|ui| {
+                                        field_label(ui, p, "Subsamples");
+                                        ui.add(
+                                            egui::DragValue::new(
+                                                &mut dialog.form.bootstrap_samples,
+                                            )
+                                            .range(10..=100_000)
+                                            .speed(100.0),
+                                        );
+                                        ui.checkbox(
+                                            &mut dialog.form.parallel_processing,
+                                            "Do parallel processing",
+                                        );
+                                        ui.checkbox(
+                                            &mut dialog.form.complete_results,
+                                            "Complete results (slower)",
+                                        );
+                                        ui.checkbox(
+                                            &mut dialog.form.save_per_sample,
+                                            "Save results per sample",
+                                        );
+                                    });
+                                    ui.add_space(6.0);
+                                    field_label(ui, p, tr("Confidence interval method"));
+                                    ui.horizontal_wrapped(|ui| {
+                                        for method in [
+                                            pls_core::resample::ConfidenceMethod::Percentile,
+                                            pls_core::resample::ConfidenceMethod::BiasCorrected,
+                                            pls_core::resample::ConfidenceMethod::Bca,
+                                            pls_core::resample::ConfidenceMethod::Studentized,
+                                        ] {
+                                            if widgets::chip(
+                                                ui,
+                                                p,
+                                                method.label(),
+                                                dialog.form.confidence_method == method,
+                                            )
+                                            .clicked()
+                                            {
+                                                dialog.form.confidence_method = method;
+                                            }
+                                        }
+                                    });
+                                    ui.add_space(6.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        field_label(ui, p, tr("Test type"));
+                                        if widgets::chip(ui, p, "Two tailed", dialog.form.two_sided)
+                                            .clicked()
+                                        {
+                                            dialog.form.two_sided = true;
+                                        }
+                                        if widgets::chip(
+                                            ui,
+                                            p,
+                                            "One tailed",
+                                            !dialog.form.two_sided,
+                                        )
+                                        .clicked()
+                                        {
+                                            dialog.form.two_sided = false;
+                                        }
+                                        field_label(ui, p, tr("Significance level"));
+                                        let mut level = dialog.form.significance_level;
+                                        if ui
+                                            .add(
+                                                egui::DragValue::new(&mut level)
+                                                    .range(0.001..=0.2)
+                                                    .speed(0.001)
+                                                    .fixed_decimals(5),
+                                            )
+                                            .changed()
+                                        {
+                                            dialog.form.significance_level = level;
+                                        }
+                                    });
+                                    ui.add_space(6.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        field_label(ui, p, tr("Random number generator"));
+                                        if widgets::chip(
+                                            ui,
+                                            p,
+                                            "Fixed seed",
+                                            dialog.form.fixed_seed,
+                                        )
+                                        .clicked()
+                                        {
+                                            dialog.form.fixed_seed = true;
+                                        }
+                                        if widgets::chip(
+                                            ui,
+                                            p,
+                                            "Random seed",
+                                            !dialog.form.fixed_seed,
+                                        )
+                                        .clicked()
+                                        {
+                                            dialog.form.fixed_seed = false;
+                                        }
+                                        if dialog.form.fixed_seed {
+                                            field_label(ui, p, "Seed");
+                                            ui.add(
+                                                egui::DragValue::new(&mut dialog.form.seed)
+                                                    .speed(1.0),
+                                            );
+                                        }
+                                    });
+                                }
+                                AnalysisKind::Predict | AnalysisKind::Cvpat => {
+                                    ui.horizontal_wrapped(|ui| {
+                                        field_label(ui, p, "Folds");
+                                        ui.add(
+                                            egui::DragValue::new(&mut dialog.form.folds)
+                                                .range(2..=50),
+                                        );
+                                        field_label(ui, p, "Repetitions");
+                                        ui.add(
+                                            egui::DragValue::new(&mut dialog.form.repetitions)
+                                                .range(1..=100),
+                                        );
+                                        field_label(ui, p, "Seed");
+                                        ui.add(
+                                            egui::DragValue::new(&mut dialog.form.seed).speed(1.0),
+                                        );
+                                    });
+                                    ui.add_space(6.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        field_label(ui, p, tr("Prediction type"));
+                                        if widgets::chip(
+                                            ui,
+                                            p,
+                                            tr("Earliest antecedents"),
+                                            dialog.form.prediction_type
+                                                == PredictionType::EarliestAntecedents,
+                                        )
+                                        .clicked()
+                                        {
+                                            dialog.form.prediction_type =
+                                                PredictionType::EarliestAntecedents;
+                                        }
+                                        if widgets::chip(
+                                            ui,
+                                            p,
+                                            tr("Direct antecedents"),
+                                            dialog.form.prediction_type
+                                                == PredictionType::DirectAntecedents,
+                                        )
+                                        .clicked()
+                                        {
+                                            dialog.form.prediction_type =
+                                                PredictionType::DirectAntecedents;
+                                        }
+                                    });
+                                }
+                                AnalysisKind::Ipma => {
+                                    ui.horizontal_wrapped(|ui| {
+                                        field_label(ui, p, tr("Target construct"));
+                                        egui::ComboBox::from_id_salt("calc_ipma_target")
+                                            .selected_text(if dialog.form.target.is_empty() {
+                                                constructs.first().cloned().unwrap_or_default()
+                                            } else {
+                                                dialog.form.target.clone()
+                                            })
+                                            .show_ui(ui, |ui| {
+                                                for construct in &constructs {
+                                                    if ui
+                                                        .selectable_label(
+                                                            dialog.form.target == *construct,
+                                                            construct,
+                                                        )
+                                                        .clicked()
+                                                    {
+                                                        dialog.form.target = construct.clone();
+                                                    }
+                                                }
+                                            });
+                                        ui.checkbox(
+                                            &mut dialog.form.use_scale,
+                                            tr("Use theoretical min and max"),
+                                        );
+                                    });
+                                    if dialog.form.use_scale {
+                                        ui.horizontal(|ui| {
+                                            field_label(ui, p, tr("Scale minimum"));
+                                            ui.add(
+                                                egui::TextEdit::singleline(
+                                                    &mut dialog.form.scale_min,
+                                                )
+                                                .desired_width(80.0),
+                                            );
+                                            field_label(ui, p, tr("Scale maximum"));
+                                            ui.add(
+                                                egui::TextEdit::singleline(
+                                                    &mut dialog.form.scale_max,
+                                                )
+                                                .desired_width(80.0),
+                                            );
+                                        });
+                                    }
+                                    ui.add_space(6.0);
+                                    field_label(ui, p, tr("Indicator scales (editable)"));
+                                    let mut scale_changed = false;
+                                    if let (Some(project), Some(dataset)) =
+                                        (self.project.as_mut(), self.dataset.as_ref())
+                                    {
+                                        scale_changed = crate::views::ipma_indicator_scale_editor(
+                                            ui, p, project, dataset,
+                                        );
+                                    }
+                                    if scale_changed {
+                                        self.mark_dirty();
+                                    }
+                                    if !ipma_rows.is_empty() {
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "{} indicators · ranges persist in project settings",
+                                                ipma_rows.len()
+                                            ))
+                                            .size(11.5)
+                                            .color(p.on_surface_variant),
+                                        );
+                                    }
+                                }
+                                _ => {
+                                    ui.label(
+                                        RichText::new(
+                                            "This analysis runs with its launcher form defaults.",
+                                        )
+                                        .size(12.5)
+                                        .color(p.on_surface_variant),
+                                    );
+                                }
+                            },
+                            1 => {
+                                egui::Grid::new("calc_data_tab")
+                                    .striped(true)
+                                    .spacing([18.0, 6.0])
+                                    .show(ui, |ui| {
+                                        for (label, value) in [
+                                            (tr("Data file"), data_path.clone()),
+                                            (tr("Data"), dataset_info.clone()),
+                                            (
+                                                tr("Model"),
+                                                self.project
+                                                    .as_ref()
+                                                    .map(|project| project.model.name.clone())
+                                                    .unwrap_or_default(),
+                                            ),
+                                        ] {
+                                            ui.label(
+                                                RichText::new(label)
+                                                    .size(12.0)
+                                                    .color(p.on_surface_variant),
+                                            );
+                                            ui.label(
+                                                RichText::new(value).size(12.0).color(p.on_surface),
+                                            );
+                                            ui.end_row();
+                                        }
+                                    });
+                            }
+                            _ => {
+                                if dialog.running {
+                                    let elapsed = dialog
+                                        .started
+                                        .map(|started| started.elapsed().as_secs_f32())
+                                        .unwrap_or(0.0);
+                                    ui.label(
+                                        RichText::new(format!("Running · {elapsed:.1} s"))
+                                            .size(12.5)
+                                            .strong()
+                                            .color(p.on_surface),
+                                    );
+                                    ui.add(
+                                        egui::ProgressBar::new(dialog.percent as f32 / 100.0)
+                                            .text(format!("{}%", dialog.percent)),
+                                    );
+                                } else if dialog.done {
+                                    ui.label(
+                                        RichText::new(tr("Complete results"))
+                                            .size(12.5)
+                                            .strong()
+                                            .color(p.success),
+                                    );
+                                    if !dialog.output_files.is_empty() {
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "Saved: {}",
+                                                dialog.output_files.join(", ")
+                                            ))
+                                            .size(12.0)
+                                            .color(p.on_surface_variant),
+                                        );
+                                    }
+                                } else {
+                                    ui.label(
+                                        RichText::new(tr(
+                                            "Press Start calculation to run this analysis.",
+                                        ))
+                                        .size(12.5)
+                                        .color(p.on_surface_variant),
+                                    );
+                                }
+                                ui.add_space(6.0);
+                                ScrollArea::vertical()
+                                    .id_salt("calc_progress_log")
+                                    .max_height(220.0)
+                                    .show(ui, |ui| {
+                                        for (label, _) in &dialog.progress {
+                                            ui.label(
+                                                RichText::new(label)
+                                                    .size(12.0)
+                                                    .color(p.on_surface_variant),
+                                            );
+                                        }
+                                    });
+                            }
+                        }
+                        if let Some(error) = &dialog.error {
+                            ui.add_space(8.0);
+                            banner(ui, p, Tone::Error, error);
+                        }
+                        ui.add_space(10.0);
+                        ui.horizontal(|ui| {
+                            let close_button = outlined_button(ui, p, tr("Close"));
+                            focus_ring(ui, &close_button, 5);
+                            if close_button.clicked() || activate(5) {
+                                close = true;
+                            }
+                            if dialog.running {
+                                let stop_button = tonal_button(ui, p, tr("Stop calculation"));
+                                focus_ring(ui, &stop_button, 6);
+                                if stop_button.clicked() || activate(6) {
+                                    stop = true;
+                                }
+                            } else {
+                                let start_button = primary_button_icon(
+                                    ui,
+                                    p,
+                                    Icon::Play,
+                                    tr("Start calculation"),
+                                );
+                                focus_ring(ui, &start_button, 6);
+                                if start_button.clicked() || activate(6) {
+                                    start = true;
+                                }
+                            }
+                        });
+                    });
+            },
+        );
+        if backdrop {
+            close = true;
+        }
+        if defaults {
+            match dialog.form.kind {
+                AnalysisKind::Pls => dialog.pls_options = pls_core::PlsOptions::default(),
+                AnalysisKind::Bootstrap => {
+                    dialog.form.bootstrap_samples = dialog.form.kind.default_bootstrap_samples();
+                    dialog.form.confidence_method =
+                        pls_core::resample::ConfidenceMethod::Percentile;
+                    dialog.form.two_sided = true;
+                    dialog.form.significance_level = 0.05;
+                    dialog.form.parallel_processing = true;
+                    dialog.form.complete_results = true;
+                    dialog.form.save_per_sample = false;
+                    dialog.form.fixed_seed = true;
+                    dialog.form.seed = 42;
+                }
+                AnalysisKind::Predict | AnalysisKind::Cvpat => {
+                    dialog.form.folds = 10;
+                    dialog.form.repetitions = 10;
+                    dialog.form.seed = 42;
+                    dialog.form.prediction_type = PredictionType::EarliestAntecedents;
+                }
+                AnalysisKind::Ipma => {
+                    dialog.form.use_scale = false;
+                    dialog.form.scale_min = "1".into();
+                    dialog.form.scale_max = "5".into();
+                }
+                _ => {}
+            }
+        }
+        if stop {
+            self.calc_dialog = Some(dialog);
+            self.stop_calculation(ctx);
+            return;
+        }
+        if start {
+            self.calc_dialog = Some(dialog);
+            self.start_calculation();
+            return;
+        }
+        if close {
+            self.calc_dialog = None;
+            return;
+        }
+        self.calc_dialog = Some(dialog);
+    }
+
+    fn create_empty_project(&mut self, name: String) {
+        let model_name = format!("{name} model");
+        let mut project = Project::new(
+            name.clone(),
+            "",
+            ModelSpec {
+                name: model_name.clone(),
+                constructs: Vec::new(),
+                paths: Vec::new(),
+            },
+        );
+        project
+            .model_types
+            .insert(model_name, "PLS-SEM".to_string());
+        self.project_file = None;
+        self.project_dir = self.prefs.workspace_folder.as_ref().map(PathBuf::from);
+        self.project_path_input.clear();
+        self.dataset = None;
+        self.results.clear();
+        self.pls_result = None;
+        self.results_file.clear();
+        self.results_section = 0;
+        self.results_target = None;
+        self.data_tab = DataTab::Indicators;
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.selected_construct = None;
+        self.selected_set.clear();
+        self.selected_path = None;
+        self.selected_indicator = None;
+        self.new_construct_name.clear();
+        self.selected_indicators.clear();
+        self.indicator_filter.clear();
+        self.indicator_construct_name.clear();
+        self.generated_group_column = None;
+        self.form = AnalysisForm::default();
+        self.form_error = None;
+        self.pending_project_name = Some(name.clone());
+        self.project = Some(project);
+        self.loaded_stamp = None;
+        self.save_conflict = None;
+        self.dirty = true;
+        self.dirty_since = Some(Instant::now());
+        self.view = View::Overview;
+        self.status = Some((
+            Tone::Success,
+            format!("Created project {name}. Next: Import data file."),
+        ));
+    }
+
+    fn new_project_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let Some(mut draft) = self.new_project_dialog.take() else {
+            return;
+        };
+        let mut close = false;
+        let mut create = false;
+        let (_, backdrop) = widgets::animated_modal(
+            ctx,
+            Id::unique("new_project_modal"),
+            true,
+            p,
+            130,
+            true,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(440.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(tr("New project"))
+                                    .size(18.0)
+                                    .strong()
+                                    .color(p.on_surface),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if icon_button(ui, p, Icon::Close, tr("Close")).clicked() {
+                                    close = true;
+                                }
+                            });
+                        });
+                        ui.add_space(6.0);
+                        field_label(ui, p, tr("Project name"));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut draft.name)
+                                .desired_width(ui.available_width())
+                                .hint_text("e.g. Latihan"),
+                        );
+                        if let Some(error) = &draft.error {
+                            ui.add_space(6.0);
+                            banner(ui, p, Tone::Error, error);
+                        }
+                        ui.add_space(10.0);
+                        ui.horizontal(|ui| {
+                            if outlined_button(ui, p, tr("Cancel")).clicked() {
+                                close = true;
+                            }
+                            if tonal_button(ui, p, tr("Create")).clicked() {
+                                create = true;
+                            }
+                        });
+                    });
+            },
+        );
+        if backdrop || close {
+            self.new_project_dialog = None;
+            return;
+        }
+        if create {
+            let name = draft.name.trim().to_string();
+            if name.is_empty() {
+                draft.error = Some("Must not be blank.".into());
+                self.new_project_dialog = Some(draft);
+            } else {
+                self.create_empty_project(name);
+            }
+        } else {
+            self.new_project_dialog = Some(draft);
+        }
+    }
+
+    fn model_dialog_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let Some(mut draft) = self.model_dialog.take() else {
+            return;
+        };
+        let mut close = false;
+        let mut save = false;
+        let project_name = self
+            .project
+            .as_ref()
+            .map(|project| project.name.clone())
+            .unwrap_or_default();
+        let (_, backdrop) = widgets::animated_modal(
+            ctx,
+            Id::unique("create_model_modal"),
+            true,
+            p,
+            130,
+            true,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(460.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(tr("Create model"))
+                                    .size(18.0)
+                                    .strong()
+                                    .color(p.on_surface),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if icon_button(ui, p, Icon::Close, tr("Close")).clicked() {
+                                    close = true;
+                                }
+                            });
+                        });
+                        ui.add_space(6.0);
+                        field_label(ui, p, tr("Project"));
+                        ui.label(RichText::new(&project_name).size(13.0).color(p.on_surface));
+                        ui.add_space(6.0);
+                        field_label(ui, p, tr("Model type"));
+                        let types = ["PLS-SEM", "CB-SEM", "GSCA", "PROCESS", "REGRESSION"];
+                        let selected = types
+                            .iter()
+                            .position(|kind| *kind == draft.model_type)
+                            .unwrap_or(0);
+                        if let Some(index) =
+                            widgets::dropdown(ui, p, &types, selected, 180.0, false)
+                        {
+                            draft.model_type = types[index].to_string();
+                        }
+                        ui.add_space(6.0);
+                        field_label(ui, p, tr("Model name"));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut draft.name)
+                                .desired_width(ui.available_width())
+                                .hint_text("e.g. Model COBA"),
+                        );
+                        if let Some(error) = &draft.error {
+                            ui.add_space(6.0);
+                            banner(ui, p, Tone::Error, error);
+                        }
+                        ui.add_space(10.0);
+                        ui.horizontal(|ui| {
+                            if outlined_button(ui, p, tr("Cancel")).clicked() {
+                                close = true;
+                            }
+                            if tonal_button(ui, p, tr("Save")).clicked() {
+                                save = true;
+                            }
+                        });
+                    });
+            },
+        );
+        if backdrop || close {
+            self.model_dialog = None;
+            return;
+        }
+        if save {
+            let name = draft.name.trim().to_string();
+            if name.is_empty() {
+                draft.error = Some("Must not be blank.".into());
+                self.model_dialog = Some(draft);
+                return;
+            }
+            let created = self
+                .project
+                .as_mut()
+                .is_some_and(|project| project.create_model_with_type(&name, &draft.model_type));
+            if created {
+                self.selected_construct = None;
+                self.selected_set.clear();
+                self.selected_path = None;
+                self.selected_indicator = None;
+                self.rename_buffer.clear();
+                self.rename_focus = false;
+                self.indicator_construct_name.clear();
+                self.selected_indicators.clear();
+                self.undo_stack.clear();
+                self.redo_stack.clear();
+                self.canvas_view.fit();
+                self.mark_dirty();
+                self.status = Some((
+                    Tone::Success,
+                    format!("Created {} model {name}.", draft.model_type),
+                ));
+                self.model_dialog = None;
+            } else {
+                draft.error = Some(format!("A model named {name} already exists."));
+                self.model_dialog = Some(draft);
+            }
+        } else {
+            self.model_dialog = Some(draft);
+        }
+    }
+
+    fn open_workspace_project(&mut self, path: PathBuf, view: Option<View>, model: Option<String>) {
+        if self.dirty && self.project.is_some() {
+            self.status = Some((
+                Tone::Error,
+                "Save or close the current project before opening another workspace project."
+                    .into(),
+            ));
+            return;
+        }
+        self.begin_project_load(
+            path,
+            ProjectLoadRequest {
+                view,
+                model,
+                from_workspace: true,
+                reload_status: false,
+            },
+        );
+    }
+
+    pub(crate) fn open_latent_dialog(&mut self, name: &str) {
+        let Some(project) = self.project.as_ref() else {
+            return;
+        };
+        let Some(construct) = project
+            .model
+            .constructs
+            .iter()
+            .find(|construct| construct.name == name)
+            .cloned()
+        else {
+            return;
+        };
+        let settings = project
+            .construct_settings
+            .get(name)
+            .cloned()
+            .unwrap_or_default();
+        self.latent_dialog = Some(LatentVariableDraft {
+            construct: name.to_string(),
+            caption_in_model: settings.caption_in_model,
+            caption_in_report: settings.caption_in_report,
+            mode: construct.mode,
+            weighting_mode: if settings.weighting_mode.trim().is_empty() {
+                "Automatic".to_string()
+            } else {
+                settings.weighting_mode
+            },
+            reliability: if construct.mode == Mode::A {
+                "1".to_string()
+            } else {
+                trim_bound(settings.reliability)
+            },
+            indicator_alignment: if settings.indicator_alignment.trim().is_empty() {
+                "Right".to_string()
+            } else {
+                settings.indicator_alignment
+            },
+            indicator_sort_order: if settings.indicator_sort_order.trim().is_empty() {
+                "Alphabetic".to_string()
+            } else {
+                settings.indicator_sort_order
+            },
+            margin: trim_bound(settings.margin),
+            folded: settings.folded,
+            error: None,
+        });
+        self.data_setup = None;
+        self.prefs_open = false;
+        self.shortcuts_open = false;
+        self.graph_dialog_open = false;
+        self.recovery_open = false;
+    }
+
+    fn latent_variable_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let Some(mut draft) = self.latent_dialog.take() else {
+            return;
+        };
+        let mut close = false;
+        let mut apply = false;
+        let (focus, enter) = modal_focus_nav(ctx, self.latent_focus, LATENT_FOCUS_ITEMS);
+        let (_, backdrop) = widgets::animated_modal(
+            ctx,
+            Id::unique("latent_variable_modal"),
+            true,
+            p,
+            130,
+            true,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(500.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} · {}",
+                                    tr("Latent variable"),
+                                    draft.construct
+                                ))
+                                .size(18.0)
+                                .strong()
+                                .color(p.on_surface),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let response = icon_button(ui, p, Icon::Close, tr("Close"));
+                                draw_focus_ring(ui, p, &response, focus == 0);
+                                if response.clicked() || (enter && focus == 0) {
+                                    close = true;
+                                }
+                            });
+                        });
+                        ui.add_space(8.0);
+                        field_label(ui, p, tr("Caption in model"));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut draft.caption_in_model)
+                                .desired_width(ui.available_width())
+                                .hint_text(&draft.construct),
+                        );
+                        ui.add_space(6.0);
+                        field_label(ui, p, tr("Caption in report"));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut draft.caption_in_report)
+                                .desired_width(ui.available_width())
+                                .hint_text(&draft.construct),
+                        );
+                        ui.add_space(6.0);
+                        field_label(ui, p, tr("Measurement model"));
+                        ui.horizontal(|ui| {
+                            let mode_a_response = widgets::chip(
+                                ui,
+                                p,
+                                &format!("{} (Mode A)", tr("Reflective")),
+                                draft.mode == Mode::A,
+                            );
+                            draw_focus_ring(ui, p, &mode_a_response, focus == 1);
+                            if mode_a_response.clicked() || (enter && focus == 1) {
+                                draft.mode = Mode::A;
+                                draft.reliability = "1".into();
+                            }
+                            let mode_b_response = widgets::chip(
+                                ui,
+                                p,
+                                &format!("{} (Mode B)", tr("Formative")),
+                                draft.mode == Mode::B,
+                            );
+                            draw_focus_ring(ui, p, &mode_b_response, focus == 2);
+                            if mode_b_response.clicked() || (enter && focus == 2) {
+                                draft.mode = Mode::B;
+                            }
+                        });
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                field_label(ui, p, tr("Weighting mode"));
+                                let weighting_labels = ["Automatic", "Path", "Factor", "PCA"];
+                                let selected = weighting_labels
+                                    .iter()
+                                    .position(|label| *label == draft.weighting_mode)
+                                    .unwrap_or(0);
+                                if let Some(index) = widgets::dropdown(
+                                    ui,
+                                    p,
+                                    &weighting_labels,
+                                    selected,
+                                    150.0,
+                                    false,
+                                ) {
+                                    draft.weighting_mode = weighting_labels[index].to_string();
+                                }
+                            });
+                            ui.add_space(12.0);
+                            ui.vertical(|ui| {
+                                field_label(ui, p, tr("Reliability"));
+                                ui.add_enabled(
+                                    draft.mode == Mode::B,
+                                    egui::TextEdit::singleline(&mut draft.reliability)
+                                        .desired_width(80.0),
+                                );
+                            });
+                            ui.add_space(12.0);
+                            ui.vertical(|ui| {
+                                field_label(ui, p, tr("Margin"));
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut draft.margin)
+                                        .desired_width(70.0),
+                                );
+                            });
+                        });
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                field_label(ui, p, tr("Indicator alignment"));
+                                let alignments = ["Right", "Left", "Top", "Bottom"];
+                                let selected = alignments
+                                    .iter()
+                                    .position(|label| *label == draft.indicator_alignment)
+                                    .unwrap_or(0);
+                                if let Some(index) =
+                                    widgets::dropdown(ui, p, &alignments, selected, 140.0, false)
+                                {
+                                    draft.indicator_alignment = alignments[index].to_string();
+                                }
+                            });
+                            ui.add_space(12.0);
+                            ui.vertical(|ui| {
+                                field_label(ui, p, tr("Indicator sort order"));
+                                let orders = ["Alphabetic", "Original"];
+                                let selected = orders
+                                    .iter()
+                                    .position(|label| *label == draft.indicator_sort_order)
+                                    .unwrap_or(0);
+                                if let Some(index) =
+                                    widgets::dropdown(ui, p, &orders, selected, 140.0, false)
+                                {
+                                    draft.indicator_sort_order = orders[index].to_string();
+                                }
+                            });
+                            ui.add_space(12.0);
+                            ui.vertical(|ui| {
+                                ui.add_space(18.0);
+                                let folded_response = ui.checkbox(&mut draft.folded, tr("Folded"));
+                                draw_focus_ring(ui, p, &folded_response, focus == 3);
+                                if enter && focus == 3 {
+                                    draft.folded = !draft.folded;
+                                }
+                            });
+                        });
+                        ui.add_space(8.0);
+                        if let Some(error) = &draft.error {
+                            banner(ui, p, Tone::Error, error);
+                        }
+                        ui.add_space(10.0);
+                        ui.horizontal(|ui| {
+                            let cancel_response = outlined_button(ui, p, tr("Cancel"));
+                            draw_focus_ring(ui, p, &cancel_response, focus == 4);
+                            if cancel_response.clicked() || (enter && focus == 4) {
+                                close = true;
+                            }
+                            let apply_response = tonal_button(ui, p, tr("Apply"));
+                            draw_focus_ring(ui, p, &apply_response, focus == 5);
+                            if apply_response.clicked() || (enter && focus == 5) {
+                                apply = true;
+                            }
+                        });
+                    });
+            },
+        );
+        if backdrop || close {
+            self.latent_dialog = None;
+            self.latent_focus = 1;
+            return;
+        }
+        self.latent_focus = focus;
+        if apply {
+            let reliability = draft.reliability.trim().parse::<f64>();
+            let margin = draft.margin.trim().parse::<f64>();
+            let valid = reliability
+                .as_ref()
+                .is_ok_and(|value| value.is_finite() && *value > 0.0)
+                && margin
+                    .as_ref()
+                    .is_ok_and(|value| value.is_finite() && *value >= 0.0);
+            if !valid {
+                draft.error = Some(
+                    "Reliability must be a positive number and margin must be a non-negative number."
+                        .into(),
+                );
+                self.latent_dialog = Some(draft);
+                self.latent_focus = focus;
+                return;
+            }
+            let reliability = if draft.mode == Mode::A {
+                1.0
+            } else {
+                reliability.unwrap_or(1.0)
+            };
+            let margin = margin.unwrap_or(100.0);
+            if let Some(project) = self.project.as_mut() {
+                if let Some(construct) = project
+                    .model
+                    .constructs
+                    .iter_mut()
+                    .find(|construct| construct.name == draft.construct)
+                {
+                    construct.mode = draft.mode;
+                }
+                project.construct_settings.insert(
+                    draft.construct.clone(),
+                    pls_io::ConstructSettings {
+                        caption_in_model: draft.caption_in_model.trim().to_string(),
+                        caption_in_report: draft.caption_in_report.trim().to_string(),
+                        weighting_mode: draft.weighting_mode.clone(),
+                        reliability,
+                        indicator_alignment: draft.indicator_alignment.clone(),
+                        indicator_sort_order: draft.indicator_sort_order.clone(),
+                        margin,
+                        folded: draft.folded,
+                    },
+                );
+            }
+            self.mark_dirty();
+            self.status = Some((
+                Tone::Success,
+                format!("Updated latent variable settings for {}.", draft.construct),
+            ));
+        } else {
+            self.latent_dialog = Some(draft);
+        }
+    }
+
+    fn data_setup_window(&mut self, ctx: &egui::Context, p: &Palette) {
+        let Some(mut state) = self.data_setup.take() else {
+            return;
+        };
+        let mut close = false;
+        let mut apply = false;
+        let mut changed = false;
+        let open = true;
+        let (focus, enter) = modal_focus_nav(ctx, self.data_setup_focus, DATA_SETUP_FOCUS_ITEMS);
+        let (_, backdrop) = widgets::animated_modal(
+            ctx,
+            Id::unique("data_setup_modal"),
+            open,
+            p,
+            130,
+            true,
+            |ui| {
+                egui::Frame::NONE
+                    .inner_margin(Margin::same(22))
+                    .show(ui, |ui| {
+                        ui.set_width(760.0);
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                RichText::new(if state.for_current {
+                                    tr("Data setup")
+                                } else {
+                                    tr("Import data")
+                                })
+                                .size(18.0)
+                                .strong()
+                                .color(p.on_surface),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let response = icon_button(ui, p, Icon::Close, tr("Close"));
+                                draw_focus_ring(ui, p, &response, focus == 0);
+                                if response.clicked() || (enter && focus == 0) {
+                                    close = true;
+                                }
+                            });
+                        });
+                        ui.label(
+                            RichText::new(state.path.display().to_string())
+                                .size(11.5)
+                                .color(p.on_surface_variant),
+                        );
+                        ui.add_space(6.0);
+                        field_label(ui, p, tr("Delimiter"));
+                        ui.horizontal_wrapped(|ui| {
+                            for (position, (value, label)) in [
+                                ("auto", "Auto"),
+                                (";", "Semicolon ;"),
+                                (",", "Comma ,"),
+                                ("tab", "Tab"),
+                            ]
+                            .into_iter()
+                            .enumerate()
+                            {
+                                let item_focus = 1 + position;
+                                let response = widgets::chip(
+                                    ui,
+                                    p,
+                                    label,
+                                    state.delimiter_choice == value,
+                                );
+                                draw_focus_ring(ui, p, &response, focus == item_focus);
+                                if response.clicked() || (enter && focus == item_focus) {
+                                    state.delimiter_choice = value.to_string();
+                                    changed = true;
+                                }
+                            }
+                        });
+                        ui.add_space(4.0);
+                        field_label(ui, p, tr("Escape character"));
+                        ui.horizontal_wrapped(|ui| {
+                            for (value, label) in [
+                                ("", "None"),
+                                ("\\", "Backslash \\"),
+                                ("\"", "Quote \""),
+                            ] {
+                                if widgets::chip(ui, p, label, state.escape_choice == value)
+                                    .clicked()
+                                {
+                                    state.escape_choice = value.to_string();
+                                    changed = true;
+                                }
+                            }
+                        });
+                        ui.add_space(4.0);
+                        field_label(ui, p, tr("Locale"));
+                        ui.horizontal_wrapped(|ui| {
+                            for (value, label) in [
+                                ("", "Auto"),
+                                (".", "US (1,000.23)"),
+                                (",", "Indonesia (1.000,23)"),
+                            ] {
+                                if widgets::chip(ui, p, label, state.decimal_choice == value)
+                                    .clicked()
+                                {
+                                    state.decimal_choice = value.to_string();
+                                    changed = true;
+                                }
+                            }
+                        });
+                        ui.add_space(4.0);
+                        field_label(ui, p, tr("Encoding"));
+                        ui.horizontal_wrapped(|ui| {
+                            for encoding in TextEncoding::ALL {
+                                if widgets::chip(
+                                    ui,
+                                    p,
+                                    encoding.label(),
+                                    state.encoding_choice == encoding.slug(),
+                                )
+                                .clicked()
+                                {
+                                    state.encoding_choice = encoding.slug().to_string();
+                                    changed = true;
+                                }
+                            }
+                        });
+                        ui.add_space(4.0);
+                        field_label(ui, p, tr("Missing value treatment"));
+                        ui.horizontal_wrapped(|ui| {
+                            for strategy in [
+                                MissingStrategy::None,
+                                MissingStrategy::MeanReplacement,
+                                MissingStrategy::CasewiseDeletion,
+                                MissingStrategy::PairwiseDeletion,
+                            ] {
+                                if widgets::chip(
+                                    ui,
+                                    p,
+                                    strategy.label(),
+                                    state.missing_strategy == strategy,
+                                )
+                                .clicked()
+                                {
+                                    state.missing_strategy = strategy;
+                                    changed = true;
+                                }
+                            }
+                        });
+                        ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                field_label(ui, p, tr("Missing value marker"));
+                                let response = ui.add(
+                                    egui::TextEdit::singleline(&mut state.missing_marker)
+                                        .desired_width(120.0)
+                                        .hint_text("e.g. -99"),
+                                );
+                                if response.changed() {
+                                    changed = true;
+                                }
+                            });
+                            ui.add_space(12.0);
+                            ui.vertical(|ui| {
+                                ui.add_space(18.0);
+                                ui.label(
+                                    RichText::new(format!(
+                                        "Cases: {}   Missing: {}",
+                                        state.cases, state.missing_total
+                                    ))
+                                    .size(12.5)
+                                    .strong()
+                                    .color(if state.missing_total > 0 {
+                                        p.error
+                                    } else {
+                                        p.on_surface
+                                    }),
+                                );
+                            });
+                        });
+                        if state.missing_total > 0 {
+                            ui.label(
+                                RichText::new(tr(
+                                    "Missing > 0 means blank rows/cells or missing codes not marked by the missing value marker.",
+                                ))
+                                .size(11.5)
+                                .color(p.on_surface_variant),
+                            );
+                        }
+                        ui.add_space(8.0);
+                        ui.horizontal_wrapped(|ui| {
+                            field_label(ui, p, tr("Bulk change"));
+                            let labels: Vec<&str> =
+                                ScaleType::ALL.iter().map(|kind| kind.label()).collect();
+                            let selected = ScaleType::ALL
+                                .iter()
+                                .position(|kind| *kind == state.bulk_scale_type)
+                                .unwrap_or(0);
+                            if let Some(index) =
+                                widgets::dropdown(ui, p, &labels, selected, 118.0, false)
+                            {
+                                state.bulk_scale_type = ScaleType::ALL[index];
+                            }
+                            ui.label(RichText::new(tr("Min")).size(12.0));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut state.bulk_min)
+                                    .desired_width(48.0)
+                                    .hint_text("1"),
+                            );
+                            ui.label(RichText::new(tr("Max")).size(12.0));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut state.bulk_max)
+                                    .desired_width(48.0)
+                                    .hint_text("5"),
+                            );
+                            let bulk_response = tonal_button(ui, p, tr("Apply to all"));
+                            draw_focus_ring(ui, p, &bulk_response, focus == 5);
+                            if bulk_response.clicked() || (enter && focus == 5) {
+                                state.apply_bulk_change();
+                            }
+                        });
+                        ui.add_space(6.0);
+                        ScrollArea::vertical()
+                            .id_salt("data_setup_columns")
+                            .max_height(230.0)
+                            .show(ui, |ui| {
+                                egui::Grid::new("data_setup_table")
+                                    .striped(true)
+                                    .spacing([12.0, 5.0])
+                                    .show(ui, |ui| {
+                                        ui.label(
+                                            RichText::new(tr("Include"))
+                                                .size(11.0)
+                                                .strong()
+                                                .color(p.on_surface_variant),
+                                        );
+                                        ui.label(
+                                            RichText::new(tr("Name"))
+                                                .size(11.0)
+                                                .strong()
+                                                .color(p.on_surface_variant),
+                                        );
+                                        ui.label(
+                                            RichText::new(tr("Missing"))
+                                                .size(11.0)
+                                                .strong()
+                                                .color(p.on_surface_variant),
+                                        );
+                                        ui.label(
+                                            RichText::new(tr("Scale"))
+                                                .size(11.0)
+                                                .strong()
+                                                .color(p.on_surface_variant),
+                                        );
+                                        ui.label(
+                                            RichText::new(tr("Min"))
+                                                .size(11.0)
+                                                .strong()
+                                                .color(p.on_surface_variant),
+                                        );
+                                        ui.label(
+                                            RichText::new(tr("Max"))
+                                                .size(11.0)
+                                                .strong()
+                                                .color(p.on_surface_variant),
+                                        );
+                                        ui.end_row();
+                                        for row in &mut state.columns {
+                                            let mut keep = row.include;
+                                            if ui
+                                                .checkbox(&mut keep, "")
+                                                .on_hover_text(tr("Include this indicator"))
+                                                .changed()
+                                            {
+                                                row.include = keep;
+                                                changed = true;
+                                            }
+                                            let name_response = ui.add_enabled(
+                                                keep,
+                                                egui::TextEdit::singleline(&mut row.name_draft)
+                                                    .desired_width(150.0),
+                                            );
+                                            if name_response.changed() {
+                                                changed = true;
+                                            }
+                                            ui.label(
+                                                RichText::new(row.missing.to_string())
+                                                    .monospace()
+                                                    .size(12.0)
+                                                    .color(if row.missing > 0 {
+                                                        p.error
+                                                    } else {
+                                                        p.on_surface
+                                                    }),
+                                            );
+                                            let labels: Vec<&str> = ScaleType::ALL
+                                                .iter()
+                                                .map(|kind| kind.label())
+                                                .collect();
+                                            let selected = ScaleType::ALL
+                                                .iter()
+                                                .position(|kind| *kind == row.scale_type)
+                                                .unwrap_or(0);
+                                            if let Some(index) = widgets::dropdown(
+                                                ui, p, &labels, selected, 118.0, false,
+                                            ) {
+                                                row.scale_type = ScaleType::ALL[index];
+                                            }
+                                            let min_response = ui.add_enabled(
+                                                keep,
+                                                egui::TextEdit::singleline(&mut row.scale_min)
+                                                    .desired_width(48.0),
+                                            );
+                                            if min_response.changed() {
+                                                changed = true;
+                                            }
+                                            let max_response = ui.add_enabled(
+                                                keep,
+                                                egui::TextEdit::singleline(&mut row.scale_max)
+                                                    .desired_width(48.0),
+                                            );
+                                            if max_response.changed() {
+                                                changed = true;
+                                            }
+                                            ui.end_row();
+                                        }
+                                    });
+                            });
+                        ui.add_space(8.0);
+                        if let Some(error) = &state.error {
+                            banner(ui, p, Tone::Error, error);
+                        }
+                        ui.add_space(10.0);
+                        ui.horizontal(|ui| {
+                            let cancel_response = outlined_button(ui, p, tr("Cancel"));
+                            draw_focus_ring(ui, p, &cancel_response, focus == 6);
+                            if cancel_response.clicked() || (enter && focus == 6) {
+                                close = true;
+                            }
+                            if state.cases > 0 && state.error.is_none() {
+                                let label = if state.for_current {
+                                    tr("Apply settings")
+                                } else {
+                                    tr("Import")
+                                };
+                                let apply_response = tonal_button(ui, p, label);
+                                draw_focus_ring(ui, p, &apply_response, focus == 7);
+                                if apply_response.clicked() || (enter && focus == 7) {
+                                    apply = true;
+                                }
+                            }
+                        });
+                    });
+            },
+        );
+        if changed {
+            match state.sync_preview() {
+                Ok(()) => state.error = None,
+                Err(error) => state.error = Some(error.to_string()),
+            }
+            state.refresh = false;
+        }
+        if backdrop || close {
+            close = true;
+        }
+        if close {
+            self.data_setup_focus = 1;
+            return;
+        }
+        self.data_setup_focus = focus;
+        if apply {
+            self.data_setup = Some(state);
+            self.apply_data_setup();
+        } else {
+            self.data_setup = Some(state);
+        }
+    }
+
     fn graph_dialog_window(&mut self, ctx: &egui::Context, p: &Palette) {
         let open = self.graph_dialog_open;
         let mut close = false;
@@ -3104,9 +7293,14 @@ impl SemberyApp {
                 if let Some(draft) = self.recovery_file.take() {
                     recovery::remove_snapshot(&draft);
                 }
-                self.load_project(path);
+                self.begin_project_load(
+                    path,
+                    ProjectLoadRequest {
+                        reload_status: true,
+                        ..ProjectLoadRequest::default()
+                    },
+                );
             }
-            self.status = Some((Tone::Info, tr("Reloaded project from disk.").into()));
         } else if open && cancel {
             self.save_conflict = None;
             self.status = Some((
@@ -3142,6 +7336,7 @@ impl SemberyApp {
         let mut open_config = false;
         let mut open_url: Option<String> = None;
         let open = self.prefs_open;
+        let (focus, enter) = modal_focus_nav(ctx, self.settings_focus, SETTINGS_FOCUS_ITEMS);
         let brand_icon = self.brand_icon.clone();
         let (_, backdrop) = widgets::animated_modal(
             ctx,
@@ -3188,17 +7383,18 @@ impl SemberyApp {
                                         .color(p.on_surface_variant),
                                 );
                                 ui.add_space(14.0);
-                                for category in SettingsCategory::ALL {
-                                    if widgets::nav_item(
+                                for (position, category) in SettingsCategory::ALL.iter().enumerate() {
+                                    let item_focus = 1 + position;
+                                    let response = widgets::nav_item(
                                         ui,
                                         p,
                                         category.icon(),
                                         category.label(),
-                                        self.settings_category == category,
-                                    )
-                                    .clicked()
-                                    {
-                                        category_clicked = Some(category);
+                                        self.settings_category == *category,
+                                    );
+                                    draw_focus_ring(ui, p, &response, focus == item_focus);
+                                    if response.clicked() || (enter && focus == item_focus) {
+                                        category_clicked = Some(*category);
                                     }
                                 }
                                 ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
@@ -3249,9 +7445,10 @@ impl SemberyApp {
                                             .color(p.on_surface),
                                     );
                                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                        if icon_button(ui, p, Icon::Close, tr("Close settings"))
-                                            .clicked()
-                                        {
+                                        let response =
+                                            icon_button(ui, p, Icon::Close, tr("Close settings"));
+                                        draw_focus_ring(ui, p, &response, focus == 0);
+                                        if response.clicked() || (enter && focus == 0) {
                                             close_clicked = true;
                                         }
                                     });
@@ -3790,7 +7987,20 @@ impl SemberyApp {
                                                     tr("Keyboard shortcuts"),
                                                     tr("Press F1 anywhere to open this reference as a dialog."),
                                                 );
-                                                shortcut_reference(ui, p);
+                                                let mut overrides = self.prefs.shortcut_overrides.clone();
+                                                let mut keyboard_focus = 0usize;
+                                                if shortcut_override_editor(
+                                                    ui,
+                                                    p,
+                                                    &mut overrides,
+                                                    &mut keyboard_focus,
+                                                    false,
+                                                ) {
+                                                    self.prefs.shortcut_overrides = overrides.clone();
+                                                    changed = true;
+                                                }
+                                                ui.add_space(10.0);
+                                                shortcut_reference(ui, p, &overrides);
                                             }
                                             SettingsCategory::About => {
                                                 ui.horizontal(|ui| {
@@ -4172,7 +8382,8 @@ impl SemberyApp {
                                     } else {
                                         outlined_button(ui, p, reset_label)
                                     };
-                                    if reset_response.clicked() {
+                                    draw_focus_ring(ui, p, &reset_response, focus == 9);
+                                    if reset_response.clicked() || (enter && focus == 9) {
                                         if self.reset_confirm {
                                             reset_all = true;
                                         } else {
@@ -4187,7 +8398,10 @@ impl SemberyApp {
                                         );
                                     }
                                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                        if primary_button_icon(ui, p, Icon::Check, tr("Done")).clicked() {
+                                        let done_response =
+                                            primary_button_icon(ui, p, Icon::Check, tr("Done"));
+                                        draw_focus_ring(ui, p, &done_response, focus == 10);
+                                        if done_response.clicked() || (enter && focus == 10) {
                                             close_clicked = true;
                                         }
                                     });
@@ -4202,6 +8416,9 @@ impl SemberyApp {
         }
         if close_clicked || (open && backdrop) {
             self.prefs_open = false;
+            self.settings_focus = 1;
+        } else {
+            self.settings_focus = focus;
         }
         if arm_reset {
             self.reset_confirm = true;
@@ -4292,6 +8509,127 @@ impl SemberyApp {
                 }
             }
         }
+    }
+
+    /// Saves the current source column as a persistent named data group set.
+    pub(crate) fn save_named_group_from_source(&mut self) -> bool {
+        let collected = {
+            let Some(dataset) = self.dataset.as_ref() else {
+                return false;
+            };
+            let Some(column) = dataset.column_index(&self.data_group_source) else {
+                self.status = Some((
+                    Tone::Error,
+                    "Choose a group column before saving a named group set.".into(),
+                ));
+                return false;
+            };
+            let labels: Vec<f64> = dataset.rows.iter().map(|row| row[column]).collect();
+            (labels, dataset.n_obs())
+        };
+        let (labels, n_obs) = collected;
+        let name = self.named_group_name.trim().to_string();
+        let saved = self
+            .project
+            .as_mut()
+            .is_some_and(|project| project.save_named_group(&name, labels));
+        if !saved {
+            self.status = Some((
+                Tone::Error,
+                "Named group sets need a name and at least two distinct group values.".into(),
+            ));
+            return false;
+        }
+        self.mark_dirty();
+        self.status = Some((
+            Tone::Success,
+            format!("Saved named group set {name} ({n_obs} cases)."),
+        ));
+        true
+    }
+
+    /// Applies a saved named group set by materialising it as dataset group
+    /// column `group:<name>` and selecting it for MGA/MICOM/CB-SEM MGA.
+    pub(crate) fn apply_named_group(&mut self, name: &str) -> bool {
+        let name = name.trim().to_string();
+        let applied = {
+            let Some(project) = self.project.as_ref() else {
+                return false;
+            };
+            let Some(dataset) = self.dataset.as_mut() else {
+                return false;
+            };
+            let labels = project.named_group_labels(&name).map(|l| l.to_vec());
+            match (project.apply_named_group(dataset, &name), labels) {
+                (Some(column), Some(labels)) => Some((column, labels)),
+                _ => None,
+            }
+        };
+        let Some((column, labels)) = applied else {
+            self.status = Some((
+                Tone::Error,
+                format!("Named group set {name} does not match the loaded dataset."),
+            ));
+            return false;
+        };
+        self.invalidate_data_caches();
+        let mut distinct: Vec<f64> = Vec::new();
+        for value in &labels {
+            if !distinct
+                .iter()
+                .any(|existing| (existing - value).abs() < 1e-9)
+            {
+                distinct.push(*value);
+            }
+        }
+        distinct.sort_by(|a, b| a.total_cmp(b));
+        self.data_group_source = column.clone();
+        self.form.group_column = column.clone();
+        if let Some(first) = distinct.first() {
+            self.form.group_a = trim_number(*first);
+        }
+        if let Some(second) = distinct.get(1) {
+            self.form.group_b = trim_number(*second);
+        }
+        self.status = Some((
+            Tone::Success,
+            format!(
+                "Applied named group set {name} as column {column} (A={}, B={}).",
+                self.form.group_a, self.form.group_b
+            ),
+        ));
+        true
+    }
+
+    /// Deletes a named group set and removes its materialised group column.
+    pub(crate) fn delete_named_group(&mut self, name: &str) -> bool {
+        let name = name.trim().to_string();
+        let removed = self
+            .project
+            .as_mut()
+            .is_some_and(|project| project.delete_named_group(&name));
+        if !removed {
+            return false;
+        }
+        let column_name = format!("group:{name}");
+        if let Some(dataset) = self.dataset.as_mut() {
+            if let Some(column) = dataset.column_index(&column_name) {
+                dataset.columns.remove(column);
+                for row in dataset.rows.iter_mut() {
+                    row.remove(column);
+                }
+            }
+        }
+        if self.form.group_column == column_name {
+            self.form.group_column.clear();
+        }
+        if self.data_group_source == column_name {
+            self.data_group_source.clear();
+        }
+        self.invalidate_data_caches();
+        self.mark_dirty();
+        self.status = Some((Tone::Info, format!("Deleted named group set {name}.")));
+        true
     }
 
     pub(crate) fn generate_data_groups(&mut self) {
@@ -4399,6 +8737,9 @@ impl SemberyApp {
     pub(crate) fn shortcuts_window(&mut self, ctx: &egui::Context, p: &Palette) {
         let open = self.shortcuts_open;
         let mut close = false;
+        let mut overrides = self.prefs.shortcut_overrides.clone();
+        let mut overrides_changed = false;
+        let (mut focus, enter) = modal_focus_nav(ctx, self.shortcuts_focus, SHORTCUTS_FOCUS_ITEMS);
         let (_, backdrop) = widgets::animated_modal(
             ctx,
             Id::unique("shortcuts_modal"),
@@ -4419,7 +8760,9 @@ impl SemberyApp {
                                     .color(p.on_surface),
                             );
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if icon_button(ui, p, Icon::Close, tr("Close")).clicked() {
+                                let response = icon_button(ui, p, Icon::Close, tr("Close"));
+                                draw_focus_ring(ui, p, &response, focus == 0);
+                                if response.clicked() || (enter && focus == 0) {
                                     close = true;
                                 }
                             });
@@ -4436,11 +8779,36 @@ impl SemberyApp {
                             .id_salt("shortcuts_scroll")
                             .max_height(430.0)
                             .show(ui, |ui| {
-                                shortcut_reference(ui, p);
+                                ui.label(
+                                    RichText::new(tr("Modify shortcuts"))
+                                        .size(11.5)
+                                        .strong()
+                                        .color(p.primary),
+                                );
+                                if shortcut_override_editor(
+                                    ui,
+                                    p,
+                                    &mut overrides,
+                                    &mut focus,
+                                    enter,
+                                ) {
+                                    overrides_changed = true;
+                                }
+                                ui.add_space(10.0);
+                                shortcut_reference(ui, p, &overrides);
                             });
                         ui.add_space(10.0);
                         ui.horizontal(|ui| {
-                            if outlined_button(ui, p, tr("Close")).clicked() {
+                            let footer_close = outlined_button(ui, p, tr("Close"));
+                            draw_focus_ring(
+                                ui,
+                                p,
+                                &footer_close,
+                                focus == SHORTCUTS_FOCUS_ITEMS - 1,
+                            );
+                            if footer_close.clicked()
+                                || (enter && focus == SHORTCUTS_FOCUS_ITEMS - 1)
+                            {
                                 close = true;
                             }
                             ui.label(
@@ -4452,8 +8820,15 @@ impl SemberyApp {
                     });
             },
         );
+        if overrides_changed {
+            self.prefs.shortcut_overrides = overrides;
+            self.prefs.save();
+        }
         if open && (backdrop || close) {
             self.shortcuts_open = false;
+            self.shortcuts_focus = 1;
+        } else if open {
+            self.shortcuts_focus = focus;
         }
     }
 
@@ -4709,82 +9084,65 @@ impl SemberyApp {
         }
         if let Some(index) = recover_index {
             if let Some(entry) = self.recovery_entries.get(index).cloned() {
-                self.recover_entry(entry);
+                self.begin_recovery_load(entry);
             }
         }
     }
 
-    fn recover_entry(&mut self, entry: recovery::RecoveryEntry) {
-        match entry.snapshot.load_project_dataset() {
-            Ok((project, dataset)) => {
-                recovery::remove_snapshot(&entry.path);
-                self.recovery_entries.retain(|item| item.path != entry.path);
-                if self.recovery_entries.is_empty() {
-                    self.recovery_open = false;
-                }
-                let source_path = entry.snapshot.source_path.as_deref().map(PathBuf::from);
-                let dir = entry
-                    .snapshot
-                    .project_dir
-                    .as_deref()
-                    .map(PathBuf::from)
-                    .or_else(|| {
-                        source_path
-                            .as_deref()
-                            .and_then(Path::parent)
-                            .map(Path::to_path_buf)
-                    });
-                self.clear_document_state();
-                self.results = dir
-                    .as_ref()
-                    .map(|dir| load_results(dir))
-                    .unwrap_or_default();
-                self.pls_result = dir.as_ref().and_then(|dir| load_pls_result(dir));
-                self.results_file = if self.results.contains_key("results.json") {
-                    "results.json".to_string()
-                } else {
-                    self.results.keys().next().cloned().unwrap_or_default()
-                };
-                self.project_path_input = source_path
-                    .as_ref()
-                    .map(|path| path.display().to_string())
-                    .unwrap_or_default();
-                self.loaded_stamp = source_path.as_deref().and_then(file_stamp);
-                self.project_file = source_path;
-                self.project_dir = dir;
-                self.project = Some(project);
-                self.dataset = Some(dataset);
-                self.dirty = true;
-                self.dirty_since = Some(Instant::now());
-                self.last_autosave = Some(Instant::now());
-                self.invalidate_data_caches();
-                self.init_form_defaults();
-                if let Some(path) = self.project_file.clone() {
-                    self.remember_recent(&path);
-                }
-                let name = self
-                    .project
-                    .as_ref()
-                    .map(|project| project.name.clone())
-                    .unwrap_or_default();
-                self.status = Some((
-                    Tone::Success,
-                    format!(
-                        "Recovered recovery draft for {name}. Review it and Save to update the project file."
-                    ),
-                ));
-            }
-            Err(error) => {
-                diagnostics::log(
-                    "file",
-                    &format!("failed to recover draft {}: {error}", entry.path.display()),
-                );
-                self.status = Some((
-                    Tone::Error,
-                    format!("Could not recover that draft: {error}"),
-                ));
-            }
+    fn begin_recovery_load(&mut self, entry: recovery::RecoveryEntry) {
+        if let Some(previous) = self.recovery_load.take() {
+            previous.cancel.store(true, Ordering::SeqCst);
         }
+        self.recovery_load = Some(spawn_recovery_load(entry, Arc::new(AtomicBool::new(false))));
+    }
+
+    fn apply_recovered_entry(&mut self, bundle: LoadedRecoveryBundle) {
+        let LoadedRecoveryBundle {
+            entry,
+            project,
+            dataset,
+            results,
+            pls_result,
+        } = bundle;
+        recovery::remove_snapshot(&entry.path);
+        self.recovery_entries.retain(|item| item.path != entry.path);
+        if self.recovery_entries.is_empty() {
+            self.recovery_open = false;
+        }
+        let source_path = entry.snapshot.source_path.as_deref().map(PathBuf::from);
+        let dir = recovery_snapshot_dir(&entry.snapshot);
+        let name = project.name.clone();
+        self.clear_document_state();
+        self.results = results;
+        self.pls_result = pls_result;
+        self.results_file = if self.results.contains_key("results.json") {
+            "results.json".to_string()
+        } else {
+            self.results.keys().next().cloned().unwrap_or_default()
+        };
+        self.project_path_input = source_path
+            .as_ref()
+            .map(|path| path.display().to_string())
+            .unwrap_or_default();
+        self.loaded_stamp = source_path.as_deref().and_then(file_stamp);
+        self.project_file = source_path;
+        self.project_dir = dir;
+        self.project = Some(project);
+        self.dataset = Some(dataset);
+        self.dirty = true;
+        self.dirty_since = Some(Instant::now());
+        self.last_autosave = Some(Instant::now());
+        self.invalidate_data_caches();
+        self.init_form_defaults();
+        if let Some(path) = self.project_file.clone() {
+            self.remember_recent(&path);
+        }
+        self.status = Some((
+            Tone::Success,
+            format!(
+                "Recovered recovery draft for {name}. Review it and Save to update the project file."
+            ),
+        ));
     }
 
     fn view_subtitle(&self) -> String {
@@ -5001,6 +9359,10 @@ impl SemberyApp {
         let subtitle = self.view_subtitle();
         let ready = self.is_ready();
         let mut run_clicked = false;
+        let mut bootstrap_clicked = false;
+        let mut ipma_clicked = false;
+        let mut predict_clicked = false;
+        let mut all_analyses_clicked = false;
         let mut save_clicked = false;
         let mut save_as_clicked = false;
         let mut open_clicked = false;
@@ -5008,6 +9370,7 @@ impl SemberyApp {
         let mut recent_clicked: Option<String> = None;
         let mut help_clicked = false;
         let mut update_clicked = false;
+        let mut workspace_clicked = false;
         let recent_projects = self.recent.clone();
         let has_project = self.project.is_some();
         let update_chip = match &self.last_update_seen {
@@ -5030,14 +9393,44 @@ impl SemberyApp {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 if ready {
-                    if primary_button_icon(ui, p, Icon::Play, tr("Run PLS"))
-                        .on_hover_text(tr("Run the PLS-SEM algorithm (Ctrl+Enter)"))
-                        .clicked()
-                    {
-                        run_clicked = true;
-                    }
+                    let calc = primary_button_icon(ui, p, Icon::Play, tr("Calculate"))
+                        .on_hover_text(tr(
+                            "Calculate: PLS-SEM algorithm or Bootstrapping (Ctrl+Enter)",
+                        ));
+                    let _ = egui::Popup::from_toggle_button_response(&calc)
+                        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+                        .width(250.0)
+                        .gap(6.0)
+                        .frame(widgets::popup_frame(p))
+                        .show(|ui| {
+                            ui.set_min_width(234.0);
+                            if ui.button(tr("PLS-SEM algorithm")).clicked() {
+                                run_clicked = true;
+                                ui.close();
+                            }
+                            if ui.button(tr("Bootstrapping")).clicked() {
+                                bootstrap_clicked = true;
+                                ui.close();
+                            }
+                            if ui
+                                .button(tr("Importance-performance map analysis (IPMA)"))
+                                .clicked()
+                            {
+                                ipma_clicked = true;
+                                ui.close();
+                            }
+                            if ui.button(tr("PLSpredict / CVPAT")).clicked() {
+                                predict_clicked = true;
+                                ui.close();
+                            }
+                            ui.separator();
+                            if ui.button(tr("All analyses...")).clicked() {
+                                all_analyses_clicked = true;
+                                ui.close();
+                            }
+                        });
                 } else {
-                    let _ = widgets::disabled_button(ui, p, tr("Run PLS"));
+                    let _ = widgets::disabled_button(ui, p, tr("Calculate"));
                 }
                 if ready {
                     if icon_button(
@@ -5083,6 +9476,10 @@ impl SemberyApp {
                         ui.separator();
                         if ui.button(tr("Open project…")).clicked() {
                             open_clicked = true;
+                            ui.close();
+                        }
+                        if ui.button(tr("Workspace folder...")).clicked() {
+                            workspace_clicked = true;
                             ui.close();
                         }
                         ui.menu_button(tr("Recent projects"), |ui| {
@@ -5144,6 +9541,22 @@ impl SemberyApp {
         if run_clicked {
             self.run_pls();
         }
+        if bootstrap_clicked {
+            self.run_bootstrap();
+        }
+        if ipma_clicked {
+            let mut form = self.form.clone();
+            form.kind = AnalysisKind::Ipma;
+            self.open_calculation_dialog(form);
+        }
+        if predict_clicked {
+            let mut form = self.form.clone();
+            form.kind = AnalysisKind::Predict;
+            self.open_calculation_dialog(form);
+        }
+        if all_analyses_clicked {
+            self.view = View::Analysis;
+        }
         if save_clicked {
             self.save_project(false);
         }
@@ -5152,6 +9565,14 @@ impl SemberyApp {
         }
         if open_clicked {
             self.open_dialog();
+        }
+        if workspace_clicked {
+            if self.prefs.workspace_folder.is_none() {
+                self.choose_workspace_folder();
+            }
+            if self.prefs.workspace_folder.is_some() {
+                self.open_workspace_browser();
+            }
         }
         if let Some(path) = recent_clicked {
             self.request_open_project(PathBuf::from(path));
@@ -5180,6 +9601,9 @@ impl SemberyApp {
             ui.add_space(20.0);
             let mut open_clicked = false;
             let mut import_clicked = false;
+            let mut workspace_clicked = false;
+            let mut paste_clicked = false;
+            let mut new_project_clicked = false;
             let recent = self.recent.clone();
             let mut open_recent: Option<String> = None;
             let mut remove_recent: Option<String> = None;
@@ -5214,13 +9638,24 @@ impl SemberyApp {
                     ui.add_space(10.0);
                     ui.horizontal_wrapped(|ui| {
                         open_clicked = primary_button_icon(ui, p, Icon::Open, tr("Open project")).clicked();
+                        new_project_clicked = outlined_button(ui, p, tr("New project")).clicked();
                         import_clicked = outlined_button(ui, p, tr("Import data file")).clicked();
+                        workspace_clicked = outlined_button(ui, p, tr("Workspace...")).clicked();
+                        paste_clicked = outlined_button(ui, p, tr("Paste data")).clicked();
                     });
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new(tr("Tip: drop a project.json or data file (CSV, Excel, SPSS) anywhere in this window. Ctrl+O opens a project."))
                             .size(12.0)
                             .color(p.on_surface_variant),
+                    );
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(tr(
+                            "Workflow: 1) Import data  2) In Model, select indicators and create a construct  3) Connect constructs  4) Calculate (PLS-SEM algorithm)  5) Review Results and export a Report.",
+                        ))
+                        .size(12.0)
+                        .color(p.on_surface_variant),
                     );
                     if !recent.is_empty() {
                         ui.add_space(12.0);
@@ -5291,8 +9726,25 @@ impl SemberyApp {
             if open_clicked {
                 self.open_dialog();
             }
+            if new_project_clicked {
+                self.new_project_dialog = Some(NameDialogDraft {
+                    name: String::new(),
+                    error: None,
+                });
+            }
             if import_clicked {
                 self.import_data_dialog();
+            }
+            if paste_clicked {
+                self.paste_data_from_clipboard();
+            }
+            if workspace_clicked {
+                if self.prefs.workspace_folder.is_none() {
+                    self.choose_workspace_folder();
+                }
+                if self.prefs.workspace_folder.is_some() {
+                    self.open_workspace_browser();
+                }
             }
             if let Some(path) = remove_recent {
                 self.recent.retain(|item| item != &path);
@@ -5376,6 +9828,11 @@ impl SemberyApp {
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
+                    if self.dataset.is_none()
+                        && tonal_button_icon(ui, p, Icon::Data, tr("Import data file")).clicked()
+                    {
+                        import_clicked = true;
+                    }
                     if tonal_button_icon(ui, p, Icon::Chart, tr("Open analysis launcher")).clicked() {
                         launcher_clicked = true;
                     }
@@ -5796,16 +10253,376 @@ impl SemberyApp {
                 self.data_group_source = columns.first().cloned().unwrap_or_default();
             }
         }
-        let strategy = self.project.as_ref().map(|project| {
-            match format!("{:?}", project.missing_strategy).as_str() {
-                "MeanReplacement" => "Mean replacement".to_string(),
-                "CasewiseDeletion" => "Casewise deletion".to_string(),
-                other => other.to_string(),
-            }
+        let strategy = self
+            .project
+            .as_ref()
+            .map(|project| project.missing_strategy.label().to_string());
+        let construct_count = self
+            .project
+            .as_ref()
+            .map(|project| project.model.constructs.len())
+            .unwrap_or(0);
+        let has_pls_result = self.results.contains_key("results.json");
+        let mut goto_model = false;
+        let mut goto_analysis = false;
+        let mut goto_results = false;
+        widgets::card(p).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(tr("Workflow"))
+                        .size(12.0)
+                        .strong()
+                        .color(p.on_surface_variant),
+                );
+                widgets::badge(ui, p, tr("1 Import data"), Tone::Success);
+                if widgets::chip(
+                    ui,
+                    p,
+                    tr("2 Build model"),
+                    construct_count > 0,
+                )
+                .on_hover_text(tr("Open the Model editor to create constructs and indicators"))
+                .clicked()
+                {
+                    goto_model = true;
+                }
+                if widgets::chip(
+                    ui,
+                    p,
+                    tr("3 Calculate"),
+                    has_pls_result,
+                )
+                .on_hover_text(tr("Open Calculate to run the PLS-SEM algorithm or Bootstrapping"))
+                .clicked()
+                {
+                    if construct_count > 0 {
+                        goto_analysis = true;
+                    } else {
+                        goto_model = true;
+                    }
+                }
+                if widgets::chip(
+                    ui,
+                    p,
+                    tr("4 Review results"),
+                    has_pls_result,
+                )
+                .clicked()
+                {
+                    goto_results = true;
+                }
+                if construct_count == 0 {
+                    ui.label(
+                        RichText::new(tr(
+                            "Next: open Model, select indicators on the left, create a construct, then Calculate.",
+                        ))
+                        .size(12.0)
+                        .color(p.on_surface_variant),
+                    );
+                }
+            });
         });
+        ui.add_space(6.0);
+        let preview = self.project.as_ref().and_then(|project| {
+            let dir = self.project_dir.as_ref()?;
+            let data_path = project.data_path(&dir.join("project.json"));
+            let path = if data_path.exists() {
+                data_path
+            } else {
+                PathBuf::from(&project.data)
+            };
+            preview_data_with_options(&path, &project.import_options()).ok()
+        });
+        let missing_counts = self
+            .project
+            .as_ref()
+            .map(|project| source_missing_counts(project, &dataset, preview.as_ref()))
+            .unwrap_or_default();
+        let missing_total: usize = missing_counts.iter().sum();
+        let current_tab = self.data_tab;
+        let mut tab_clicked: Option<DataTab> = None;
+        let mut back_clicked = false;
+        let mut data_setup_clicked = false;
+        widgets::card(p).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                if outlined_button(ui, p, tr("Back")).clicked() {
+                    back_clicked = true;
+                }
+                ui.label(
+                    RichText::new(format!(
+                        "Indicators {}   ·   Samples {}   ·   Missing values {}",
+                        dataset.n_vars(),
+                        n,
+                        missing_total
+                    ))
+                    .size(12.5)
+                    .strong()
+                    .color(p.on_surface),
+                );
+                ui.add_space(8.0);
+                for (tab, label) in [
+                    (DataTab::Indicators, tr("Indicators")),
+                    (DataTab::Correlations, tr("Correlations")),
+                    (DataTab::DataGroups, tr("Data groups")),
+                    (DataTab::RawData, tr("Raw data")),
+                ] {
+                    if widgets::chip(ui, p, label, current_tab == tab).clicked() {
+                        tab_clicked = Some(tab);
+                    }
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if outlined_button(ui, p, tr("Setup")).clicked() {
+                        data_setup_clicked = true;
+                    }
+                });
+            });
+        });
+        if let Some(tab) = tab_clicked {
+            self.data_tab = tab;
+        }
+        if back_clicked {
+            self.dataset = Some(dataset);
+            self.view = View::Overview;
+            return;
+        }
+        if data_setup_clicked {
+            self.dataset = Some(dataset);
+            self.open_current_data_setup();
+            return;
+        }
+        if self.data_tab != DataTab::RawData {
+            let mut copied_status: Option<String> = None;
+            let mut group_use_clicked = false;
+            let mut group_generate_clicked = false;
+            let mut group_clear_clicked = false;
+            let mut named_group_save_clicked = false;
+            let mut named_group_apply: Option<String> = None;
+            let mut named_group_delete: Option<String> = None;
+            widgets::card(p).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                match self.data_tab {
+                    DataTab::Indicators => {
+                        if let Some(project) = self.project.as_ref() {
+                            let (headers, rows) =
+                                indicator_statistics_table(&dataset, project, Some(&missing_counts));
+                            ui.label(
+                                RichText::new(tr(
+                                    "Scale min/max come from data setup · Observed min/max and SD screen the data (SD below ~0.5 signals trouble on a 1–5 scale).",
+                                ))
+                                .size(11.5)
+                                .color(p.on_surface_variant),
+                            );
+                            ui.add_space(4.0);
+                            copied_status = widgets::render_table_tones(
+                                ui,
+                                p,
+                                "data_indicators",
+                                &headers,
+                                &rows,
+                                500,
+                                None,
+                            );
+                        }
+                    }
+                    DataTab::Correlations => {
+                        let (headers, rows) = correlation_table(&dataset);
+                        ui.label(
+                            RichText::new(tr(
+                                "Pearson correlations between indicators (pairwise-complete observations).",
+                            ))
+                            .size(11.5)
+                            .color(p.on_surface_variant),
+                        );
+                        ui.add_space(4.0);
+                        copied_status = widgets::render_table_tones(
+                            ui,
+                            p,
+                            "data_correlations",
+                            &headers,
+                            &rows,
+                            500,
+                            None,
+                        );
+                    }
+                    DataTab::DataGroups => {
+                        field_label(ui, p, tr("Group column"));
+                        ui.horizontal_wrapped(|ui| {
+                            for column in &columns {
+                                if widgets::chip(
+                                    ui,
+                                    p,
+                                    column,
+                                    self.data_group_source == *column,
+                                )
+                                .clicked()
+                                {
+                                    self.data_group_source = column.clone();
+                                }
+                            }
+                        });
+                        ui.add_space(6.0);
+                        ui.horizontal_wrapped(|ui| {
+                            if outlined_button(ui, p, tr("Use as group column")).clicked() {
+                                group_use_clicked = true;
+                            }
+                            ui.label(RichText::new(tr("Groups")).size(12.0));
+                            ui.add(
+                                egui::DragValue::new(&mut self.data_group_count)
+                                    .range(2..=6)
+                                    .speed(0.1),
+                            );
+                            if tonal_button(ui, p, tr("Generate groups")).clicked() {
+                                group_generate_clicked = true;
+                            }
+                            if self.generated_group_column.is_some()
+                                && outlined_button(ui, p, tr("Clear groups")).clicked()
+                            {
+                                group_clear_clicked = true;
+                            }
+                        });
+                        ui.add_space(6.0);
+                        if let Some(name) = &self.generated_group_column {
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} active · balanced groups column {name}",
+                                    tr("Generated groups")
+                                ))
+                                .size(12.0)
+                                .color(p.success),
+                            );
+                        }
+                        let active_group = self.form.group_column.clone();
+                        if active_group.is_empty() {
+                            ui.label(
+                                RichText::new(tr(
+                                    "No group column selected yet. Choose a column above or generate groups.",
+                                ))
+                                .size(12.0)
+                                .color(p.on_surface_variant),
+                            );
+                        } else {
+                            let counts = group_counts(&dataset, &active_group);
+                            let rows: Vec<Vec<String>> = counts
+                                .iter()
+                                .map(|(group, count)| vec![group.clone(), count.to_string()])
+                                .collect();
+                            let plain_headers = vec![
+                                tr("Group").to_string(),
+                                tr("Cases").to_string(),
+                            ];
+                            ui.label(
+                                RichText::new(format!(
+                                    "{}: {active_group}",
+                                    tr("Active group column")
+                                ))
+                                .size(12.0)
+                                .color(p.on_surface_variant),
+                            );
+                            ui.add_space(4.0);
+                            copied_status = widgets::render_table_tones(
+                                ui,
+                                p,
+                                "data_groups",
+                                &plain_headers,
+                                &rows,
+                                500,
+                                None,
+                            );
+                        }
+                        ui.add_space(8.0);
+                        ui.separator();
+                        ui.add_space(4.0);
+                        field_label(ui, p, tr("Named data group sets"));
+                        ui.horizontal_wrapped(|ui| {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.named_group_name)
+                                    .desired_width(170.0)
+                                    .hint_text(tr("Group set name")),
+                            );
+                            if tonal_button(ui, p, tr("Save named group")).clicked() {
+                                named_group_save_clicked = true;
+                            }
+                            let source = if self.data_group_source.is_empty() {
+                                tr("choose a group column above")
+                            } else {
+                                self.data_group_source.as_str()
+                            };
+                            ui.label(
+                                RichText::new(format!("{}: {source}", tr("Source column")))
+                                    .size(11.5)
+                                    .color(p.on_surface_variant),
+                            );
+                        });
+                        let saved_groups: Vec<(String, usize)> = self
+                            .project
+                            .as_ref()
+                            .map(|project| {
+                                project
+                                    .named_groups
+                                    .iter()
+                                    .map(|(name, labels)| (name.clone(), labels.len()))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        if saved_groups.is_empty() {
+                            ui.label(
+                                RichText::new(tr(
+                                    "No named group sets saved yet. Saved sets persist in project.json and can be applied as group columns for MGA, MICOM and CB-SEM MGA.",
+                                ))
+                                .size(11.5)
+                                .color(p.on_surface_variant),
+                            );
+                        } else {
+                            for (name, cases) in &saved_groups {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(
+                                        RichText::new(format!("{name} · {cases}"))
+                                            .size(12.0)
+                                            .color(p.on_surface),
+                                    );
+                                    if outlined_button(ui, p, tr("Apply")).clicked() {
+                                        named_group_apply = Some(name.clone());
+                                    }
+                                    if outlined_button(ui, p, tr("Delete")).clicked() {
+                                        named_group_delete = Some(name.clone());
+                                    }
+                                });
+                            }
+                        }
+                    }
+                    DataTab::RawData => {}
+                }
+            });
+            self.dataset = Some(dataset);
+            if let Some(copied) = copied_status {
+                self.status = Some((Tone::Success, format!("Copied {copied} to clipboard.")));
+            }
+            if group_use_clicked {
+                self.use_group_source();
+            }
+            if group_generate_clicked {
+                self.generate_data_groups();
+            }
+            if group_clear_clicked {
+                self.clear_data_groups();
+            }
+            if named_group_save_clicked {
+                self.save_named_group_from_source();
+            }
+            if let Some(name) = named_group_apply {
+                self.apply_named_group(&name);
+            }
+            if let Some(name) = named_group_delete {
+                self.delete_named_group(&name);
+            }
+            return;
+        }
         let mut import_clicked = false;
         let mut export_clicked = false;
         let mut reset_view = false;
+        let mut paste_data_clicked = false;
         let mut use_group = false;
         let mut generate_groups = false;
         let mut clear_groups = false;
@@ -6066,6 +10883,14 @@ impl SemberyApp {
                                 reset_view = true;
                                 ui.close();
                             }
+                            if ui.button(tr("Data setup...")).clicked() {
+                                data_setup_clicked = true;
+                                ui.close();
+                            }
+                            if ui.button(tr("Paste data from clipboard...")).clicked() {
+                                paste_data_clicked = true;
+                                ui.close();
+                            }
                             if let Some(strategy) = &strategy {
                                 ui.separator();
                                 ui.label(
@@ -6125,20 +10950,11 @@ impl SemberyApp {
                 .map(|&row| dataset.rows[row][column])
                 .collect();
             if !values.is_empty() {
-                let count = values.len();
-                let sum: f64 = values.iter().sum();
-                let mean = sum / count as f64;
-                let min = values.iter().copied().fold(f64::INFINITY, f64::min);
-                let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new(format!(
-                            "{} · {}: n={count} · mean {mean:.3} · min {min:.3} · max {max:.3} · sum {sum:.3}",
-                            tr("Column summary"),
-                            self.data_summary_column
-                        ))
-                        .size(12.0)
-                        .color(p.on_surface_variant),
+                        RichText::new(column_summary_text(&self.data_summary_column, &values))
+                            .size(12.0)
+                            .color(p.on_surface_variant),
                     );
                     if icon_button(ui, p, Icon::Close, tr("Clear column summary")).clicked() {
                         self.data_summary_column.clear();
@@ -6777,6 +11593,25 @@ impl SemberyApp {
         }
         // Hand the dataset back before actions that call &mut self helpers.
         self.dataset = Some(dataset);
+        if data_setup_clicked {
+            self.open_current_data_setup();
+        }
+        if paste_data_clicked {
+            self.paste_data_from_clipboard();
+            return;
+        }
+        if goto_model {
+            self.view = View::Model;
+            return;
+        }
+        if goto_analysis {
+            self.view = View::Analysis;
+            return;
+        }
+        if goto_results {
+            self.view = View::Results;
+            return;
+        }
         if use_group {
             self.use_group_source();
         }
@@ -6852,7 +11687,7 @@ impl SemberyApp {
                         ui.separator();
                         if result_files.is_empty() {
                             ui.label(
-                                RichText::new(tr("No saved analyses yet. Run PLS or any analysis first."))
+                                RichText::new(tr("No saved analyses yet. Run Calculate or any analysis first."))
                                     .size(12.0)
                                     .color(p.on_surface_variant),
                             );
@@ -6945,15 +11780,14 @@ impl SemberyApp {
                         ui.set_width(ui.available_width());
                         ui.label(
                             RichText::new(tr(
-                                "No report sections yet. Run PLS or any analysis first.",
+                                "No report sections yet. Run Calculate or any analysis first.",
                             ))
                             .size(13.0)
                             .color(p.on_surface_variant),
                         );
                     });
                 }
-                const PREVIEW_SECTIONS: usize = 5;
-                for (index, section) in sections.iter().take(PREVIEW_SECTIONS).enumerate() {
+                for (index, section) in sections.iter().enumerate() {
                     widgets::card(p).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.label(
@@ -6966,29 +11800,23 @@ impl SemberyApp {
                             ui.label(RichText::new(note).size(12.5).color(p.on_surface_variant));
                         }
                         ui.add_space(4.0);
-                        if let Some(text) = render_table(
+                        if let Some(text) = widgets::render_table_tones(
                             ui,
                             p,
                             &format!("report_table_{index}"),
                             &section.headers,
                             &section.rows,
-                            if index == 0 { 10 } else { 6 },
+                            200,
+                            if section.tones.is_empty() {
+                                None
+                            } else {
+                                Some(&section.tones)
+                            },
                         ) {
                             copied = Some(text);
                         }
                     });
                     ui.add_space(12.0);
-                }
-                if sections.len() > PREVIEW_SECTIONS {
-                    ui.label(
-                        RichText::new(format!(
-                            "Showing {PREVIEW_SECTIONS} of {} sections · export the report to include every section.",
-                            sections.len()
-                        ))
-                        .size(12.0)
-                        .color(p.on_surface_variant),
-                    );
-                    ui.add_space(8.0);
                 }
             });
         if let (Some(format), Some(dir)) = (export, dir) {
@@ -7047,6 +11875,7 @@ impl SemberyApp {
             paste: bool,
             delete: bool,
             rename: bool,
+            edit_settings: bool,
             select_all: bool,
             zoom_in: bool,
             zoom_out: bool,
@@ -7062,7 +11891,25 @@ impl SemberyApp {
             arrow_right: bool,
             arrow_up: bool,
             arrow_down: bool,
+            fine_left: bool,
+            fine_right: bool,
+            fine_up: bool,
+            fine_down: bool,
+            next_construct: bool,
+            next_connection: bool,
+            invert_mode: bool,
+            invert_path: bool,
+            hide_indicators: bool,
+            show_indicators: bool,
+            align_top: bool,
+            align_bottom: bool,
+            align_left: bool,
+            align_right: bool,
+            tool_select: bool,
+            tool_connect: bool,
+            tool_delete: bool,
         }
+        let shortcut_overrides = self.prefs.shortcut_overrides.clone();
         let keys = ctx.input(|input| {
             let modifiers = input.modifiers;
             let ctrl = modifiers.ctrl || modifiers.command;
@@ -7093,7 +11940,7 @@ impl SemberyApp {
             } else {
                 None
             };
-            Keys {
+            let mut keys = Keys {
                 open: ctrl && pressed(egui::Key::O),
                 save: ctrl && !shift && pressed(egui::Key::S),
                 save_as: ctrl && shift && pressed(egui::Key::S),
@@ -7107,6 +11954,7 @@ impl SemberyApp {
                 paste: paste_event || (ctrl && pressed(egui::Key::V)),
                 delete: pressed(egui::Key::Delete) || pressed(egui::Key::Backspace),
                 rename: pressed(egui::Key::F2),
+                edit_settings: !typing && !ctrl && !modifiers.alt && pressed(egui::Key::Enter),
                 select_all: ctrl && pressed(egui::Key::A),
                 zoom_in: !ctrl && (pressed(egui::Key::Plus) || pressed(egui::Key::Equals)),
                 zoom_out: !ctrl && pressed(egui::Key::Minus),
@@ -7122,7 +11970,121 @@ impl SemberyApp {
                 arrow_right: !ctrl && pressed(egui::Key::ArrowRight),
                 arrow_up: !ctrl && pressed(egui::Key::ArrowUp),
                 arrow_down: !ctrl && pressed(egui::Key::ArrowDown),
+                fine_left: ctrl && pressed(egui::Key::ArrowLeft),
+                fine_right: ctrl && pressed(egui::Key::ArrowRight),
+                fine_up: ctrl && pressed(egui::Key::ArrowUp),
+                fine_down: ctrl && pressed(egui::Key::ArrowDown),
+                next_construct: !modifiers.alt && pressed(egui::Key::N),
+                next_connection: modifiers.alt && pressed(egui::Key::N),
+                invert_mode: modifiers.alt && pressed(egui::Key::Q),
+                invert_path: modifiers.alt && pressed(egui::Key::R),
+                hide_indicators: modifiers.alt && pressed(egui::Key::X),
+                show_indicators: modifiers.alt && pressed(egui::Key::C),
+                align_top: modifiers.alt && pressed(egui::Key::W),
+                align_bottom: modifiers.alt && pressed(egui::Key::S),
+                align_left: modifiers.alt && pressed(egui::Key::A),
+                align_right: modifiers.alt && pressed(egui::Key::D),
+                tool_select: modifiers.alt && !ctrl && pressed(egui::Key::Num1),
+                tool_connect: modifiers.alt && !ctrl && pressed(egui::Key::Num3),
+                tool_delete: modifiers.alt && !ctrl && pressed(egui::Key::Num7),
+            };
+            if let Some(combo) = shortcut_overrides.get("Save") {
+                keys.save = shortcut_matches(input, combo);
             }
+            if let Some(combo) = shortcut_overrides.get("Save as") {
+                keys.save_as = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Open project") {
+                keys.open = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Run calculation") {
+                keys.run = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Keyboard shortcuts") {
+                keys.help = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Cancel action or close dialog") {
+                keys.escape = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Undo") {
+                keys.undo = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Redo") {
+                keys.redo = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Rename") {
+                keys.rename = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Edit settings") {
+                keys.edit_settings = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Select all") {
+                keys.select_all = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Delete") {
+                keys.delete = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Duplicate") {
+                keys.duplicate = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Invert measurement model") {
+                keys.invert_mode = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Invert connection") {
+                keys.invert_path = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Select next construct") {
+                keys.next_construct = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Select next connection") {
+                keys.next_connection = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Hide indicators") {
+                keys.hide_indicators = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Show indicators") {
+                keys.show_indicators = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Align top") {
+                keys.align_top = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Align bottom") {
+                keys.align_bottom = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Align left") {
+                keys.align_left = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Align right") {
+                keys.align_right = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Select tool") {
+                keys.tool_select = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Connect tool") {
+                keys.tool_connect = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Delete tool") {
+                keys.tool_delete = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Zoom in") {
+                keys.zoom_in = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Zoom out") {
+                keys.zoom_out = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Zoom reset") {
+                keys.zoom_reset = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Fit canvas") {
+                keys.fit = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Toggle fullscreen") {
+                keys.fullscreen = shortcut_matches(input, combo);
+            }
+            if let Some(combo) = shortcut_overrides.get("Preferences") {
+                keys.preferences = shortcut_matches(input, combo);
+            }
+            keys
         });
         if keys.help {
             if !self.prefs_open
@@ -7146,6 +12108,10 @@ impl SemberyApp {
                     Tone::Info,
                     "Save cancelled. The file on disk was not changed.".into(),
                 ));
+            } else if self.data_setup.is_some() {
+                self.data_setup = None;
+            } else if self.workspace_open {
+                self.workspace_open = false;
             } else if self.graph_dialog_open {
                 self.graph_dialog_open = false;
             } else if self.prefs_open {
@@ -7164,6 +12130,21 @@ impl SemberyApp {
                     self.data_row_anchor = None;
                 }
             }
+            return;
+        }
+        if keys.edit_settings
+            && !typing
+            && self.view == View::Model
+            && !self.prefs_open
+            && !self.close_confirm_open
+            && !self.recovery_open
+            && self.data_setup.is_none()
+            && self.save_conflict.is_none()
+            && self.calc_dialog.is_none()
+            && self.latent_dialog.is_none()
+            && let Some(name) = self.selected_construct.clone()
+        {
+            self.open_latent_dialog(&name);
             return;
         }
         if keys.preferences && !self.close_confirm_open && self.save_conflict.is_none() {
@@ -7292,7 +12273,7 @@ impl SemberyApp {
             if keys.duplicate {
                 self.duplicate_selection();
             }
-            if keys.delete {
+            if keys.delete && self.selected_indicator.is_none() {
                 self.delete_selection();
             }
             if keys.rename {
@@ -7327,18 +12308,31 @@ impl SemberyApp {
             if keys.fit {
                 self.canvas_view.fit();
             }
-            if keys.arrow_left || keys.arrow_right || keys.arrow_up || keys.arrow_down {
-                let dx = if keys.arrow_right {
+            if keys.arrow_left
+                || keys.arrow_right
+                || keys.arrow_up
+                || keys.arrow_down
+                || keys.fine_left
+                || keys.fine_right
+                || keys.fine_up
+                || keys.fine_down
+            {
+                let step = if keys.fine_left || keys.fine_right || keys.fine_up || keys.fine_down {
+                    1.0
+                } else {
                     10.0
-                } else if keys.arrow_left {
-                    -10.0
+                };
+                let dx = if keys.arrow_right || keys.fine_right {
+                    step
+                } else if keys.arrow_left || keys.fine_left {
+                    -step
                 } else {
                     0.0
                 };
-                let dy = if keys.arrow_down {
-                    10.0
-                } else if keys.arrow_up {
-                    -10.0
+                let dy = if keys.arrow_down || keys.fine_down {
+                    step
+                } else if keys.arrow_up || keys.fine_up {
+                    -step
                 } else {
                     0.0
                 };
@@ -7391,6 +12385,132 @@ impl SemberyApp {
                     }
                     self.mark_dirty();
                 }
+            }
+            if keys.next_construct {
+                if let Some(project) = self.project.as_ref() {
+                    let names: Vec<String> = project
+                        .model
+                        .constructs
+                        .iter()
+                        .map(|construct| construct.name.clone())
+                        .collect();
+                    if !names.is_empty() {
+                        let next = self
+                            .selected_construct
+                            .as_ref()
+                            .and_then(|selected| names.iter().position(|name| name == selected))
+                            .map(|index| (index + 1) % names.len())
+                            .unwrap_or(0);
+                        let name = names[next].clone();
+                        self.selected_construct = Some(name.clone());
+                        self.selected_set = vec![name.clone()];
+                        self.rename_buffer = name;
+                        self.selected_path = None;
+                        self.rename_focus = false;
+                    }
+                }
+            }
+            if keys.next_connection {
+                if let Some(project) = self.project.as_ref() {
+                    let count = project.model.paths.len();
+                    if count > 0 {
+                        let next = self
+                            .selected_path
+                            .map(|index| (index + 1) % count)
+                            .unwrap_or(0);
+                        self.selected_path = Some(next);
+                        self.selected_construct = None;
+                        self.selected_set.clear();
+                        self.rename_focus = false;
+                    }
+                }
+            }
+            if keys.invert_mode {
+                let names: Vec<String> = if !self.selected_set.is_empty() {
+                    self.selected_set.clone()
+                } else {
+                    self.selected_construct.clone().into_iter().collect()
+                };
+                if !names.is_empty() {
+                    self.push_undo();
+                    if let Some(project) = self.project.as_mut() {
+                        for construct in project.model.constructs.iter_mut() {
+                            if names.contains(&construct.name) {
+                                construct.mode = match construct.mode {
+                                    Mode::A => Mode::B,
+                                    Mode::B => Mode::A,
+                                };
+                            }
+                        }
+                    }
+                    self.mark_dirty();
+                    self.status = Some((
+                        Tone::Info,
+                        tr("Inverted measurement model for selected construct(s).").into(),
+                    ));
+                }
+            }
+            if keys.invert_path {
+                if let Some(index) = self.selected_path {
+                    if self
+                        .project
+                        .as_ref()
+                        .is_some_and(|project| index < project.model.paths.len())
+                    {
+                        self.push_undo();
+                        if let Some(project) = self.project.as_mut() {
+                            if let Some(path) = project.model.paths.get_mut(index) {
+                                std::mem::swap(&mut path.from, &mut path.to);
+                            }
+                        }
+                        self.mark_dirty();
+                        self.status =
+                            Some((Tone::Info, tr("Inverted selected connection.").into()));
+                    }
+                }
+            }
+            if keys.hide_indicators {
+                self.show_indicators = false;
+            }
+            if keys.show_indicators {
+                self.show_indicators = true;
+            }
+            let align_edge = if keys.align_top {
+                Some("top")
+            } else if keys.align_bottom {
+                Some("bottom")
+            } else if keys.align_left {
+                Some("left")
+            } else if keys.align_right {
+                Some("right")
+            } else {
+                None
+            };
+            if let Some(edge) = align_edge {
+                let names: Vec<String> = if !self.selected_set.is_empty() {
+                    self.selected_set.clone()
+                } else {
+                    self.selected_construct.clone().into_iter().collect()
+                };
+                if !names.is_empty() {
+                    self.align_selected(&names, edge);
+                }
+            }
+            if keys.tool_select {
+                self.add_path_mode = false;
+                self.connect_from = None;
+                self.status = Some((Tone::Info, tr("Select tool").into()));
+            }
+            if keys.tool_connect {
+                self.add_path_mode = true;
+                self.connect_from = None;
+                self.status = Some((
+                    Tone::Info,
+                    tr("Connect tool: click the source construct (Esc cancels)").into(),
+                ));
+            }
+            if keys.tool_delete {
+                self.delete_selection();
             }
         }
     }
@@ -7673,7 +12793,7 @@ const SHORTCUT_GROUPS: &[(&str, &[(&str, &str)])] = &[
             ),
             (
                 "Ctrl+Enter",
-                "Run PLS (or the current analysis in Analysis)",
+                "Calculate: PLS-SEM algorithm (or the current analysis in Analysis)",
             ),
             ("F11", "Toggle fullscreen"),
             ("F1", "Show or hide keyboard shortcuts"),
@@ -7742,6 +12862,10 @@ const SHORTCUT_GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("+ / - / 0", "Canvas zoom in / out / fit"),
             ("F", "Fit canvas"),
             ("Click", "Select construct or path"),
+            (
+                "Enter (New construct name)",
+                "Create a construct from the selected indicators",
+            ),
             ("Ctrl+Z", "Undo"),
             ("Ctrl+Y / Ctrl+Shift+Z", "Redo"),
             ("Ctrl+C / Ctrl+V", "Copy / paste selected constructs"),
@@ -7750,7 +12874,24 @@ const SHORTCUT_GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("Delete", "Delete selected construct(s) or path"),
             ("F2 / double-click", "Rename selected construct"),
             ("Double-click empty canvas", "Add construct at pointer"),
-            ("Arrow keys", "Nudge selected constructs"),
+            (
+                "Arrow keys / Ctrl+arrows",
+                "Nudge selected constructs (10 px / 1 px fine)",
+            ),
+            ("N / Alt+N", "Select next construct / next connection"),
+            (
+                "Alt+Q / Alt+R",
+                "Invert measurement model / selected connection",
+            ),
+            ("Alt+X / Alt+C", "Hide / show indicators"),
+            (
+                "Alt+W / S / A / D",
+                "Align selected constructs top / bottom / left / right",
+            ),
+            (
+                "Alt+1 / Alt+3 / Alt+7",
+                "Select tool / Connect tool / Delete tool",
+            ),
         ],
     ),
     (
@@ -7774,7 +12915,96 @@ const SHORTCUT_GROUPS: &[(&str, &[(&str, &str)])] = &[
     ),
 ];
 
-fn shortcut_reference(ui: &mut Ui, p: &Palette) {
+fn shortcut_override_editor(
+    ui: &mut Ui,
+    p: &Palette,
+    overrides: &mut std::collections::BTreeMap<String, String>,
+    focus: &mut usize,
+    enter: bool,
+) -> bool {
+    let mut changed = false;
+    for (position, (action, default_combo)) in SHORTCUT_ACTIONS.iter().enumerate() {
+        let row_focus = 1 + position;
+        ui.horizontal(|ui| {
+            ui.add_sized(
+                [190.0, 22.0],
+                egui::Label::new(RichText::new(tr(action)).size(12.0).color(p.on_surface)),
+            );
+            let mut value = overrides
+                .get(*action)
+                .cloned()
+                .unwrap_or_else(|| default_combo.to_string());
+            let response = ui.add_sized(
+                [170.0, 24.0],
+                egui::TextEdit::singleline(&mut value)
+                    .hint_text(*default_combo)
+                    .font(egui::TextStyle::Monospace),
+            );
+            draw_focus_ring(ui, p, &response, *focus == row_focus);
+            if response.has_focus() {
+                *focus = row_focus;
+            } else if enter && *focus == row_focus {
+                response.request_focus();
+            }
+            if response.changed() {
+                let trimmed = value.trim();
+                if trimmed.is_empty() || trimmed == *default_combo {
+                    overrides.remove(*action);
+                } else {
+                    overrides.insert((*action).to_string(), trimmed.to_string());
+                }
+                changed = true;
+            }
+            if overrides.contains_key(*action) {
+                if outlined_button(ui, p, tr("Reset")).clicked() {
+                    overrides.remove(*action);
+                    changed = true;
+                }
+            } else {
+                ui.label(
+                    RichText::new(format!("Default: {default_combo}"))
+                        .monospace()
+                        .size(11.5)
+                        .color(p.on_surface_variant),
+                );
+            }
+        });
+    }
+    changed
+}
+
+fn shortcut_reference(
+    ui: &mut Ui,
+    p: &Palette,
+    overrides: &std::collections::BTreeMap<String, String>,
+) {
+    if !overrides.is_empty() {
+        ui.label(
+            RichText::new(tr("Custom shortcuts"))
+                .size(11.5)
+                .strong()
+                .color(p.primary),
+        );
+        ui.add_space(3.0);
+        egui::Grid::new("shortcuts_custom_grid")
+            .striped(true)
+            .spacing([18.0, 6.0])
+            .show(ui, |ui| {
+                for (action, _combo) in SHORTCUT_ACTIONS {
+                    if let Some(override_combo) = overrides.get(*action) {
+                        ui.label(
+                            RichText::new(override_combo)
+                                .monospace()
+                                .size(12.0)
+                                .color(p.primary),
+                        );
+                        ui.label(RichText::new(tr(action)).size(12.5).color(p.on_surface));
+                        ui.end_row();
+                    }
+                }
+            });
+        ui.add_space(10.0);
+    }
     for (group, rows) in SHORTCUT_GROUPS {
         ui.label(
             RichText::new(tr(group))
@@ -8013,6 +13243,11 @@ impl eframe::App for SemberyApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frame_count += 1;
         let ctx = ui.ctx().clone();
+        self.poll_calculation(&ctx);
+        self.poll_project_load(&ctx);
+        self.poll_workspace_scan(&ctx);
+        self.poll_recovery_scan(&ctx);
+        self.poll_recovery_load(&ctx);
         // A modal owns the cursor: clear any grab/move cursor left over from
         // the canvas or a previous hover before widgets set their own cursor.
         if self.any_dialog_open() {
@@ -8162,10 +13397,18 @@ impl eframe::App for SemberyApp {
 
         self.shortcuts_window(&ctx, &p);
         self.settings_window(&ctx, &p);
+        self.data_setup_window(&ctx, &p);
+        self.calculation_window(&ctx, &p);
+        self.latent_variable_window(&ctx, &p);
+        self.workspace_window(&ctx, &p);
+        self.new_project_window(&ctx, &p);
+        self.model_dialog_window(&ctx, &p);
         self.graph_dialog_window(&ctx, &p);
         self.save_conflict_window(&ctx, &p);
         self.close_confirm_window(&ctx, &p);
         self.recovery_window(&ctx, &p);
+        self.project_load_window(&ctx, &p);
+        self.recovery_load_window(&ctx, &p);
 
         // Theme transition overlay: textured slices of the real outgoing and
         // incoming UI flipping in place (or crossfading at lower levels).
@@ -8297,7 +13540,7 @@ impl eframe::App for SemberyApp {
 
 fn print_help() {
     println!(
-        "Sembery {} · PLS-SEM desktop workspace\n\nUsage: sembery-gui [project.json] [options]\n\nOptions:\n  --project <path>           Open a Sembery project file\n  --view <name>              overview | data | model | results | analysis | report\n  --theme <slug>             classic, ash-grey, matte-carbon, nightfall, meteorite, aurora, sage, colorblind-dark\n  --lang <en|id>             Interface language\n  --ui-scale <0.75-1.75>     Interface zoom multiplier (on top of the Windows display scale)\n  --animation-level <level>  off | minimal | balanced | dynamic | exaggerated\n  --settings <category>      Open Settings on appearance, motion, sound, language, editor, workspace, keyboard or about\n  --preferences              Open Settings\n  --shortcuts                Open the keyboard shortcut reference\n  --graph-export             Open the graph export dialog (verification)\n  --theme-menu-open          Open the Settings theme dropdown (verification)\n  --sound-menu-open          Open the first sound dropdown in Settings (verification)\n  --flip-preview <theme>:<p> Preview the UI triangle-flip theme transition at progress p (verification)\n  --version, -V              Print version and exit\n  --help, -h                 Print this help and exit",
+        "Sembery {} · PLS-SEM desktop workspace\n\nUsage: sembery-gui [project.json] [options]\n\nOptions:\n  --project <path>           Open a Sembery project file\n  --view <name>              overview | data | model | results | analysis | report\n  --theme <slug>             classic, ash-grey, matte-carbon, nightfall, meteorite, aurora, sage, colorblind-dark\n  --lang <en|id>             Interface language\n  --ui-scale <0.75-1.75>     Interface zoom multiplier (on top of the Windows display scale)\n  --animation-level <level>  off | minimal | balanced | dynamic | exaggerated\n  --settings <category>      Open Settings on appearance, motion, sound, language, editor, workspace, keyboard or about\n  --preferences              Open Settings\n  --shortcuts                Open the keyboard shortcut reference\n  --graph-export             Open the graph export dialog (verification)\n  --theme-menu-open          Open the Settings theme dropdown (verification)\n  --sound-menu-open          Open the first sound dropdown in Settings (verification)\n  --data-setup               Open the Data setup dialog for the current project (verification)\n  --import-setup <path>      Open the Import data setup dialog for a file (verification)\n  --setup-marker <marker>    Prefill missing marker in the import setup dialog (verification)\n  --setup-locale <dot|comma> Prefill locale decimal separator in the import setup dialog (verification)\n  --data-tab <name>          Data view tab: indicators | correlations | groups | raw (verification)\n  --data-group-column <name> Preselect a data group column in the Data view (verification)\n  --latent-dialog <name>     Open the Latent variable dialog for a construct (verification)\n  --calculation-dialog <kind> Open an algorithm dialog: pls | bootstrap | ipma | predict | cvpat (verification)\n  --calculation-progress-preview Show the Progress tab preview for a dialog (verification)\n  --ipma-overlay             Show the IPMA results overlay on the model canvas (verification)\n  --workspace <folder>       Open the Workspace browser for a folder (verification)\n  --results-section <n>      Select a Results report section by index (verification)\n  --results-file <name>      Select a saved result file in Results (verification)\n  --flip-preview <theme>:<p> Preview the UI triangle-flip theme transition at progress p (verification)\n  --version, -V              Print version and exit\n  --help, -h                 Print this help and exit",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -8422,6 +13665,322 @@ mod tests {
     }
 
     #[test]
+    fn project_load_with_cancel_matches_legacy_and_propagates_cancel() {
+        let dir = temp_setup_dir("load-cancel");
+        let project_path = install_sample_project("synthetic", Some(&dir)).unwrap();
+        let project_dir = project_path.parent().unwrap().to_path_buf();
+        std::fs::write(
+            project_dir.join("nca.json"),
+            r#"{"cause":"x","outcome":"y","ceiling_type":"ce-fdh","effect_size":0.1,"p_value":null,"ceiling":[],"bottleneck":[]}"#,
+        )
+        .unwrap();
+        let (legacy, legacy_dataset) = Project::load(&project_path).unwrap();
+        let active = AtomicBool::new(false);
+        let (loaded, loaded_dataset) =
+            load_project_with_cancel(&project_path, Some(&active)).unwrap();
+        assert_eq!(loaded.name, legacy.name);
+        assert_eq!(loaded_dataset.columns, legacy_dataset.columns);
+        assert_eq!(loaded_dataset.rows, legacy_dataset.rows);
+
+        let cancel = AtomicBool::new(true);
+        let error = load_project_with_cancel(&project_path, Some(&cancel)).unwrap_err();
+        assert!(error.to_string().contains("calculation cancelled"));
+
+        let cancelled_task = spawn_project_load(
+            project_path.clone(),
+            ProjectLoadRequest::default(),
+            Arc::new(AtomicBool::new(true)),
+        );
+        let error = cancelled_task
+            .receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap()
+            .unwrap_err();
+        assert!(error.contains("calculation cancelled"), "got: {error}");
+
+        let legacy_results = load_results(&project_dir);
+        assert!(legacy_results.contains_key("nca.json"));
+        let bundle = load_project_bundle_with_cancel(&project_path, Some(&active)).unwrap();
+        assert_eq!(bundle.project.name, legacy.name);
+        assert_eq!(bundle.dataset.columns, legacy_dataset.columns);
+        assert_eq!(bundle.dataset.rows, legacy_dataset.rows);
+        assert_eq!(bundle.results, legacy_results);
+        assert_eq!(
+            bundle.pls_result.is_some(),
+            load_pls_result(&project_dir).is_some()
+        );
+
+        let task = spawn_project_load(
+            project_path,
+            ProjectLoadRequest::default(),
+            Arc::new(AtomicBool::new(false)),
+        );
+        let bundle = task
+            .receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap()
+            .unwrap();
+        assert_eq!(bundle.project.name, legacy.name);
+        assert_eq!(bundle.dataset.columns, legacy_dataset.columns);
+        assert_eq!(bundle.dataset.rows, legacy_dataset.rows);
+        assert_eq!(bundle.results, legacy_results);
+        assert_eq!(
+            bundle.pls_result.is_some(),
+            load_pls_result(&project_dir).is_some()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn workspace_scan_task_matches_legacy_and_propagates_cancel() {
+        let dir = temp_setup_dir("workspace-task");
+        let project_path = install_sample_project("synthetic", Some(&dir)).unwrap();
+        assert!(project_path.is_file());
+        let legacy = scan_workspace_projects(&dir);
+        assert!(!legacy.is_empty());
+        let task = spawn_workspace_scan(
+            dir.clone(),
+            dir.display().to_string(),
+            Arc::new(AtomicBool::new(false)),
+        );
+        let projects = task
+            .receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            projects
+                .iter()
+                .map(|entry| entry.name.as_str())
+                .collect::<Vec<_>>(),
+            legacy
+                .iter()
+                .map(|entry| entry.name.as_str())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(projects[0].cases, legacy[0].cases);
+        let cancelled = spawn_workspace_scan(
+            dir.clone(),
+            dir.display().to_string(),
+            Arc::new(AtomicBool::new(true)),
+        );
+        assert!(matches!(
+            cancelled
+                .receiver
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap(),
+            Err(pls_core::PlsError::Cancelled)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn recovery_scan_and_load_tasks_match_legacy_and_propagate_cancel() {
+        let dir = temp_setup_dir("recovery-task");
+        let config = dir.join("config");
+        let project_dir = dir.join("project");
+        std::fs::create_dir_all(&project_dir).unwrap();
+        std::fs::write(project_dir.join("data.csv"), "x;y\n1;2\n3;4\n").unwrap();
+        let model = ModelSpec {
+            name: "recovery".into(),
+            constructs: Vec::new(),
+            paths: Vec::new(),
+        };
+        let project = Project::new("Recovery Task", "data.csv", model);
+        let snapshot = recovery::RecoverySnapshot::new(
+            project,
+            Some(&project_dir.join("project.json")),
+            Some(&project_dir),
+        );
+        snapshot.write(&config).unwrap();
+        let nca = serde_json::json!({
+            "cause": "x", "outcome": "y", "ceiling_type": "ce-fdh",
+            "effect_size": 0.1, "p_value": null, "ceiling": [], "bottleneck": []
+        });
+        std::fs::write(
+            project_dir.join("nca.json"),
+            serde_json::to_string_pretty(&nca).unwrap(),
+        )
+        .unwrap();
+
+        let legacy_entries = recovery::scan(&config);
+        let scan_task = spawn_recovery_scan(config.clone(), Arc::new(AtomicBool::new(false)));
+        let entries = scan_task
+            .receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap()
+            .unwrap();
+        assert_eq!(entries.len(), legacy_entries.len());
+        assert_eq!(entries[0].snapshot.project.name, "Recovery Task");
+        let cancelled_scan = spawn_recovery_scan(config.clone(), Arc::new(AtomicBool::new(true)));
+        assert!(matches!(
+            cancelled_scan
+                .receiver
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap(),
+            Err(pls_core::PlsError::Cancelled)
+        ));
+
+        let entry = entries[0].clone();
+        let (legacy_project, legacy_dataset) = entry.snapshot.load_project_dataset().unwrap();
+        let legacy_results = load_results(&project_dir);
+        assert!(legacy_results.contains_key("nca.json"));
+        let active = AtomicBool::new(false);
+        let bundle = load_recovery_bundle_with_cancel(entry.clone(), Some(&active)).unwrap();
+        assert_eq!(bundle.project.name, legacy_project.name);
+        assert_eq!(bundle.dataset.columns, legacy_dataset.columns);
+        assert_eq!(bundle.dataset.rows, legacy_dataset.rows);
+        assert_eq!(bundle.results, legacy_results);
+        assert!(bundle.pls_result.is_none());
+        let cancelled = AtomicBool::new(true);
+        let error = load_recovery_bundle_with_cancel(entry.clone(), Some(&cancelled)).unwrap_err();
+        assert!(error.contains("calculation cancelled"), "{error}");
+
+        let load_task = spawn_recovery_load(entry.clone(), Arc::new(AtomicBool::new(false)));
+        let bundle = load_task
+            .receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap()
+            .unwrap();
+        assert_eq!(bundle.project.name, "Recovery Task");
+        assert_eq!(bundle.results, legacy_results);
+        let cancelled_load = spawn_recovery_load(entry, Arc::new(AtomicBool::new(true)));
+        let error = cancelled_load
+            .receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap()
+            .unwrap_err();
+        assert!(error.contains("calculation cancelled"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn workspace_scan_finds_project_json_files() {
+        let dir = std::env::temp_dir().join(format!(
+            "sembery-workspace-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let project_a = dir.join("alpha");
+        let project_b = dir.join("beta");
+        std::fs::create_dir_all(&project_a).unwrap();
+        std::fs::create_dir_all(&project_b).unwrap();
+        let model = |name: &str| ModelSpec {
+            name: name.into(),
+            constructs: Vec::new(),
+            paths: Vec::new(),
+        };
+        let project = |name: &str, model_name: &str| Project {
+            name: name.into(),
+            data: "data.csv".into(),
+            delimiter: ";".into(),
+            model: model(model_name),
+            options: Default::default(),
+            missing_strategy: MissingStrategy::MeanReplacement,
+            missing_marker: String::new(),
+            decimal_separator: String::new(),
+            escape_character: String::new(),
+            encoding: "utf-8".into(),
+            indicator_settings: BTreeMap::new(),
+            column_renames: BTreeMap::new(),
+            removed_columns: Vec::new(),
+            layout: BTreeMap::new(),
+            other_models: Vec::new(),
+            construct_settings: BTreeMap::new(),
+            model_types: BTreeMap::new(),
+            named_groups: BTreeMap::new(),
+            canvas_comments: Vec::new(),
+        };
+        std::fs::write(project_a.join("data.csv"), "x1;x2\n1;2\n3;4\n").unwrap();
+        project("Alpha Study", "alpha model")
+            .save(&project_a.join("project.json"))
+            .unwrap();
+        project("Beta Study", "beta model")
+            .save(&project_b.join("project.json"))
+            .unwrap();
+        std::fs::write(dir.join("notes.json"), "{}").unwrap();
+        let found = scan_workspace_projects(&dir);
+        let names: Vec<&str> = found.iter().map(|entry| entry.name.as_str()).collect();
+        assert!(names.contains(&"Alpha Study"));
+        assert!(names.contains(&"Beta Study"));
+        assert!(!names.contains(&"notes.json"));
+        assert_eq!(found.len(), 2);
+        let alpha = found
+            .iter()
+            .find(|entry| entry.name == "Alpha Study")
+            .unwrap();
+        assert_eq!(alpha.data, "data.csv");
+        assert_eq!(alpha.cases, Some(2));
+        assert_eq!(alpha.models, vec!["alpha model"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn workspace_scan_reads_legacy_project_metadata() {
+        let dir = temp_setup_dir("workspace-legacy");
+        let project_dir = dir.join("legacy");
+        std::fs::create_dir_all(&project_dir).unwrap();
+        std::fs::write(project_dir.join("data.csv"), "x1;x2\n1;2\n3;4\n5;6\n").unwrap();
+        let legacy = r#"{
+  "name": "Import Fixture",
+  "data": "data.csv",
+  "delimiter": ";",
+  "model": {"name": "fixture model", "constructs": [
+    {"name": "A", "indicators": ["x1", "x2"], "mode": "a"}], "paths": []},
+  "missing_strategy": "mean_replacement",
+  "missing_marker": "-99",
+  "decimal_separator": "."
+}"#;
+        std::fs::write(
+            project_dir.join("project.json"),
+            format!("\u{feff}{legacy}"),
+        )
+        .unwrap();
+        let found = scan_workspace_projects(&dir);
+        assert_eq!(found.len(), 1, "legacy project should be scanned");
+        assert_eq!(found[0].name, "Import Fixture");
+        assert_eq!(found[0].data, "data.csv");
+        assert_eq!(found[0].cases, Some(3));
+        assert_eq!(found[0].models, vec!["fixture model"]);
+        let active = AtomicBool::new(false);
+        let cancellable = scan_workspace_projects_with_cancel(&dir, Some(&active)).unwrap();
+        assert_eq!(cancellable.len(), 1);
+        assert_eq!(cancellable[0].name, "Import Fixture");
+        assert_eq!(cancellable[0].cases, Some(3));
+        let cancelled = AtomicBool::new(true);
+        assert!(matches!(
+            scan_workspace_projects_with_cancel(&dir, Some(&cancelled)),
+            Err(pls_core::PlsError::Cancelled)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn synthetic_sample_installs_and_loads() {
+        let dir = temp_setup_dir("sample-install");
+        let project_path = install_sample_project("synthetic", Some(&dir)).unwrap();
+        assert!(project_path.is_file());
+        let (project, dataset) = Project::load(&project_path).unwrap();
+        assert_eq!(project.name, "Synthetic two-construct demo");
+        assert_eq!(dataset.n_obs(), 40);
+        assert_eq!(dataset.n_vars(), 6);
+        assert_eq!(project.model.constructs.len(), 2);
+        assert_eq!(project.model.paths.len(), 1);
+        assert_eq!(
+            project.indicator_settings("x1").unwrap().scale_max,
+            Some(7.0)
+        );
+        assert_eq!(
+            project.model_type("Synthetic PLS-SEM model"),
+            Some("PLS-SEM")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn duplicate_construct_names_stay_unique() {
         let constructs = vec![
             ConstructSpec {
@@ -8462,5 +14021,377 @@ mod tests {
         let tail = visible_row_range(100.0, 1260.0, 1400.0, 28.0, 10);
         assert_eq!(tail, 10..10);
         assert_eq!(visible_row_range(0.0, 0.0, 100.0, 28.0, 0), 0..0);
+    }
+
+    fn temp_setup_dir(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "sembery-gui-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn setup_state_for(path: &Path, for_current: bool) -> DataSetupState {
+        let mut state = DataSetupState {
+            path: path.to_path_buf(),
+            for_current,
+            delimiter_choice: ";".into(),
+            escape_choice: String::new(),
+            encoding_choice: "utf-8".into(),
+            missing_strategy: MissingStrategy::MeanReplacement,
+            missing_marker: "-99".into(),
+            decimal_choice: ",".into(),
+            columns: Vec::new(),
+            cases: 0,
+            missing_total: 0,
+            bulk_scale_type: ScaleType::Metric,
+            bulk_min: String::new(),
+            bulk_max: String::new(),
+            error: None,
+            refresh: false,
+        };
+        state.sync_preview().unwrap();
+        state
+    }
+
+    #[test]
+    fn data_setup_preview_table_bulk_change_and_totals() {
+        let dir = temp_setup_dir("setup-preview");
+        let path = dir.join("data.csv");
+        std::fs::write(&path, "a;b\n1,5;10\n-99;20\n3,5;-99\n;30\n5,5;40\n").unwrap();
+        let mut state = setup_state_for(&path, false);
+        assert_eq!(state.cases, 5);
+        assert_eq!(state.missing_total, 3);
+        assert_eq!(state.columns.len(), 2);
+        let a = state
+            .columns
+            .iter()
+            .find(|row| row.original == "a")
+            .unwrap();
+        assert_eq!(a.missing, 2);
+        assert_eq!(a.observed_min, Some(1.5));
+        assert_eq!(a.observed_max, Some(5.5));
+        assert_eq!(a.scale_type, ScaleType::Metric);
+        assert_eq!(a.scale_min, "1.5");
+        assert_eq!(a.scale_max, "5.5");
+        let b = state
+            .columns
+            .iter()
+            .find(|row| row.original == "b")
+            .unwrap();
+        assert_eq!(b.missing, 1);
+        assert_eq!(b.observed_min, Some(10.0));
+        assert_eq!(b.observed_max, Some(40.0));
+
+        // Bulk change updates included indicators only.
+        state.columns[1].include = false;
+        state.bulk_scale_type = ScaleType::Ordinal;
+        state.bulk_min = "1".into();
+        state.bulk_max = "7".into();
+        state.apply_bulk_change();
+        assert_eq!(state.columns[0].scale_type, ScaleType::Ordinal);
+        assert_eq!(state.columns[0].scale_min, "1");
+        assert_eq!(state.columns[0].scale_max, "7");
+        assert_eq!(state.columns[1].scale_type, ScaleType::Metric);
+        assert_eq!(state.columns[1].scale_min, "10");
+
+        // Changing the missing marker recalculates missing counts/totals.
+        state.missing_marker.clear();
+        state.sync_preview().unwrap();
+        assert_eq!(state.missing_total, 1);
+        assert_eq!(
+            state
+                .columns
+                .iter()
+                .find(|row| row.original == "a")
+                .unwrap()
+                .missing,
+            1
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn revisit_setup_rename_remove_block_used_and_persist_round_trip() {
+        let dir = temp_setup_dir("setup-revisit");
+        let data_path = dir.join("data.csv");
+        std::fs::write(&data_path, "x1;x2;x3\n1;2;3\n2;3;4\n3;4;5\n").unwrap();
+        let project_path = dir.join("project.json");
+        let mut project = Project::new(
+            "revisit",
+            "data.csv",
+            ModelSpec {
+                name: "m".into(),
+                constructs: vec![ConstructSpec {
+                    name: "A".into(),
+                    indicators: vec!["x1".into(), "x2".into()],
+                    mode: Mode::A,
+                }],
+                paths: Vec::new(),
+            },
+        );
+        let raw = read_data_with_options(&data_path, &project.import_options()).unwrap();
+        // Rename x2 -> item_2, set ordinal scale on x1, remove unused x3.
+        let mut state = setup_state_for(&data_path, true);
+        state.missing_marker.clear();
+        state.sync_preview().unwrap();
+        for row in &mut state.columns {
+            match row.original.as_str() {
+                "x1" => {
+                    row.scale_type = ScaleType::Ordinal;
+                    row.scale_min = "1".into();
+                    row.scale_max = "5".into();
+                }
+                "x2" => {
+                    row.name_draft = "item_2".into();
+                    row.scale_type = ScaleType::Ordinal;
+                    row.scale_min = "1".into();
+                    row.scale_max = "5".into();
+                }
+                "x3" => row.include = false,
+                _ => {}
+            }
+        }
+        let mut settings_by_final = BTreeMap::new();
+        for row in &state.columns {
+            if row.include {
+                settings_by_final.insert(
+                    row.name_draft.clone(),
+                    IndicatorSettings::new(
+                        row.scale_type,
+                        parse_bound(&row.scale_min).unwrap(),
+                        parse_bound(&row.scale_max).unwrap(),
+                    ),
+                );
+            }
+        }
+        let (working, removed_current) = apply_revisit_setup(
+            &mut project,
+            &raw,
+            &state,
+            &settings_by_final,
+            ";".into(),
+            "utf-8".into(),
+        )
+        .unwrap();
+        assert_eq!(working.columns, vec!["x1", "item_2"]);
+        assert_eq!(removed_current, vec!["x3"]);
+        assert_eq!(project.model.constructs[0].indicators, vec!["x1", "item_2"]);
+        assert_eq!(project.removed_columns, vec!["x3"]);
+        assert_eq!(
+            project.column_renames.get("x2").map(String::as_str),
+            Some("item_2")
+        );
+        let saved = project.indicator_settings("item_2").unwrap();
+        assert_eq!(saved.scale_type, ScaleType::Ordinal);
+        assert_eq!(saved.scale_min, Some(1.0));
+        assert_eq!(saved.scale_max, Some(5.0));
+        project.save(&project_path).unwrap();
+        let (reloaded, dataset) = Project::load(&project_path).unwrap();
+        assert_eq!(dataset.columns, vec!["x1", "item_2"]);
+        assert_eq!(dataset.rows[0], vec![1.0, 2.0]);
+        assert_eq!(
+            reloaded
+                .model
+                .constructs
+                .iter()
+                .find(|construct| construct.name == "A")
+                .unwrap()
+                .indicators,
+            vec!["x1", "item_2"]
+        );
+        assert_eq!(
+            reloaded.indicator_settings("item_2").unwrap().scale_type,
+            ScaleType::Ordinal
+        );
+
+        // Removing an indicator used by construct A is blocked with a clear message.
+        let mut blocked_state = setup_state_for(&data_path, true);
+        blocked_state.missing_marker.clear();
+        blocked_state.sync_preview().unwrap();
+        for row in &mut blocked_state.columns {
+            if row.original == "x1" {
+                row.include = false;
+            }
+        }
+        let error = apply_revisit_setup(
+            &mut project,
+            &raw,
+            &blocked_state,
+            &settings_by_final,
+            ";".into(),
+            "utf-8".into(),
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("x1") && error.contains("used by construct A"),
+            "{error}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn indicator_statistics_cover_type_missings_center_spread_and_scales() {
+        let rows = vec![
+            vec![1.0, 2.0, 3.0, 4.0],
+            vec![2.0, 2.0, 4.0, 4.0],
+            vec![3.0, 4.0, 2.0, 4.0],
+            vec![4.0, 3.0, 3.0, 5.0],
+            vec![5.0, 5.0, 4.0, 3.0],
+        ];
+        let dataset = Dataset::new(
+            vec!["x1".into(), "x2".into(), "x3".into(), "x4".into()],
+            rows,
+        )
+        .unwrap();
+        let mut project = Project::new(
+            "stats",
+            "data.csv",
+            ModelSpec {
+                name: "m".into(),
+                constructs: Vec::new(),
+                paths: Vec::new(),
+            },
+        );
+        project.indicator_settings.insert(
+            "x1".into(),
+            IndicatorSettings::new(ScaleType::Ordinal, Some(1.0), Some(7.0)),
+        );
+        let source_missing = vec![2usize, 0, 0, 0];
+        let stats = indicator_statistics(&dataset, &project, Some(&source_missing));
+        let x1 = &stats[0];
+        assert_eq!(x1.name, "x1");
+        assert_eq!(x1.number, 1);
+        assert_eq!(x1.type_code, "ORD");
+        assert_eq!(x1.missings, 2);
+        assert!((x1.mean - 3.0).abs() < 1e-9);
+        assert!((x1.median - 3.0).abs() < 1e-9);
+        assert_eq!(x1.scale_min, Some(1.0));
+        assert_eq!(x1.scale_max, Some(7.0));
+        assert_eq!(x1.observed_min, Some(1.0));
+        assert_eq!(x1.observed_max, Some(5.0));
+        assert!((x1.sd - 2.5_f64.sqrt()).abs() < 1e-9);
+        let x2 = &stats[1];
+        assert_eq!(x2.type_code, "MET");
+        assert_eq!(x2.missings, 0);
+        assert!((x2.mean - 3.2).abs() < 1e-9);
+        assert!((x2.median - 3.0).abs() < 1e-9);
+        assert_eq!(x2.scale_min, Some(2.0));
+        assert_eq!(x2.scale_max, Some(5.0));
+
+        let (headers, table) = indicator_statistics_table(&dataset, &project, None);
+        assert_eq!(
+            headers,
+            vec![
+                "Name",
+                "No.",
+                "Type",
+                "Missings",
+                "Mean",
+                "Median",
+                "Scale min",
+                "Scale max",
+                "Observed min",
+                "Observed max",
+                "Standard deviation"
+            ]
+        );
+        assert_eq!(table[0][0], "x1");
+        assert_eq!(table[0][2], "ORD");
+        assert_eq!(table[0][10], "1.581");
+        assert_eq!(table[1][9], "5");
+
+        // Correlations, groups and the enriched column summary.
+        let (headers, corr) = correlation_table(&dataset);
+        assert_eq!(headers.len(), 5);
+        assert_eq!(corr[0][0], "x1");
+        assert_eq!(corr[0][1], "1.000");
+        assert_eq!(corr[0][2], "0.849");
+        assert_eq!(corr[3][4], "1.000");
+        let mut grouped = dataset.clone();
+        grouped.columns.push("grp".into());
+        for (row, value) in grouped.rows.iter_mut().zip([1.0, 1.0, 2.0, 2.0, 2.0]) {
+            row.push(value);
+        }
+        let counts = group_counts(&grouped, "grp");
+        assert_eq!(counts, vec![("1".into(), 2), ("2".into(), 3)]);
+        let summary = column_summary_text("x1", &[1.0, 2.0, f64::NAN, 4.0, 5.0]);
+        assert!(summary.contains("n=4"), "{summary}");
+        assert!(summary.contains("missing 1"), "{summary}");
+        assert!(summary.contains("median 3.000"), "{summary}");
+        assert!(summary.contains("sd 1.826"), "{summary}");
+    }
+
+    #[test]
+    fn named_group_set_materialises_for_data_groups_and_mga_group_columns() {
+        let mut project = Project::new(
+            "groups",
+            "data.csv",
+            ModelSpec {
+                name: "model".into(),
+                constructs: Vec::new(),
+                paths: Vec::new(),
+            },
+        );
+        assert!(project.save_named_group("class", vec![1.0, 1.0, 2.0, 2.0, 2.0]));
+        let mut dataset = Dataset::new(
+            vec!["x1".into()],
+            vec![vec![1.0], vec![2.0], vec![3.0], vec![4.0], vec![5.0]],
+        )
+        .unwrap();
+        let column = project.apply_named_group(&mut dataset, "class").unwrap();
+        assert_eq!(column, "group:class");
+        assert_eq!(
+            group_counts(&dataset, &column),
+            vec![("1".into(), 2), ("2".into(), 3)]
+        );
+        assert_eq!(dataset.column_index(&column), Some(1));
+        assert!(project.delete_named_group("class"));
+        assert!(project.named_groups.is_empty());
+        // Free-form canvas comments are persisted on the project with serde defaults.
+        project.canvas_comments.push(pls_io::CanvasComment {
+            x: 320.0,
+            y: 410.0,
+            text: "Check HTMT before reporting".into(),
+        });
+        let value = serde_json::to_value(&project).unwrap();
+        let parsed: Project = serde_json::from_value(value).unwrap();
+        assert_eq!(parsed.canvas_comments.len(), 1);
+        assert_eq!(
+            parsed.canvas_comments[0].text,
+            "Check HTMT before reporting"
+        );
+    }
+
+    #[test]
+    fn modal_focus_orders_cycle_explicitly() {
+        assert_eq!(WORKSPACE_FOCUS_ITEMS, 6);
+        assert_eq!(LATENT_FOCUS_ITEMS, 6);
+        assert_eq!(DATA_SETUP_FOCUS_ITEMS, 8);
+        assert_eq!(SETTINGS_FOCUS_ITEMS, 3 + SettingsCategory::ALL.len());
+        assert_eq!(SHORTCUTS_FOCUS_ITEMS, 2 + SHORTCUT_ACTIONS.len());
+        for count in [
+            WORKSPACE_FOCUS_ITEMS,
+            LATENT_FOCUS_ITEMS,
+            DATA_SETUP_FOCUS_ITEMS,
+            SETTINGS_FOCUS_ITEMS,
+            SHORTCUTS_FOCUS_ITEMS,
+        ] {
+            assert!(count >= 2);
+            let mut focus = 0;
+            for _ in 0..count {
+                focus = cycle_dialog_focus(focus, true, count);
+                assert!(focus < count);
+            }
+            assert_eq!(focus, 0);
+            assert_eq!(cycle_dialog_focus(0, false, count), count - 1);
+            assert_eq!(cycle_dialog_focus(count - 1, true, count), 0);
+            assert_eq!(cycle_dialog_focus(0, true, 0), 0);
+        }
     }
 }

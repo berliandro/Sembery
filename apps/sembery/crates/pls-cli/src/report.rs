@@ -1,6 +1,7 @@
 //! Report gathering and export (HTML, Markdown, CSV, Excel, Word).
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result};
 use pls_core::algorithm::PlsResult;
@@ -64,6 +65,7 @@ const ANALYSIS_FILES: &[&str] = &[
 /// Collects report sections from every saved result JSON file in a project
 /// directory. The core PLS result is rendered with dedicated tables; all
 /// other analysis files are converted generically from their JSON.
+#[allow(dead_code)]
 pub fn collect_sections(dir: &Path, title: &str) -> Vec<ReportSection> {
     let mut sections = Vec::new();
     let results_path = dir.join("results.json");
@@ -84,15 +86,106 @@ pub fn collect_sections(dir: &Path, title: &str) -> Vec<ReportSection> {
             continue;
         };
         let label = humanize(file.trim_end_matches(".json"));
-        sections.extend(report::sections_from_json(&label, &value));
+        if *file == "bootstrap.json" {
+            sections.extend(report::sections_from_bootstrap(&label, &value));
+        } else if *file == "predict.json" {
+            sections.extend(report::sections_from_predict(&label, &value));
+        } else if *file == "cvpat.json" {
+            sections.extend(report::sections_from_cvpat(&label, &value));
+        } else if *file == "ipma.json" {
+            sections.extend(report::sections_from_ipma(&label, &value));
+        } else if *file == "nca.json" {
+            sections.extend(report::sections_from_nca(&label, &value));
+        } else {
+            sections.extend(report::sections_from_json(&label, &value));
+        }
     }
     sections
 }
 
+/// Cooperative-cancellable variant of [`collect_sections`]: each saved
+/// result file is read and parsed through `pls_io::read_json_with_cancel`, so
+/// large result folders stop promptly when `cancel` is set. Missing or
+/// malformed files are skipped like the legacy reader; cancellation returns
+/// `PlsError::Cancelled`.
+pub fn collect_sections_with_cancel(
+    dir: &Path,
+    title: &str,
+    cancel: Option<&AtomicBool>,
+) -> pls_core::Result<Vec<ReportSection>> {
+    if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+        return Err(pls_core::PlsError::Cancelled);
+    }
+    let mut sections = Vec::new();
+    let results_path = dir.join("results.json");
+    match pls_io::read_json_with_cancel::<Value>(&results_path, cancel) {
+        Ok(value) => {
+            if let Ok(result) = serde_json::from_value::<PlsResult>(value.clone()) {
+                let core_title = format!("{title}: core model");
+                sections.extend(report::sections_from_pls(&core_title, &result));
+            } else {
+                sections.extend(report::sections_from_json("Core model", &value));
+            }
+        }
+        Err(pls_core::PlsError::Cancelled) => return Err(pls_core::PlsError::Cancelled),
+        Err(_) => {}
+    }
+    for file in ANALYSIS_FILES {
+        if cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+            return Err(pls_core::PlsError::Cancelled);
+        }
+        let path = dir.join(file);
+        let value = match pls_io::read_json_with_cancel::<Value>(&path, cancel) {
+            Ok(value) => value,
+            Err(pls_core::PlsError::Cancelled) => return Err(pls_core::PlsError::Cancelled),
+            Err(_) => continue,
+        };
+        let label = humanize(file.trim_end_matches(".json"));
+        if *file == "bootstrap.json" {
+            sections.extend(report::sections_from_bootstrap(&label, &value));
+        } else if *file == "predict.json" {
+            sections.extend(report::sections_from_predict(&label, &value));
+        } else if *file == "cvpat.json" {
+            sections.extend(report::sections_from_cvpat(&label, &value));
+        } else if *file == "ipma.json" {
+            sections.extend(report::sections_from_ipma(&label, &value));
+        } else if *file == "nca.json" {
+            sections.extend(report::sections_from_nca(&label, &value));
+        } else {
+            sections.extend(report::sections_from_json(&label, &value));
+        }
+    }
+    Ok(sections)
+}
+
 /// Writes the report in the requested format (`html`, `md`, `csv`, `xlsx`,
 /// `docx` or `all`). Returns the paths that were written.
+#[allow(dead_code)]
 pub fn export(dir: &Path, title: &str, format: &str, out: Option<&Path>) -> Result<Vec<PathBuf>> {
     let sections = collect_sections(dir, title);
+    write_report_files(dir, title, &sections, format, out)
+}
+
+/// Cooperative-cancellable variant of [`export`]: result collection follows
+/// `cancel`; report rendering and file writes remain one-shot.
+pub fn export_with_cancel(
+    dir: &Path,
+    title: &str,
+    format: &str,
+    out: Option<&Path>,
+    cancel: Option<&AtomicBool>,
+) -> Result<Vec<PathBuf>> {
+    let sections = collect_sections_with_cancel(dir, title, cancel)?;
+    write_report_files(dir, title, &sections, format, out)
+}
+
+fn write_report_files(
+    dir: &Path,
+    title: &str,
+    sections: &[ReportSection],
+    format: &str,
+    out: Option<&Path>,
+) -> Result<Vec<PathBuf>> {
     let normalized = format.to_lowercase();
     let formats: Vec<&str> = if normalized == "all" {
         vec!["html", "md", "csv", "xlsx", "docx"]
@@ -122,24 +215,24 @@ pub fn export(dir: &Path, title: &str, format: &str, out: Option<&Path>) -> Resu
         }
         match kind {
             "html" => {
-                std::fs::write(&path, report::render_html(title, &sections))
+                std::fs::write(&path, report::render_html(title, sections))
                     .with_context(|| format!("writing {}", path.display()))?;
             }
             "md" => {
-                std::fs::write(&path, report::render_markdown(title, &sections))
+                std::fs::write(&path, report::render_markdown(title, sections))
                     .with_context(|| format!("writing {}", path.display()))?;
             }
             "csv" => {
-                std::fs::write(&path, report::render_csv(&sections))
+                std::fs::write(&path, report::render_csv(sections))
                     .with_context(|| format!("writing {}", path.display()))?;
             }
             "xlsx" => {
-                report::write_xlsx(&path, title, &sections)
+                report::write_xlsx(&path, title, sections)
                     .map_err(|error| anyhow::anyhow!(error))
                     .with_context(|| format!("writing {}", path.display()))?;
             }
             "docx" => {
-                report::write_docx(&path, title, &sections)
+                report::write_docx(&path, title, sections)
                     .map_err(|error| anyhow::anyhow!(error))
                     .with_context(|| format!("writing {}", path.display()))?;
             }

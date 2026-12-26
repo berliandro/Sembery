@@ -96,9 +96,21 @@ fn quartet_tetrads(r: &[Vec<f64>], q: [usize; 4]) -> [f64; 3] {
 const PAIRINGS: [&str; 3] = ["ab.cd-ac.bd", "ab.cd-ad.bc", "ac.bd-ad.bc"];
 
 /// Evaluates every construct's tetrads on a set of indicator columns.
-fn construct_tetrads(columns: &[Vec<f64>], quartets: &[[usize; 4]]) -> Vec<[f64; 3]> {
-    let r = linalg::correlation_matrix(columns);
-    quartets.iter().map(|&q| quartet_tetrads(&r, q)).collect()
+fn construct_tetrads(
+    columns: &[Vec<f64>],
+    quartets: &[[usize; 4]],
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<[f64; 3]>> {
+    crate::error::check_cancel(cancel)?;
+    let r = linalg::correlation_matrix_with_cancel(columns, cancel)?;
+    let mut tetrads = Vec::with_capacity(quartets.len());
+    for (index, &q) in quartets.iter().enumerate() {
+        if index % 256 == 0 {
+            crate::error::check_cancel(cancel)?;
+        }
+        tetrads.push(quartet_tetrads(&r, q));
+    }
+    Ok(tetrads)
 }
 
 fn percentile(sorted: &[f64], probability: f64) -> f64 {
@@ -116,9 +128,20 @@ fn percentile(sorted: &[f64], probability: f64) -> f64 {
 pub fn cta_pls(
     dataset: &Dataset,
     model: &ResolvedModel,
-    _options: &PlsOptions,
+    options: &PlsOptions,
     cta: &CtaOptions,
 ) -> Result<CtaResult> {
+    cta_pls_with_cancel(dataset, model, options, cta, None)
+}
+
+pub fn cta_pls_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    _options: &PlsOptions,
+    cta: &CtaOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<CtaResult> {
+    crate::error::check_cancel(cancel)?;
     if cta.samples == 0 {
         return Err(PlsError::Numerical(
             "CTA bootstrap samples must be positive".into(),
@@ -140,12 +163,12 @@ pub fn cta_pls(
         } else {
             Vec::new()
         };
-        let columns: Vec<Vec<f64>> = construct
-            .indicators
-            .iter()
-            .map(|&column| dataset.column(column))
-            .collect();
-        let observed = construct_tetrads(&columns, &quartets);
+        let mut columns = Vec::with_capacity(construct.indicators.len());
+        for &column in &construct.indicators {
+            crate::error::check_cancel(cancel)?;
+            columns.push(dataset.column_with_cancel(column, cancel)?);
+        }
+        let observed = construct_tetrads(&columns, &quartets, cancel)?;
         per_construct.push((construct.indicators.clone(), quartets, observed));
     }
 
@@ -157,10 +180,17 @@ pub fn cta_pls(
     let mut successful = 0usize;
 
     // Column cache per full dataset while resampling rows.
-    let all_columns: Vec<Vec<f64>> = (0..dataset.n_vars()).map(|j| dataset.column(j)).collect();
+    let mut all_columns = Vec::with_capacity(dataset.n_vars());
+    for j in 0..dataset.n_vars() {
+        crate::error::check_cancel(cancel)?;
+        all_columns.push(dataset.column_with_cancel(j, cancel)?);
+    }
     let mut indices = vec![0usize; n];
 
-    for _ in 0..cta.samples {
+    for sample_index in 0..cta.samples {
+        if sample_index % 8 == 0 {
+            crate::error::check_cancel(cancel)?;
+        }
         for index in indices.iter_mut() {
             *index = rng.random_range(0..n);
         }
@@ -178,7 +208,7 @@ pub fn cta_pls(
                     indices.iter().map(|&row| source[row]).collect()
                 })
                 .collect();
-            let values = construct_tetrads(&resampled, quartets);
+            let values = construct_tetrads(&resampled, quartets, cancel)?;
             if values.iter().flatten().any(|v| !v.is_finite()) {
                 failed = true;
                 break;

@@ -11,7 +11,7 @@ use rand::seq::SliceRandom;
 use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
-use crate::algorithm::{PlsOptions, estimate};
+use crate::algorithm::{PlsOptions, estimate_with_cancel};
 use crate::data::Dataset;
 use crate::error::{PlsError, Result};
 use crate::linalg;
@@ -27,7 +27,7 @@ pub struct MicomOptions {
 impl Default for MicomOptions {
     fn default() -> Self {
         Self {
-            permutations: 500,
+            permutations: 1000,
             seed: 42,
             alpha: 0.05,
         }
@@ -67,27 +67,31 @@ fn composite_scores(
     dataset: &Dataset,
     model: &ResolvedModel,
     weights: &[Vec<f64>],
-) -> Vec<Vec<f64>> {
-    let standardized = dataset.standardize();
-    model
-        .constructs
-        .iter()
-        .enumerate()
-        .map(|(j, construct)| {
-            (0..dataset.n_obs())
-                .map(|row| {
-                    construct
-                        .indicators
-                        .iter()
-                        .enumerate()
-                        .map(|(position, &column)| {
-                            weights[j][position] * standardized.rows[row][column]
-                        })
-                        .sum()
-                })
-                .collect()
-        })
-        .collect()
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<Vec<f64>>> {
+    let standardized = dataset.standardize_with_cancel(cancel)?;
+    let mut scores = Vec::with_capacity(model.constructs.len());
+    for (j, construct) in model.constructs.iter().enumerate() {
+        crate::error::check_cancel(cancel)?;
+        let mut construct_scores = Vec::with_capacity(dataset.n_obs());
+        for row in 0..dataset.n_obs() {
+            if row % 4096 == 0 {
+                crate::error::check_cancel(cancel)?;
+            }
+            construct_scores.push(
+                construct
+                    .indicators
+                    .iter()
+                    .enumerate()
+                    .map(|(position, &column)| {
+                        weights[j][position] * standardized.rows[row][column]
+                    })
+                    .sum(),
+            );
+        }
+        scores.push(construct_scores);
+    }
+    Ok(scores)
 }
 
 fn quantile(values: &[f64], probability: f64) -> f64 {
@@ -108,17 +112,18 @@ fn group_moments(
     model: &ResolvedModel,
     indices: &[usize],
     weights: &[Vec<f64>],
-) -> (Vec<f64>, Vec<f64>) {
-    let scores = composite_scores(dataset, model, weights);
-    let means = scores
-        .iter()
-        .map(|score| linalg::mean(&indices.iter().map(|&row| score[row]).collect::<Vec<_>>()))
-        .collect();
-    let variances = scores
-        .iter()
-        .map(|score| linalg::variance(&indices.iter().map(|&row| score[row]).collect::<Vec<_>>()))
-        .collect();
-    (means, variances)
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<(Vec<f64>, Vec<f64>)> {
+    let scores = composite_scores(dataset, model, weights, cancel)?;
+    let mut means = Vec::with_capacity(scores.len());
+    let mut variances = Vec::with_capacity(scores.len());
+    for score in &scores {
+        crate::error::check_cancel(cancel)?;
+        let values: Vec<f64> = indices.iter().map(|&row| score[row]).collect();
+        means.push(linalg::mean_with_cancel(&values, cancel)?);
+        variances.push(linalg::variance_with_cancel(&values, cancel)?);
+    }
+    Ok((means, variances))
 }
 
 /// Tests measurement invariance between the two groups in a numeric column.
@@ -129,13 +134,27 @@ pub fn micom(
     group_column: &str,
     settings: &MicomOptions,
 ) -> Result<MicomResult> {
+    micom_with_cancel(dataset, model, options, group_column, settings, None)
+}
+
+/// MICOM with cooperative cancellation checked before estimation and at each
+/// permutation.
+pub fn micom_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    group_column: &str,
+    settings: &MicomOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<MicomResult> {
+    crate::error::check_cancel(cancel)?;
     if settings.permutations == 0 {
         return Err(PlsError::Data("permutations must be positive".into()));
     }
     let column = dataset
         .column_index(group_column)
         .ok_or_else(|| PlsError::UnknownColumn(group_column.to_string()))?;
-    let labels: Vec<f64> = dataset.column(column);
+    let labels: Vec<f64> = dataset.column_with_cancel(column, cancel)?;
     let mut distinct: Vec<f64> = Vec::new();
     for label in &labels {
         if !distinct.iter().any(|value| (value - label).abs() < 1e-9) {
@@ -163,20 +182,26 @@ pub fn micom(
     }
 
     let estimate_weights = |indices: &[usize]| -> Result<Vec<Vec<f64>>> {
-        let subset = dataset.subset_rows(indices);
-        Ok(estimate(&subset, model, options)?.weights)
+        let subset = dataset.subset_rows_with_cancel(indices, cancel)?;
+        Ok(estimate_with_cancel(&subset, model, options, cancel)?.weights)
     };
 
     let weights_a = estimate_weights(&indices_a)?;
     let weights_b = estimate_weights(&indices_b)?;
-    let scores_a = composite_scores(dataset, model, &weights_a);
-    let scores_b = composite_scores(dataset, model, &weights_b);
-    let correlations: Vec<f64> = (0..model.constructs.len())
-        .map(|j| linalg::corr(&scores_a[j], &scores_b[j]))
-        .collect();
+    let scores_a = composite_scores(dataset, model, &weights_a, cancel)?;
+    let scores_b = composite_scores(dataset, model, &weights_b, cancel)?;
+    let mut correlations = Vec::with_capacity(model.constructs.len());
+    for j in 0..model.constructs.len() {
+        crate::error::check_cancel(cancel)?;
+        correlations.push(linalg::corr_with_cancel(
+            &scores_a[j],
+            &scores_b[j],
+            cancel,
+        )?);
+    }
 
-    let (means_a, variances_a) = group_moments(dataset, model, &indices_a, &weights_a);
-    let (means_b, variances_b) = group_moments(dataset, model, &indices_b, &weights_b);
+    let (means_a, variances_a) = group_moments(dataset, model, &indices_a, &weights_a, cancel)?;
+    let (means_b, variances_b) = group_moments(dataset, model, &indices_b, &weights_b, cancel)?;
     let mean_differences: Vec<f64> = (0..model.constructs.len())
         .map(|j| means_a[j] - means_b[j])
         .collect();
@@ -191,21 +216,27 @@ pub fn micom(
     let mut shuffled: Vec<usize> = (0..dataset.n_obs()).collect();
 
     for _ in 0..settings.permutations {
+        crate::error::check_cancel(cancel)?;
         shuffled.shuffle(&mut rng);
         let first: Vec<usize> = shuffled[..indices_a.len()].to_vec();
         let second: Vec<usize> =
             shuffled[indices_a.len()..indices_a.len() + indices_b.len()].to_vec();
         let random_a = estimate_weights(&first)?;
         let random_b = estimate_weights(&second)?;
-        let random_scores_a = composite_scores(dataset, model, &random_a);
-        let random_scores_b = composite_scores(dataset, model, &random_b);
+        let random_scores_a = composite_scores(dataset, model, &random_a, cancel)?;
+        let random_scores_b = composite_scores(dataset, model, &random_b, cancel)?;
         for j in 0..model.constructs.len() {
-            permutation_correlations[j]
-                .push(linalg::corr(&random_scores_a[j], &random_scores_b[j]));
+            crate::error::check_cancel(cancel)?;
+            permutation_correlations[j].push(linalg::corr_with_cancel(
+                &random_scores_a[j],
+                &random_scores_b[j],
+                cancel,
+            )?);
         }
-        let (random_means_a, random_variances_a) = group_moments(dataset, model, &first, &random_a);
+        let (random_means_a, random_variances_a) =
+            group_moments(dataset, model, &first, &random_a, cancel)?;
         let (random_means_b, random_variances_b) =
-            group_moments(dataset, model, &second, &random_b);
+            group_moments(dataset, model, &second, &random_b, cancel)?;
         for j in 0..model.constructs.len() {
             permutation_means[j].push(random_means_a[j] - random_means_b[j]);
             permutation_variances[j].push(random_variances_a[j] - random_variances_b[j]);

@@ -27,6 +27,21 @@ pub enum PlsError {
     Io(#[from] std::io::Error),
     #[error("data error: {0}")]
     Data(String),
+    #[error("calculation cancelled")]
+    Cancelled,
 }
 
 pub type Result<T> = std::result::Result<T, PlsError>;
+
+/// Cooperative cancellation check shared by long-running analyses.
+pub(crate) fn cancelled(cancel: Option<&std::sync::atomic::AtomicBool>) -> bool {
+    cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+pub(crate) fn check_cancel(cancel: Option<&std::sync::atomic::AtomicBool>) -> Result<()> {
+    if cancelled(cancel) {
+        Err(PlsError::Cancelled)
+    } else {
+        Ok(())
+    }
+}

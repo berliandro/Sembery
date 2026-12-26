@@ -5,23 +5,87 @@
   "model": {
     "name": "Corporate Reputation - simple model",
     "constructs": [
-      { "name": "COMP", "indicators": ["comp_1", "comp_2", "comp_3"], "mode": "a" },
-      { "name": "LIKE", "indicators": ["like_1", "like_2", "like_3"], "mode": "a" },
-      { "name": "CUSA", "indicators": ["cusa"], "mode": "a" },
-      { "name": "CUSL", "indicators": ["cusl_1", "cusl_2", "cusl_3"], "mode": "a" }
+      {
+        "name": "COMP",
+        "indicators": [
+          "comp_1",
+          "comp_2",
+          "comp_3"
+        ],
+        "mode": "a"
+      },
+      {
+        "name": "LIKE",
+        "indicators": [
+          "like_1",
+          "like_2",
+          "like_3"
+        ],
+        "mode": "a"
+      },
+      {
+        "name": "CUSA",
+        "indicators": [
+          "cusa"
+        ],
+        "mode": "a"
+      },
+      {
+        "name": "CUSL",
+        "indicators": [
+          "cusl_1",
+          "cusl_2",
+          "cusl_3"
+        ],
+        "mode": "a"
+      }
     ],
     "paths": [
-      { "from": "COMP", "to": "CUSA" },
-      { "from": "LIKE", "to": "CUSA" },
-      { "from": "COMP", "to": "CUSL" },
-      { "from": "LIKE", "to": "CUSL" },
-      { "from": "CUSA", "to": "CUSL" }
+      {
+        "from": "COMP",
+        "to": "CUSA"
+      },
+      {
+        "from": "LIKE",
+        "to": "CUSA"
+      },
+      {
+        "from": "COMP",
+        "to": "CUSL"
+      },
+      {
+        "from": "LIKE",
+        "to": "CUSL"
+      },
+      {
+        "from": "CUSA",
+        "to": "CUSL"
+      }
     ]
   },
   "options": {
     "weighting": "path",
-    "tolerance": 0.0000001,
+    "tolerance": 1e-7,
     "max_iterations": 3000,
     "standardize": true
+  },
+  "missing_strategy": "mean_replacement",
+  "layout": {
+    "COMP": [
+      85.0,
+      55.0
+    ],
+    "CUSA": [
+      284.54446,
+      261.24817
+    ],
+    "CUSL": [
+      698.3432,
+      251.16663
+    ],
+    "LIKE": [
+      85.0,
+      465.0
+    ]
   }
 }

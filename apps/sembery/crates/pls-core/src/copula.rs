@@ -13,13 +13,13 @@ use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 use statrs::distribution::{ContinuousCDF, Normal};
 
-use crate::advanced::{RegressionResult, linear_regression};
-use crate::algorithm::{PlsOptions, estimate};
+use crate::advanced::{RegressionResult, linear_regression_with_cancel};
+use crate::algorithm::{PlsOptions, estimate_with_cancel};
 use crate::data::Dataset;
 use crate::error::{PlsError, Result};
 use crate::model::{Mode, ResolvedConstruct, ResolvedModel};
 use crate::process::BootCoefficient;
-use crate::resample::{BootstrapOptions, IntervalSummary, summarize};
+use crate::resample::{BootstrapOptions, IntervalSummary, summarize_with_cancel};
 
 /// Ranks of `values` with ties receiving average ranks (1-based).
 fn average_ranks(values: &[f64]) -> Vec<f64> {
@@ -134,6 +134,20 @@ pub fn gaussian_copula_regression(
     endogenous: &[String],
     bootstrap: &BootstrapOptions,
 ) -> Result<CopulaRegressionResult> {
+    gaussian_copula_regression_with_cancel(
+        dataset, outcome, predictors, endogenous, bootstrap, None,
+    )
+}
+
+pub fn gaussian_copula_regression_with_cancel(
+    dataset: &Dataset,
+    outcome: &str,
+    predictors: &[String],
+    endogenous: &[String],
+    bootstrap: &BootstrapOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<CopulaRegressionResult> {
+    crate::error::check_cancel(cancel)?;
     if predictors.is_empty() {
         return Err(PlsError::Numerical(
             "copula regression needs at least one predictor".into(),
@@ -151,7 +165,7 @@ pub fn gaussian_copula_regression(
             ));
         }
     }
-    let baseline = linear_regression(dataset, outcome, predictors)?;
+    let baseline = linear_regression_with_cancel(dataset, outcome, predictors, cancel)?;
     let mut extra = Vec::new();
     let mut term_names = Vec::new();
     for name in endogenous {
@@ -159,14 +173,15 @@ pub fn gaussian_copula_regression(
             .column_index(name)
             .ok_or_else(|| PlsError::UnknownColumn(name.clone()))?;
         let term_name = format!("GC_{name}");
-        let values = copula_term(&dataset.column(column_index));
+        let values = copula_term(&dataset.column_with_cancel(column_index, cancel)?);
         term_names.push(term_name.clone());
         extra.push((term_name, values));
     }
     let augmented_data = append_columns(dataset, &extra)?;
     let mut augmented_predictors = predictors.to_vec();
     augmented_predictors.extend(term_names.iter().cloned());
-    let augmented = linear_regression(&augmented_data, outcome, &augmented_predictors)?;
+    let augmented =
+        linear_regression_with_cancel(&augmented_data, outcome, &augmented_predictors, cancel)?;
 
     let mut bootstrap_coefficients = Vec::new();
     let mut successful = 0usize;
@@ -176,8 +191,9 @@ pub fn gaussian_copula_regression(
         let width = augmented.coefficients.len();
         let mut samples: Vec<Vec<f64>> = vec![Vec::new(); width];
         for _ in 0..bootstrap.samples {
+            crate::error::check_cancel(cancel)?;
             let indices: Vec<usize> = (0..n).map(|_| rng.random_range(0..n)).collect();
-            let sample = dataset.subset_rows(&indices);
+            let sample = dataset.subset_rows_with_cancel(&indices, cancel)?;
             let mut sample_extra = Vec::new();
             let mut ok = true;
             for name in endogenous {
@@ -187,7 +203,7 @@ pub fn gaussian_copula_regression(
                 };
                 sample_extra.push((
                     format!("GC_{name}"),
-                    copula_term(&sample.column(column_index)),
+                    copula_term(&sample.column_with_cancel(column_index, cancel)?),
                 ));
             }
             if !ok {
@@ -196,13 +212,21 @@ pub fn gaussian_copula_regression(
             let Ok(sample_augmented) = append_columns(&sample, &sample_extra) else {
                 continue;
             };
-            if let Ok(fit) = linear_regression(&sample_augmented, outcome, &augmented_predictors) {
-                if fit.coefficients.len() == width {
-                    for (slot, coefficient) in fit.coefficients.iter().enumerate() {
-                        samples[slot].push(coefficient.estimate);
-                    }
-                    successful += 1;
+            let fit = match linear_regression_with_cancel(
+                &sample_augmented,
+                outcome,
+                &augmented_predictors,
+                cancel,
+            ) {
+                Ok(fit) => fit,
+                Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+                Err(_) => continue,
+            };
+            if fit.coefficients.len() == width {
+                for (slot, coefficient) in fit.coefficients.iter().enumerate() {
+                    samples[slot].push(coefficient.estimate);
                 }
+                successful += 1;
             }
         }
         if successful == 0 {
@@ -211,12 +235,13 @@ pub fn gaussian_copula_regression(
             ));
         }
         for (slot, coefficient) in augmented.coefficients.iter().enumerate() {
-            let summary = summarize(
+            let summary = summarize_with_cancel(
                 coefficient.estimate,
                 &samples[slot],
                 bootstrap.level,
                 bootstrap.bias_corrected,
-            );
+                cancel,
+            )?;
             bootstrap_coefficients.push(BootCoefficient {
                 name: coefficient.name.clone(),
                 estimate: coefficient.estimate,
@@ -316,15 +341,27 @@ pub fn gaussian_copula_pls(
     relationships: &[(usize, usize)],
     bootstrap: &BootstrapOptions,
 ) -> Result<CopulaPlsResult> {
+    gaussian_copula_pls_with_cancel(dataset, model, options, relationships, bootstrap, None)
+}
+
+pub fn gaussian_copula_pls_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    relationships: &[(usize, usize)],
+    bootstrap: &BootstrapOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<CopulaPlsResult> {
+    crate::error::check_cancel(cancel)?;
     if relationships.is_empty() {
         return Err(PlsError::Numerical(
             "select at least one relationship for the Gaussian copula".into(),
         ));
     }
-    let base = estimate(dataset, model, options)?;
+    let base = estimate_with_cancel(dataset, model, options, cancel)?;
     let (augmented_data, augmented_model, copula_indices) =
         build_augmented(dataset, model, &base.scores, relationships)?;
-    let fitted = estimate(&augmented_data, &augmented_model, options)?;
+    let fitted = estimate_with_cancel(&augmented_data, &augmented_model, options, cancel)?;
     let n = dataset.n_obs();
     let m = relationships.len();
     let mut rng = ChaCha8Rng::seed_from_u64(bootstrap.seed);
@@ -333,18 +370,23 @@ pub fn gaussian_copula_pls(
     let mut path_without_samples: Vec<Vec<f64>> = vec![Vec::new(); m];
     let mut successful = 0usize;
     for _ in 0..bootstrap.samples {
+        crate::error::check_cancel(cancel)?;
         let indices: Vec<usize> = (0..n).map(|_| rng.random_range(0..n)).collect();
-        let sample = dataset.subset_rows(&indices);
-        let Ok(sample_base) = estimate(&sample, model, options) else {
-            continue;
+        let sample = dataset.subset_rows_with_cancel(&indices, cancel)?;
+        let sample_base = match estimate_with_cancel(&sample, model, options, cancel) {
+            Ok(result) => result,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
         let Ok((sample_data, sample_model, sample_copula)) =
             build_augmented(&sample, model, &sample_base.scores, relationships)
         else {
             continue;
         };
-        let Ok(sample_fit) = estimate(&sample_data, &sample_model, options) else {
-            continue;
+        let sample_fit = match estimate_with_cancel(&sample_data, &sample_model, options, cancel) {
+            Ok(result) => result,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
         if !sample_fit.converged {
             continue;
@@ -371,24 +413,27 @@ pub fn gaussian_copula_pls(
             from: from_name,
             to: to_name,
             copula_construct: augmented_model.constructs[gc_index].name.clone(),
-            copula_coefficient: summarize(
+            copula_coefficient: summarize_with_cancel(
                 fitted.path_matrix[gc_index][to],
                 &copula_coef_samples[slot],
                 bootstrap.level,
                 bootstrap.bias_corrected,
-            ),
-            path_with_copula: summarize(
+                cancel,
+            )?,
+            path_with_copula: summarize_with_cancel(
                 fitted.path_matrix[from][to],
                 &path_with_samples[slot],
                 bootstrap.level,
                 bootstrap.bias_corrected,
-            ),
-            path_without_copula: summarize(
+                cancel,
+            )?,
+            path_without_copula: summarize_with_cancel(
                 base.path_matrix[from][to],
                 &path_without_samples[slot],
                 bootstrap.level,
                 bootstrap.bias_corrected,
-            ),
+                cancel,
+            )?,
             endogenous_predictor_normality_cvm: cramer_von_mises(&base.scores[from]),
         });
     }
@@ -455,6 +500,8 @@ mod tests {
                 seed: 1,
                 level: 0.95,
                 bias_corrected: false,
+                confidence_method: crate::resample::ConfidenceMethod::Percentile,
+                two_sided: true,
             },
         )
         .unwrap();
@@ -570,6 +617,8 @@ mod tests {
                 seed: 2,
                 level: 0.95,
                 bias_corrected: false,
+                confidence_method: crate::resample::ConfidenceMethod::Percentile,
+                two_sided: true,
             },
         )
         .unwrap();

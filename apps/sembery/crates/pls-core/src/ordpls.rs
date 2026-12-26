@@ -15,11 +15,11 @@ use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 use statrs::distribution::{ContinuousCDF, Normal};
 
-use crate::algorithm::{PlsOptions, PlsResult, estimate};
+use crate::algorithm::{PlsOptions, PlsResult};
 use crate::data::Dataset;
 use crate::error::{PlsError, Result};
 use crate::model::ResolvedModel;
-use crate::resample::{BootstrapLoading, BootstrapOptions, BootstrapPath, summarize};
+use crate::resample::{BootstrapLoading, BootstrapOptions, BootstrapPath, summarize_with_cancel};
 
 /// Classification of a column for ordinal correlation estimation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,13 +99,21 @@ pub fn bivariate_normal_cdf(h: f64, k: f64, rho: f64) -> f64 {
     (half * sum).clamp(0.0, 1.0)
 }
 
-fn golden_max<F: Fn(f64) -> f64>(f: F, mut a: f64, mut b: f64, tol: f64) -> (f64, f64) {
+fn golden_max<F: FnMut(f64) -> Result<f64>>(
+    mut f: F,
+    mut a: f64,
+    mut b: f64,
+    tol: f64,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<(f64, f64)> {
+    crate::error::check_cancel(cancel)?;
     let phi = (5.0_f64.sqrt() - 1.0) / 2.0;
     let mut c = b - phi * (b - a);
     let mut d = a + phi * (b - a);
-    let mut fc = f(c);
-    let mut fd = f(d);
+    let mut fc = f(c)?;
+    let mut fd = f(d)?;
     for _ in 0..120 {
+        crate::error::check_cancel(cancel)?;
         if (b - a).abs() < tol {
             break;
         }
@@ -114,17 +122,18 @@ fn golden_max<F: Fn(f64) -> f64>(f: F, mut a: f64, mut b: f64, tol: f64) -> (f64
             d = c;
             fd = fc;
             c = b - phi * (b - a);
-            fc = f(c);
+            fc = f(c)?;
         } else {
             a = c;
             c = d;
             fc = fd;
             d = a + phi * (b - a);
-            fd = f(d);
+            fd = f(d)?;
         }
     }
     let best = 0.5 * (a + b);
-    (best, f(best))
+    let value = f(best)?;
+    Ok((best, value))
 }
 
 /// An ordinal column is detected as integer-valued with 2 to 10 distinct values.
@@ -152,9 +161,20 @@ pub fn detect_column_kind(values: &[f64]) -> ColumnKind {
 }
 
 pub fn detect_columns(dataset: &Dataset) -> Vec<ColumnKind> {
-    (0..dataset.n_vars())
-        .map(|j| detect_column_kind(&dataset.column(j)))
-        .collect()
+    detect_columns_with_cancel(dataset, None).unwrap_or_default()
+}
+
+fn detect_columns_with_cancel(
+    dataset: &Dataset,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<ColumnKind>> {
+    crate::error::check_cancel(cancel)?;
+    let mut kinds = Vec::with_capacity(dataset.n_vars());
+    for j in 0..dataset.n_vars() {
+        crate::error::check_cancel(cancel)?;
+        kinds.push(detect_column_kind(&dataset.column_with_cancel(j, cancel)?));
+    }
+    Ok(kinds)
 }
 
 fn unique_sorted(values: &[f64]) -> Vec<f64> {
@@ -194,17 +214,31 @@ fn thresholds(values: &[f64], categories: &[f64]) -> Vec<f64> {
 
 /// Polychoric correlation between two ordinal variables.
 pub fn polychoric(x: &[f64], y: &[f64]) -> f64 {
+    polychoric_with_cancel(x, y, None).unwrap_or(0.0)
+}
+
+/// Cancellable polychoric correlation (checks the flag while counting rows
+/// and during each golden-section likelihood evaluation).
+pub(crate) fn polychoric_with_cancel(
+    x: &[f64],
+    y: &[f64],
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<f64> {
+    crate::error::check_cancel(cancel)?;
     if x.len() != y.len() || x.is_empty() {
-        return 0.0;
+        return Ok(0.0);
     }
     let n = x.len();
     let cx = unique_sorted(x);
     let cy = unique_sorted(y);
     if cx.len() < 2 || cy.len() < 2 {
-        return 0.0;
+        return Ok(0.0);
     }
     let mut counts = vec![vec![0.0; cy.len()]; cx.len()];
-    for (&a, &b) in x.iter().zip(y) {
+    for (index, (&a, &b)) in x.iter().zip(y).enumerate() {
+        if index % 4096 == 0 {
+            crate::error::check_cancel(cancel)?;
+        }
         counts[category_index(&cx, a)][category_index(&cy, b)] += 1.0;
     }
     let tx_full: Vec<f64> = std::iter::once(-10.0)
@@ -215,9 +249,10 @@ pub fn polychoric(x: &[f64], y: &[f64]) -> f64 {
         .chain(thresholds(y, &cy))
         .chain(std::iter::once(10.0))
         .collect();
-    let log_likelihood = |rho: f64| -> f64 {
+    let log_likelihood = |rho: f64| -> Result<f64> {
         let mut total = 0.0;
         for i in 0..cx.len() {
+            crate::error::check_cancel(cancel)?;
             for j in 0..cy.len() {
                 let count = counts[i][j];
                 if count <= 0.0 {
@@ -230,29 +265,40 @@ pub fn polychoric(x: &[f64], y: &[f64]) -> f64 {
                 total += count * probability.clamp(1e-300, 1.0).ln();
             }
         }
-        total
+        Ok(total)
     };
     let _ = n;
-    let (rho, ll) = golden_max(log_likelihood, -0.999, 0.999, 1e-6);
+    let (rho, ll) = golden_max(log_likelihood, -0.999, 0.999, 1e-6, cancel)?;
     let _ = ll;
-    rho
+    Ok(rho)
 }
 
 /// Polyserial correlation between an ordinal variable and a metric variable.
 /// The argument order follows `polyserial_correlation(ordinal, metric)`.
 pub fn polyserial(ordinal: &[f64], metric: &[f64]) -> f64 {
+    polyserial_with_cancel(ordinal, metric, None).unwrap_or(0.0)
+}
+
+/// Cancellable polyserial correlation (checks the flag on metric passes and
+/// inside every golden-section likelihood evaluation).
+pub(crate) fn polyserial_with_cancel(
+    ordinal: &[f64],
+    metric: &[f64],
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<f64> {
+    crate::error::check_cancel(cancel)?;
     if ordinal.len() != metric.len() || ordinal.is_empty() {
-        return 0.0;
+        return Ok(0.0);
     }
     let n = ordinal.len();
     let categories = unique_sorted(ordinal);
     if categories.len() < 2 {
-        return 0.0;
+        return Ok(0.0);
     }
-    let mean = crate::linalg::mean(metric);
-    let sd = crate::linalg::sd(metric);
+    let mean = crate::linalg::mean_with_cancel(metric, cancel)?;
+    let sd = crate::linalg::sd_with_cancel(metric, cancel)?;
     if sd <= 1e-15 {
-        return 0.0;
+        return Ok(0.0);
     }
     let z: Vec<f64> = metric.iter().map(|v| (v - mean) / sd).collect();
     let orda: Vec<usize> = ordinal
@@ -264,41 +310,61 @@ pub fn polyserial(ordinal: &[f64], metric: &[f64]) -> f64 {
     bounds.push(-10.0);
     bounds.extend(tau.iter().copied());
     bounds.push(10.0);
-    let log_likelihood = |rho: f64| -> f64 {
+    let log_likelihood = |rho: f64| -> Result<f64> {
         let s = (1.0 - rho * rho).sqrt();
         let mut total = 0.0;
         for i in 0..n {
+            if i % 4096 == 0 {
+                crate::error::check_cancel(cancel)?;
+            }
             let c = orda[i];
             let upper = normal_cdf((bounds[c + 1] - rho * z[i]) / s);
             let lower = normal_cdf((bounds[c] - rho * z[i]) / s);
             let probability = (upper - lower).clamp(1e-300, 1.0);
             total += probability.ln();
         }
-        total
+        Ok(total)
     };
-    let (rho, _) = golden_max(log_likelihood, -0.999, 0.999, 1e-6);
-    rho
+    let (rho, _) = golden_max(log_likelihood, -0.999, 0.999, 1e-6, cancel)?;
+    Ok(rho)
 }
 
 /// Correlation matrix that uses polychoric, polyserial and Pearson
 /// correlations according to the detected column kinds.
 pub fn ordinal_correlation_matrix(dataset: &Dataset) -> Vec<Vec<f64>> {
-    ordinal_correlation_matrix_with(&detect_columns(dataset), dataset)
+    ordinal_correlation_matrix_with_cancel(&detect_columns(dataset), dataset, None)
+        .unwrap_or_default()
 }
 
-fn ordinal_correlation_matrix_with(kinds: &[ColumnKind], dataset: &Dataset) -> Vec<Vec<f64>> {
+fn ordinal_correlation_matrix_with_cancel(
+    kinds: &[ColumnKind],
+    dataset: &Dataset,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Vec<Vec<f64>>> {
+    crate::error::check_cancel(cancel)?;
     let p = dataset.n_vars();
-    let columns: Vec<Vec<f64>> = (0..p).map(|j| dataset.column(j)).collect();
+    let mut columns: Vec<Vec<f64>> = Vec::with_capacity(p);
+    for j in 0..p {
+        crate::error::check_cancel(cancel)?;
+        columns.push(dataset.column_with_cancel(j, cancel)?);
+    }
     let mut r = vec![vec![0.0; p]; p];
     for i in 0..p {
+        crate::error::check_cancel(cancel)?;
         r[i][i] = 1.0;
         for j in (i + 1)..p {
             let value = match (kinds[i], kinds[j]) {
-                (ColumnKind::Ordinal, ColumnKind::Ordinal) => polychoric(&columns[i], &columns[j]),
-                (ColumnKind::Ordinal, ColumnKind::Metric) => polyserial(&columns[i], &columns[j]),
-                (ColumnKind::Metric, ColumnKind::Ordinal) => polyserial(&columns[j], &columns[i]),
+                (ColumnKind::Ordinal, ColumnKind::Ordinal) => {
+                    polychoric_with_cancel(&columns[i], &columns[j], cancel)?
+                }
+                (ColumnKind::Ordinal, ColumnKind::Metric) => {
+                    polyserial_with_cancel(&columns[i], &columns[j], cancel)?
+                }
+                (ColumnKind::Metric, ColumnKind::Ordinal) => {
+                    polyserial_with_cancel(&columns[j], &columns[i], cancel)?
+                }
                 (ColumnKind::Metric, ColumnKind::Metric) => {
-                    crate::linalg::corr(&columns[i], &columns[j])
+                    crate::linalg::corr_with_cancel(&columns[i], &columns[j], cancel)?
                 }
             };
             let value = if value.is_finite() {
@@ -310,13 +376,18 @@ fn ordinal_correlation_matrix_with(kinds: &[ColumnKind], dataset: &Dataset) -> V
             r[j][i] = value;
         }
     }
-    r
+    Ok(r)
 }
 
-fn cholesky(matrix: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
+fn cholesky(
+    matrix: &[Vec<f64>],
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Option<Vec<Vec<f64>>>> {
+    crate::error::check_cancel(cancel)?;
     let n = matrix.len();
     let mut lower = vec![vec![0.0; n]; n];
     for i in 0..n {
+        crate::error::check_cancel(cancel)?;
         for j in 0..=i {
             let mut sum = matrix[i][j];
             for k in 0..j {
@@ -324,7 +395,7 @@ fn cholesky(matrix: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
             }
             if i == j {
                 if sum <= 1e-12 {
-                    return None;
+                    return Ok(None);
                 }
                 lower[i][j] = sum.sqrt();
             } else {
@@ -332,7 +403,7 @@ fn cholesky(matrix: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
             }
         }
     }
-    Some(lower)
+    Ok(Some(lower))
 }
 
 /// Builds a synthetic sample whose correlation matrix approximates `r` and
@@ -344,10 +415,13 @@ fn estimate_from_correlation(
     model: &ResolvedModel,
     options: &PlsOptions,
     seed: u64,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<PlsResult> {
+    crate::error::check_cancel(cancel)?;
     let p = r.len();
     let mut factor = None;
     for ridge in [0.0, 1e-8, 1e-6, 1e-4, 1e-3, 1e-2, 5e-2] {
+        crate::error::check_cancel(cancel)?;
         let mut adjusted = r.to_vec();
         if ridge > 0.0 {
             let mut trace = 0.0;
@@ -358,7 +432,7 @@ fn estimate_from_correlation(
                 adjusted[i][i] += ridge * trace / p as f64;
             }
         }
-        if let Some(l) = cholesky(&adjusted) {
+        if let Some(l) = cholesky(&adjusted, cancel)? {
             factor = Some(l);
             break;
         }
@@ -368,7 +442,10 @@ fn estimate_from_correlation(
     })?;
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
     let mut rows: Vec<Vec<f64>> = Vec::with_capacity(n_sim);
-    for _ in 0..n_sim {
+    for draw in 0..n_sim {
+        if draw % 64 == 0 {
+            crate::error::check_cancel(cancel)?;
+        }
         let mut normal_draws = vec![0.0; p];
         for value in normal_draws.iter_mut() {
             // Box-Muller with a guard against log(0).
@@ -385,22 +462,28 @@ fn estimate_from_correlation(
         rows.push(row);
     }
     let synthetic = Dataset::new(columns.to_vec(), rows)?;
-    estimate(&synthetic, model, options)
+    crate::algorithm::estimate_with_cancel(&synthetic, model, options, cancel)
 }
 
 /// Reduces the dataset and model to the indicator columns used by the model,
 /// re-indexing the model accordingly. Ordinal correlations are only computed
 /// for these columns.
-fn model_columns(dataset: &Dataset, model: &ResolvedModel) -> (Dataset, ResolvedModel) {
+fn model_columns_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<(Dataset, ResolvedModel)> {
+    crate::error::check_cancel(cancel)?;
     let mut used: Vec<usize> = Vec::new();
     for construct in &model.constructs {
+        crate::error::check_cancel(cancel)?;
         for &column in &construct.indicators {
             if !used.contains(&column) {
                 used.push(column);
             }
         }
     }
-    let subset = dataset.subset_columns(&used);
+    let subset = dataset.subset_columns_with_cancel(&used, cancel)?;
     let mut mapped = model.clone();
     for construct in &mut mapped.constructs {
         for indicator in construct.indicators.iter_mut() {
@@ -410,19 +493,34 @@ fn model_columns(dataset: &Dataset, model: &ResolvedModel) -> (Dataset, Resolved
                 .unwrap_or(0);
         }
     }
-    (subset, mapped)
+    Ok((subset, mapped))
 }
 
 /// Ordinal PLS-SEM estimation. Ordinal columns are detected automatically
 /// (integer-valued with 2-10 distinct categories); all other columns are
 /// treated as metric.
 pub fn ordpls(dataset: &Dataset, model: &ResolvedModel, options: &PlsOptions) -> Result<PlsResult> {
-    let (subset, mapped) = model_columns(dataset, model);
-    let r = ordinal_correlation_matrix(&subset);
+    ordpls_with_cancel(dataset, model, options, None)
+}
+
+pub fn ordpls_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<PlsResult> {
+    crate::error::check_cancel(cancel)?;
+    let (subset, mapped) = model_columns_with_cancel(dataset, model, cancel)?;
+    let r = ordinal_correlation_matrix_with_cancel(
+        &detect_columns_with_cancel(&subset, cancel)?,
+        &subset,
+        cancel,
+    )?;
+    crate::error::check_cancel(cancel)?;
     let n_sim = dataset.n_obs().max(1000);
     // Deterministic seed so repeated runs on the same data are identical.
     let seed = 0x00DD_BA11_u64 ^ (dataset.n_obs() as u64).wrapping_mul(0x9E37_79B9);
-    estimate_from_correlation(&r, n_sim, &subset.columns, &mapped, options, seed)
+    estimate_from_correlation(&r, n_sim, &subset.columns, &mapped, options, seed, cancel)
 }
 
 fn ordpls_with_seed(
@@ -430,11 +528,17 @@ fn ordpls_with_seed(
     model: &ResolvedModel,
     options: &PlsOptions,
     seed: u64,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<PlsResult> {
-    let (subset, mapped) = model_columns(dataset, model);
-    let r = ordinal_correlation_matrix(&subset);
+    crate::error::check_cancel(cancel)?;
+    let (subset, mapped) = model_columns_with_cancel(dataset, model, cancel)?;
+    let r = ordinal_correlation_matrix_with_cancel(
+        &detect_columns_with_cancel(&subset, cancel)?,
+        &subset,
+        cancel,
+    )?;
     let n_sim = dataset.n_obs().max(1000);
-    estimate_from_correlation(&r, n_sim, &subset.columns, &mapped, options, seed)
+    estimate_from_correlation(&r, n_sim, &subset.columns, &mapped, options, seed, cancel)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -453,12 +557,23 @@ pub fn ordpls_bootstrap(
     options: &PlsOptions,
     bootstrap: &BootstrapOptions,
 ) -> Result<OrdPlsBootstrapResult> {
+    ordpls_bootstrap_with_cancel(dataset, model, options, bootstrap, None)
+}
+
+pub fn ordpls_bootstrap_with_cancel(
+    dataset: &Dataset,
+    model: &ResolvedModel,
+    options: &PlsOptions,
+    bootstrap: &BootstrapOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<OrdPlsBootstrapResult> {
+    crate::error::check_cancel(cancel)?;
     if bootstrap.samples == 0 {
         return Err(PlsError::Numerical(
             "bootstrap samples must be positive".into(),
         ));
     }
-    let original = ordpls(dataset, model, options)?;
+    let original = ordpls_with_cancel(dataset, model, options, cancel)?;
     let n = dataset.n_obs();
     let k = model.constructs.len();
     let mut rng = ChaCha8Rng::seed_from_u64(bootstrap.seed);
@@ -467,15 +582,18 @@ pub fn ordpls_bootstrap(
     let mut loading_samples: Vec<Vec<f64>> = vec![Vec::new(); original.indicator_names.len()];
     let mut successful = 0usize;
     for sample_index in 0..bootstrap.samples {
+        crate::error::check_cancel(cancel)?;
         let indices: Vec<usize> = (0..n).map(|_| rng.random_range(0..n)).collect();
-        let sample = dataset.subset_rows(&indices);
+        let sample = dataset.subset_rows_with_cancel(&indices, cancel)?;
         let result = match ordpls_with_seed(
             &sample,
             model,
             options,
             bootstrap.seed ^ (sample_index as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15),
+            cancel,
         ) {
             Ok(result) if result.converged => result,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
             _ => continue,
         };
         successful += 1;
@@ -501,29 +619,32 @@ pub fn ordpls_bootstrap(
     let mut paths = Vec::new();
     for &(from, to) in &model.paths {
         let slot = from * k + to;
-        let direct = summarize(
+        let direct = summarize_with_cancel(
             original.path_matrix[from][to],
             &direct_samples[slot],
             bootstrap.level,
             bootstrap.bias_corrected,
-        );
-        let total = summarize(
+            cancel,
+        )?;
+        let total = summarize_with_cancel(
             original.total_effects[from][to],
             &total_samples[slot],
             bootstrap.level,
             bootstrap.bias_corrected,
-        );
+            cancel,
+        )?;
         let indirect_samples: Vec<f64> = direct_samples[slot]
             .iter()
             .zip(total_samples[slot].iter())
             .map(|(direct, total)| total - direct)
             .collect();
-        let indirect = summarize(
+        let indirect = summarize_with_cancel(
             original.total_effects[from][to] - original.path_matrix[from][to],
             &indirect_samples,
             bootstrap.level,
             bootstrap.bias_corrected,
-        );
+            cancel,
+        )?;
         paths.push(BootstrapPath {
             from: model.constructs[from].name.clone(),
             to: model.constructs[to].name.clone(),
@@ -539,12 +660,13 @@ pub fn ordpls_bootstrap(
             loadings.push(BootstrapLoading {
                 construct: construct.name.clone(),
                 indicator: dataset.columns[column].clone(),
-                summary: summarize(
+                summary: summarize_with_cancel(
                     original.loadings[j][position],
                     &loading_samples[flat],
                     bootstrap.level,
                     bootstrap.bias_corrected,
-                ),
+                    cancel,
+                )?,
             });
             flat += 1;
         }
@@ -733,6 +855,8 @@ mod tests {
                 seed: 3,
                 level: 0.95,
                 bias_corrected: false,
+                confidence_method: crate::resample::ConfidenceMethod::Percentile,
+                two_sided: true,
             },
         )
         .unwrap();

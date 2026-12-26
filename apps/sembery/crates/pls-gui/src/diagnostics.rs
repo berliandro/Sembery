@@ -2,8 +2,9 @@
 //! open config/log files. Nothing is ever uploaded; everything stays in
 //! `%APPDATA%\\Sembery\\logs`.
 
-use std::io::Write;
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::prefs::Preferences;
@@ -141,14 +142,82 @@ pub fn reveal_path(path: &Path) {
     }
 }
 
-/// Reads the last `max_lines` of the local log for the diagnostics view.
-pub fn tail(max_lines: usize) -> String {
-    let Ok(text) = std::fs::read_to_string(log_path()) else {
-        return String::new();
+const TAIL_CHUNK_BYTES: u64 = 8 * 1024;
+
+/// Cooperative-cancellable tail reader: reads the log backwards in 8 KiB
+/// chunks until enough trailing lines are available (or the file start is
+/// reached), checking cancellation around each chunk. Missing/unreadable logs
+/// return an empty string like the legacy wrapper.
+fn tail_file_with_cancel(
+    path: &Path,
+    max_lines: usize,
+    cancel: Option<&AtomicBool>,
+) -> pls_core::Result<String> {
+    let cancelled =
+        |cancel: Option<&AtomicBool>| cancel.is_some_and(|flag| flag.load(Ordering::Relaxed));
+    if cancelled(cancel) {
+        return Err(pls_core::PlsError::Cancelled);
+    }
+    if max_lines == 0 {
+        return Ok(String::new());
+    }
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return Ok(String::new());
+    };
+    let Ok(length) = file.metadata().map(|meta| meta.len()) else {
+        return Ok(String::new());
+    };
+    let mut buffer: Vec<u8> = Vec::new();
+    let mut position = length;
+    let mut newlines = 0usize;
+    while position > 0 && newlines <= max_lines {
+        if cancelled(cancel) {
+            return Err(pls_core::PlsError::Cancelled);
+        }
+        let take = TAIL_CHUNK_BYTES.min(position);
+        position -= take;
+        if file.seek(SeekFrom::Start(position)).is_err() {
+            return Ok(String::new());
+        }
+        let mut chunk = vec![0u8; take as usize];
+        if file.read_exact(&mut chunk).is_err() {
+            return Ok(String::new());
+        }
+        if cancelled(cancel) {
+            return Err(pls_core::PlsError::Cancelled);
+        }
+        newlines += chunk.iter().filter(|&&byte| byte == b'\n').count();
+        chunk.extend_from_slice(&buffer);
+        buffer = chunk;
+    }
+    // If the read stopped before the file start, drop the leading partial line
+    // (it starts at an arbitrary UTF-8 boundary and is not among the last
+    // `max_lines` complete lines).
+    let bytes = if position > 0 {
+        match buffer.iter().position(|&byte| byte == b'\n') {
+            Some(index) => &buffer[index + 1..],
+            None => &buffer[..],
+        }
+    } else {
+        &buffer[..]
+    };
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return Ok(String::new());
     };
     let lines: Vec<&str> = text.lines().collect();
     let start = lines.len().saturating_sub(max_lines);
-    lines[start..].join("\n")
+    Ok(lines[start..].join("\n"))
+}
+
+/// Reads the last `max_lines` of the local log for the diagnostics view.
+pub fn tail(max_lines: usize) -> String {
+    tail_with_cancel(max_lines, None).unwrap_or_default()
+}
+
+/// Cooperative-cancellable variant of [`tail`] with bounded 8 KiB trailing
+/// reads and cancellation propagated between chunks.
+pub fn tail_with_cancel(max_lines: usize, cancel: Option<&AtomicBool>) -> pls_core::Result<String> {
+    tail_file_with_cancel(&log_path(), max_lines, cancel)
 }
 
 /// Standard header included in copied diagnostics.
@@ -191,5 +260,44 @@ mod tests {
         assert!(header.contains("150%"));
         assert!(header.contains("preferences.json"));
         assert!(header.contains("sembery.log"));
+    }
+
+    #[test]
+    fn cancellable_log_tail_matches_legacy_and_propagates_cancel() {
+        let dir = std::env::temp_dir().join(format!(
+            "sembery-diagnostics-tail-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("sembery.log");
+        let mut content = String::new();
+        for index in 0..900 {
+            content.push_str(&format!(
+                "[2026-12-26 02:00:00Z] [test] line {index} caf\u{e9} payload padding padding padding\n"
+            ));
+        }
+        std::fs::write(&log, &content).unwrap();
+        let expected_lines: Vec<&str> = content.lines().collect();
+        let expected = expected_lines[expected_lines.len() - 40..].join("\n");
+        let active = AtomicBool::new(false);
+        let legacy_equivalent = tail_file_with_cancel(&log, 40, None).unwrap();
+        let cancellable = tail_file_with_cancel(&log, 40, Some(&active)).unwrap();
+        assert_eq!(legacy_equivalent, expected);
+        assert_eq!(cancellable, expected);
+        assert_eq!(tail_file_with_cancel(&log, 0, Some(&active)).unwrap(), "");
+        assert_eq!(
+            tail_file_with_cancel(&dir.join("missing.log"), 6, Some(&active)).unwrap(),
+            ""
+        );
+        let cancelled = AtomicBool::new(true);
+        assert!(matches!(
+            tail_file_with_cancel(&log, 40, Some(&cancelled)),
+            Err(pls_core::PlsError::Cancelled)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

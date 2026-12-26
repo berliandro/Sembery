@@ -1,34 +1,45 @@
 mod report;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use pls_core::Dataset;
 use pls_core::advanced::{
-    MgaOptions, NcaCeiling, NcaOptions, ipma_with_scales, linear_regression, mga, nca, plsc,
+    MgaOptions, NcaCeiling, NcaOptions, ipma_with_indicator_scales_with_cancel,
+    ipma_with_scales_with_cancel, linear_regression_with_cancel, mga_with_cancel, nca_with_cancel,
+    plsc_with_cancel,
 };
-use pls_core::algorithm::{PlsResult, estimate};
-use pls_core::cbsem::{CbSemMgaOptions, CbSemOptions, cb_sem, cb_sem_bootstrap, cb_sem_mga};
-use pls_core::copula::{gaussian_copula_pls, gaussian_copula_regression};
-use pls_core::cta::{CtaOptions, cta_pls};
-use pls_core::fimix::{FimixOptions, fimix, fimix_select};
-use pls_core::gsca::{GscaOptions, gsca, gsca_bootstrap};
-use pls_core::logistic::{LogisticOptions, logistic_regression};
-use pls_core::micom::{MicomOptions, micom};
+use pls_core::algorithm::{PlsResult, estimate_with_cancel};
+use pls_core::cbsem::{
+    CbSemMgaOptions, CbSemOptions, cb_sem_bootstrap_with_cancel, cb_sem_mga_with_cancel,
+    cb_sem_with_cancel,
+};
+use pls_core::copula::{gaussian_copula_pls_with_cancel, gaussian_copula_regression_with_cancel};
+use pls_core::cta::{CtaOptions, cta_pls_with_cancel};
+use pls_core::fimix::{FimixOptions, fimix_select_with_cancel, fimix_with_cancel};
+use pls_core::gsca::{GscaOptions, gsca_bootstrap_with_cancel, gsca_with_cancel};
+use pls_core::logistic::{LogisticOptions, logistic_regression_with_cancel};
+use pls_core::micom::{MicomOptions, micom_with_cancel};
 use pls_core::model::{ModelSpec, ResolvedModel};
-use pls_core::moderation::{InteractionSpec, moderation};
-use pls_core::ordpls::{ordpls, ordpls_bootstrap};
-use pls_core::partials::{mediation, mga_bootstrap, plsc_bootstrap};
-use pls_core::pca::pca;
-use pls_core::pos::{PosCriterion, PosOptions, pls_pos};
-use pls_core::power::{PowerOptions, minimum_sample_size};
-use pls_core::process::{DataMetric, ProcessOptions, process_analysis, regression_bootstrap};
-use pls_core::resample::{
-    BlindfoldOptions, BootstrapOptions, PredictOptions, blindfold, bootstrap, cvpat, cvpat_compare,
-    plspredict,
+use pls_core::moderation::{InteractionSpec, moderation_with_cancel};
+use pls_core::ordpls::{ordpls_bootstrap_with_cancel, ordpls_with_cancel};
+use pls_core::partials::{
+    mediation_with_cancel, mga_bootstrap_with_cancel, plsc_bootstrap_with_cancel,
 };
-use pls_core::weighted::weighted_pls_by_column;
+use pls_core::pca::pca_with_cancel;
+use pls_core::pos::{PosCriterion, PosInitialSeparation, PosOptions, pls_pos_with_cancel};
+use pls_core::power::{PowerOptions, minimum_sample_size_with_cancel};
+use pls_core::process::{
+    DataMetric, ProcessOptions, process_analysis_with_cancel, regression_bootstrap_with_cancel,
+};
+use pls_core::resample::{
+    BlindfoldOptions, BootstrapOptions, ConfidenceMethod, PredictOptions, PredictionType,
+    blindfold_with_cancel, bootstrap_with_cancel, cvpat_compare_with_cancel, cvpat_with_cancel,
+    plspredict_with_cancel,
+};
+use pls_core::weighted::weighted_pls_by_column_with_cancel;
 use pls_io::Project;
 use serde::Serialize;
 
@@ -41,6 +52,88 @@ use serde::Serialize;
 struct Cli {
     #[command(subcommand)]
     command: Command,
+    /// Create this file (or directory) to cooperatively cancel the running analysis
+    #[arg(long, global = true, value_name = "PATH")]
+    cancel_file: Option<PathBuf>,
+    /// Deterministic cancellation hook: request cancellation after this many milliseconds
+    #[arg(long, global = true, value_name = "MS")]
+    cancel_after_ms: Option<u64>,
+}
+
+/// Cooperative cancellation flag for every CLI analysis. Ctrl-C / SIGINT, the
+/// optional `--cancel-file` watcher and the `--cancel-after-ms` hook set it.
+static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+fn cancel_flag() -> Option<&'static AtomicBool> {
+    Some(&CANCEL_REQUESTED)
+}
+
+fn request_cancel() {
+    CANCEL_REQUESTED.store(true, Ordering::SeqCst);
+}
+
+#[cfg(windows)]
+fn install_cancel_handler() {
+    use windows_sys::Win32::System::Console::{
+        CTRL_BREAK_EVENT, CTRL_C_EVENT, SetConsoleCtrlHandler,
+    };
+    unsafe extern "system" fn handler(ctrl_type: u32) -> i32 {
+        if ctrl_type == CTRL_C_EVENT || ctrl_type == CTRL_BREAK_EVENT {
+            request_cancel();
+            1
+        } else {
+            0
+        }
+    }
+    unsafe {
+        SetConsoleCtrlHandler(Some(handler), 1);
+    }
+}
+
+#[cfg(unix)]
+extern "C" fn handle_signal(_signal: libc::c_int) {
+    request_cancel();
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn install_cancel_handler() {
+    let handler = handle_signal as extern "C" fn(libc::c_int);
+    unsafe {
+        libc::signal(libc::SIGINT, handler as usize as libc::sighandler_t);
+        libc::signal(libc::SIGTERM, handler as usize as libc::sighandler_t);
+    }
+}
+
+#[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
+fn install_cancel_handler() {
+    unsafe {
+        libc::signal(libc::SIGINT, Some(handle_signal));
+        libc::signal(libc::SIGTERM, Some(handle_signal));
+    }
+}
+
+#[cfg(not(any(windows, unix)))]
+fn install_cancel_handler() {}
+
+fn start_cancellation(cancel_file: Option<PathBuf>, cancel_after_ms: Option<u64>) {
+    install_cancel_handler();
+    if let Some(path) = cancel_file {
+        std::thread::spawn(move || {
+            while !CANCEL_REQUESTED.load(Ordering::Relaxed) {
+                if path.exists() {
+                    request_cancel();
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        });
+    }
+    if let Some(milliseconds) = cancel_after_ms {
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(milliseconds));
+            request_cancel();
+        });
+    }
 }
 
 #[derive(Subcommand)]
@@ -49,17 +142,35 @@ enum Command {
     Run {
         #[arg(long)]
         project: PathBuf,
+        /// Missing-score strategy for pairwise data: zero-filled (default) or available-case
+        #[arg(long)]
+        pairwise_scores: Option<String>,
     },
     /// Bootstrap path coefficients, indirect effects, weights, loadings, reliability and R2
     Bootstrap {
         #[arg(long)]
         project: PathBuf,
-        #[arg(long, default_value_t = 5000)]
+        #[arg(long, default_value_t = 10000)]
         samples: usize,
         #[arg(long, default_value_t = 42)]
         seed: u64,
         #[arg(long, default_value_t = 0.95)]
         level: f64,
+        /// Confidence interval method: percentile, bias-corrected, bca, studentized
+        #[arg(long, default_value = "percentile")]
+        confidence_method: String,
+        /// Perform a one-sided significance test instead of two-sided
+        #[arg(long, default_value_t = false)]
+        one_sided: bool,
+        /// Optional two-stage moderation conditional effects: predictor construct
+        #[arg(long)]
+        conditional_from: Option<String>,
+        /// Optional two-stage moderation conditional effects: moderator construct
+        #[arg(long)]
+        conditional_moderator: Option<String>,
+        /// Optional two-stage moderation conditional effects: dependent construct
+        #[arg(long)]
+        conditional_to: Option<String>,
     },
     /// Blindfolding Q2 (communality and redundancy)
     Blindfold {
@@ -78,6 +189,9 @@ enum Command {
         repetitions: usize,
         #[arg(long, default_value_t = 42)]
         seed: u64,
+        /// Benchmark predictor set: earliest (default) or direct antecedents
+        #[arg(long, default_value = "earliest")]
+        prediction_type: String,
     },
     /// Importance-performance map analysis
     Ipma {
@@ -98,11 +212,14 @@ enum Command {
         project: PathBuf,
         #[arg(long)]
         group: String,
+        /// Optional named data group set from the project (overrides --group column)
+        #[arg(long)]
+        group_set: Option<String>,
         #[arg(long)]
         a: f64,
         #[arg(long)]
         b: f64,
-        #[arg(long, default_value_t = 500)]
+        #[arg(long, default_value_t = 1000)]
         permutations: usize,
         /// Additional bootstrap MGA with this many samples (0 disables)
         #[arg(long, default_value_t = 0)]
@@ -128,10 +245,16 @@ enum Command {
         cause: String,
         #[arg(long)]
         outcome: String,
-        #[arg(long, default_value_t = 500)]
+        #[arg(long, default_value_t = 5000)]
         permutations: usize,
         #[arg(long, default_value = "ce-fdh")]
         ceiling: String,
+        /// Numerical ceiling-search resolution (legacy Sembery option)
+        #[arg(long, default_value_t = 100)]
+        steps: usize,
+        /// Number of steps for the bottleneck table (SmartPLS default 10)
+        #[arg(long, default_value_t = 10)]
+        bottleneck_steps: usize,
     },
     /// Linear regression with an intercept (optional bootstrap)
     Regression {
@@ -156,6 +279,9 @@ enum Command {
         repetitions: usize,
         #[arg(long, default_value_t = 42)]
         seed: u64,
+        /// Benchmark predictor set: earliest (default) or direct antecedents
+        #[arg(long, default_value = "earliest")]
+        prediction_type: String,
     },
     /// CVPAT model comparison (with BIC and Akaike weights)
     CvpCompare {
@@ -176,7 +302,10 @@ enum Command {
         project: PathBuf,
         #[arg(long)]
         group: String,
-        #[arg(long, default_value_t = 500)]
+        /// Optional named data group set from the project (overrides --group column)
+        #[arg(long)]
+        group_set: Option<String>,
+        #[arg(long, default_value_t = 1000)]
         permutations: usize,
         #[arg(long, default_value_t = 42)]
         seed: u64,
@@ -341,12 +470,27 @@ enum Command {
         groups: usize,
         #[arg(long, default_value_t = 3)]
         repetitions: usize,
-        #[arg(long, default_value_t = 25)]
+        #[arg(long, default_value_t = 1000)]
         max_iterations: usize,
         #[arg(long, default_value_t = 42)]
         seed: u64,
         #[arg(long, default_value_t = false)]
         weighted: bool,
+        /// Maximum observations tested per reassignment pass (SmartPLS search depth)
+        #[arg(long, default_value_t = 1000)]
+        search_depth: usize,
+        /// Initial separation: random (default) or fimix
+        #[arg(long, default_value = "random")]
+        initial_separation: String,
+        /// Optimization criterion: sum, target, weighted, target-weighted
+        #[arg(long)]
+        criterion: Option<String>,
+        /// Target construct for target/target-weighted criteria
+        #[arg(long)]
+        target_construct: Option<String>,
+        /// Use a pre-segmentation round before hill climbing
+        #[arg(long, default_value_t = false)]
+        pre_segmentation: bool,
     },
     /// Regression-based path analysis (PROCESS-style) with bootstrap indirect effects
     Process {
@@ -360,7 +504,7 @@ enum Command {
         mediators: Vec<String>,
         #[arg(long, num_args = 1..)]
         controls: Vec<String>,
-        #[arg(long, default_value_t = 5000)]
+        #[arg(long, default_value_t = 500)]
         bootstrap: usize,
         #[arg(long, default_value_t = 42)]
         seed: u64,
@@ -368,6 +512,9 @@ enum Command {
         standardized: bool,
         #[arg(long, default_value_t = false)]
         no_controls: bool,
+        /// Indirect-effect CI method: percentile, bias-corrected, bca, studentized
+        #[arg(long, default_value = "percentile")]
+        confidence_method: String,
     },
     /// Gaussian copula regression (endogeneity control function)
     CopulaRegression {
@@ -439,11 +586,36 @@ enum Command {
 }
 
 fn load(project_path: &Path) -> Result<(Project, Dataset)> {
-    Project::load(project_path).map_err(Into::into)
+    Project::load_with_cancel(project_path, cancel_flag()).map_err(Into::into)
 }
 
 fn resolve(project: &Project, dataset: &Dataset) -> Result<ResolvedModel> {
-    project.model.resolve(dataset).map_err(Into::into)
+    project
+        .model
+        .resolve_with_cancel(dataset, cancel_flag())
+        .map_err(Into::into)
+}
+
+/// Extracts the logistic outcome and predictor columns through the public
+/// cancellable Dataset helper so pre-analysis column copies honor cancellation.
+fn logistic_columns(
+    dataset: &Dataset,
+    outcome: &str,
+    predictors: &[String],
+    cancel: Option<&AtomicBool>,
+) -> Result<(Vec<f64>, Vec<Vec<f64>>)> {
+    let outcome_column = dataset
+        .column_index(outcome)
+        .with_context(|| format!("unknown column: {outcome}"))?;
+    let y = dataset.column_with_cancel(outcome_column, cancel)?;
+    let mut columns = Vec::with_capacity(predictors.len());
+    for predictor in predictors {
+        let column = dataset
+            .column_index(predictor)
+            .with_context(|| format!("unknown column: {predictor}"))?;
+        columns.push(dataset.column_with_cancel(column, cancel)?);
+    }
+    Ok((y, columns))
 }
 
 fn base(project_path: &Path) -> PathBuf {
@@ -459,6 +631,14 @@ fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     Ok(())
 }
 
+fn print_number(value: f64) -> String {
+    if value.is_finite() {
+        format!("{value:.3}")
+    } else {
+        "n/a".to_string()
+    }
+}
+
 fn print_result(result: &PlsResult) {
     println!(
         "Converged: {} after {} iterations",
@@ -466,14 +646,21 @@ fn print_result(result: &PlsResult) {
     );
     println!();
     println!(
-        "{:<14} {:>8} {:>8} {:>8} {:>8} {:>8}",
-        "Construct", "alpha", "rho_A", "rho_C", "AVE", "R2"
+        "{:<14} {:>8} {:>8} {:>8} {:>8} {:>8} {:>10}",
+        "Construct", "alpha", "rho_A", "rho_C", "AVE", "R2", "R2 adj"
     );
     for (index, name) in result.construct_names.iter().enumerate() {
         let metric = &result.metrics[index];
+        let r2_adjusted = result.r2_adjusted.get(index).copied().unwrap_or(f64::NAN);
         println!(
-            "{:<14} {:>8.3} {:>8.3} {:>8.3} {:>8.3} {:>8.3}",
-            name, metric.alpha, metric.rho_a, metric.rho_c, metric.ave, result.r2[index]
+            "{:<14} {:>8.3} {:>8.3} {:>8.3} {:>8.3} {:>8.3} {:>10}",
+            name,
+            metric.alpha,
+            metric.rho_a,
+            metric.rho_c,
+            metric.ave,
+            result.r2[index],
+            print_number(r2_adjusted)
         );
     }
     println!();
@@ -492,7 +679,85 @@ fn print_result(result: &PlsResult) {
         }
     }
     println!();
-    println!("SRMR: {:.3}", result.srmr);
+    println!("Collinearity statistics (VIF) - Inner model");
+    println!("{:<14} {:<14} {:>8}", "Predictor", "Endogenous", "VIF");
+    for (target, name) in result.construct_names.iter().enumerate() {
+        let values = result.inner_vif.get(target).cloned().unwrap_or_default();
+        let predictors: Vec<String> = result
+            .inner_vif_predictors
+            .get(target)
+            .cloned()
+            .filter(|names| names.len() == values.len())
+            .unwrap_or_default();
+        for (position, value) in values.iter().enumerate() {
+            println!(
+                "{:<14} {:<14} {:>8}",
+                predictors
+                    .get(position)
+                    .cloned()
+                    .unwrap_or_else(|| format!("P{}", position + 1)),
+                name,
+                print_number(*value)
+            );
+        }
+    }
+    println!();
+    println!("Collinearity statistics (VIF) - Outer model");
+    println!("{:<14} {:<14} {:>8}", "Construct", "Indicator", "VIF");
+    let mut offset = 0usize;
+    for (construct_index, block) in result.loadings.iter().enumerate() {
+        let values = result
+            .outer_vif
+            .get(construct_index)
+            .cloned()
+            .unwrap_or_default();
+        for position in 0..block.len() {
+            let indicator = result
+                .indicator_names
+                .get(offset + position)
+                .cloned()
+                .unwrap_or_default();
+            let value = values.get(position).copied().unwrap_or(f64::NAN);
+            println!(
+                "{:<14} {:<14} {:>8}",
+                result.construct_names[construct_index],
+                indicator,
+                print_number(value)
+            );
+        }
+        offset += block.len();
+    }
+    println!();
+    println!("f-square");
+    println!("{:<14} {:<14} {:>8}", "Predictor", "Endogenous", "f2");
+    for effect in &result.f2 {
+        println!(
+            "{:<14} {:<14} {:>8}",
+            effect.from,
+            effect.to,
+            print_number(effect.f2)
+        );
+    }
+    println!();
+    let fit = &result.model_fit;
+    println!(
+        "SRMR: {} (saturated: {}); d_ULS: {}; d_G: {}; Chi-square: {}; df: {}; NFI: {}",
+        print_number(if fit.srmr != 0.0 {
+            fit.srmr
+        } else {
+            result.srmr
+        }),
+        print_number(if fit.srmr_saturated != 0.0 {
+            fit.srmr_saturated
+        } else {
+            result.srmr
+        }),
+        print_number(fit.d_uls),
+        print_number(fit.d_g),
+        print_number(fit.chi_square),
+        fit.df,
+        print_number(fit.nfi)
+    );
 }
 
 fn construct_index(model: &ResolvedModel, name: &str) -> Result<usize> {
@@ -519,17 +784,36 @@ fn bootstrap_options(samples: usize, seed: u64) -> BootstrapOptions {
         samples,
         seed,
         level: 0.95,
-        bias_corrected: true,
+        bias_corrected: false,
+        confidence_method: pls_core::resample::ConfidenceMethod::Percentile,
+        two_sided: true,
     }
 }
 
 fn run_cli() -> Result<()> {
     let cli = Cli::parse();
+    start_cancellation(cli.cancel_file.clone(), cli.cancel_after_ms);
     match cli.command {
-        Command::Run { project } => {
+        Command::Run {
+            project,
+            pairwise_scores,
+        } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = estimate(&dataset, &model, &proj.options)?;
+            let mut options = proj.options.clone();
+            if let Some(strategy) = pairwise_scores {
+                options.pairwise_scores = pls_core::algorithm::PairwiseScoreHandling::parse(&strategy)
+                    .ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "unknown pairwise score strategy {strategy:?} (use zero-filled or available-case)"
+                        )
+                    })?;
+            }
+            println!(
+                "Pairwise score handling: {}",
+                options.pairwise_scores.label()
+            );
+            let result = estimate_with_cancel(&dataset, &model, &options, cancel_flag())?;
             print_result(&result);
             let path = base(&project).join("results.json");
             write_json(&path, &result)?;
@@ -541,20 +825,51 @@ fn run_cli() -> Result<()> {
             samples,
             seed,
             level,
+            confidence_method,
+            one_sided,
+            conditional_from,
+            conditional_moderator,
+            conditional_to,
         } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = bootstrap(
-                &dataset,
-                &model,
-                &proj.options,
-                &BootstrapOptions {
-                    samples,
-                    seed,
-                    level,
-                    bias_corrected: true,
-                },
-            )?;
+            let method = pls_core::resample::ConfidenceMethod::parse(&confidence_method)
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "unknown confidence method {confidence_method:?} (use percentile, bias-corrected, bca or studentized)"
+                    )
+                })?;
+            let options = BootstrapOptions {
+                samples,
+                seed,
+                level,
+                bias_corrected: false,
+                confidence_method: method,
+                two_sided: !one_sided,
+            };
+            let result = match (conditional_from, conditional_moderator, conditional_to) {
+                (Some(from), Some(moderator), Some(to)) => {
+                    let spec = pls_core::moderation::InteractionSpec {
+                        from: construct_index(&model, &from)?,
+                        moderator: construct_index(&model, &moderator)?,
+                        to: construct_index(&model, &to)?,
+                    };
+                    pls_core::resample::bootstrap_moderation_with_cancel(
+                        &dataset,
+                        &model,
+                        &proj.options,
+                        &options,
+                        &spec,
+                        cancel_flag(),
+                    )?
+                }
+                (None, None, None) => {
+                    bootstrap_with_cancel(&dataset, &model, &proj.options, &options, cancel_flag())?
+                }
+                _ => bail!(
+                    "conditional bootstrap needs --conditional-from, --conditional-moderator and --conditional-to together"
+                ),
+            };
             println!(
                 "Bootstrap: {} requested, {} successful",
                 result.samples, result.successful
@@ -586,6 +901,49 @@ fn run_cli() -> Result<()> {
                     r2.construct, r2.summary.estimate, r2.summary.ci_low, r2.summary.ci_high
                 );
             }
+            for intercept in result.intercepts.iter().take(3) {
+                println!(
+                    "Intercept {:<10} {:<10} {:>7.3} CI=[{:>6.3}, {:>6.3}]",
+                    intercept.construct,
+                    intercept.indicator,
+                    intercept.summary.estimate,
+                    intercept.summary.percentile_low,
+                    intercept.summary.percentile_high
+                );
+            }
+            for effect in &result.f2 {
+                println!(
+                    "f2 {:<10} -> {:<10} {:>7.3} percentile CI=[{:>6.3}, {:>6.3}] BC CI=[{:>6.3}, {:>6.3}]",
+                    effect.from,
+                    effect.to,
+                    effect.summary.estimate,
+                    effect.summary.percentile_low,
+                    effect.summary.percentile_high,
+                    effect.summary.bias_corrected_low,
+                    effect.summary.bias_corrected_high
+                );
+            }
+            for effect in &result.conditional_effects {
+                println!(
+                    "Conditional {:<8} -> {:<8} moderator {:<8} at {:+.1}: slope={:>7.3} CI=[{:>6.3}, {:>6.3}]",
+                    effect.from,
+                    effect.to,
+                    effect.moderator,
+                    effect.moderator_value,
+                    effect.summary.estimate,
+                    effect.summary.percentile_low,
+                    effect.summary.percentile_high
+                );
+            }
+            if let Some(interaction) = &result.interaction {
+                println!(
+                    "Interaction {} x {} -> {}: {:>7.3}",
+                    interaction.from,
+                    interaction.moderator,
+                    interaction.to,
+                    interaction.summary.estimate
+                );
+            }
             let path = base(&project).join("bootstrap.json");
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
@@ -593,13 +951,14 @@ fn run_cli() -> Result<()> {
         Command::Blindfold { project, distance } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = blindfold(
+            let result = blindfold_with_cancel(
                 &dataset,
                 &model,
                 &proj.options,
                 &BlindfoldOptions {
                     omission_distance: distance,
                 },
+                cancel_flag(),
             )?;
             for construct in &result.constructs {
                 let redundancy = result
@@ -622,10 +981,16 @@ fn run_cli() -> Result<()> {
             folds,
             repetitions,
             seed,
+            prediction_type,
         } => {
+            let prediction_type = PredictionType::parse(&prediction_type).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "unknown prediction type {prediction_type:?} (use earliest or direct)"
+                )
+            })?;
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = plspredict(
+            let result = plspredict_with_cancel(
                 &dataset,
                 &model,
                 &proj.options,
@@ -633,19 +998,37 @@ fn run_cli() -> Result<()> {
                     folds,
                     repetitions,
                     seed,
+                    prediction_type,
                 },
+                cancel_flag(),
             )?;
+            println!("Prediction type: {}", result.prediction_type.label());
             for indicator in &result.indicators {
                 println!(
-                    "{:<12} {:<12} RMSE={:>7.3} MAE={:>7.3} Q2={:>7.3} LM_RMSE={:>7.3}",
+                    "{:<12} {:<12} RMSE={:>7.3} MAE={:>7.3} MAPE={:>7.3}% Q2={:>7.3} LM_RMSE={:>7.3} LM_MAPE={:>7.3}% IA_RMSE={:>7.3} IA_MAPE={:>7.3}%",
                     indicator.construct,
                     indicator.indicator,
                     indicator.rmse,
                     indicator.mae,
+                    indicator.mape,
                     indicator.q2_predict,
-                    indicator.lm_rmse
+                    indicator.lm_rmse,
+                    indicator.lm_mape,
+                    indicator.ia_rmse,
+                    indicator.ia_mape
                 );
             }
+            for lv in &result.lv_summary {
+                println!(
+                    "LV {:<12} RMSE={:>7.3} MAE={:>7.3} Q2={:>7.3} LM_RMSE={:>7.3} IA_RMSE={:>7.3}",
+                    lv.construct, lv.rmse, lv.mae, lv.q2_predict, lv.lm_rmse, lv.ia_rmse
+                );
+            }
+            println!(
+                "Observations: {} indicator rows, {} LV rows",
+                result.observations.len(),
+                result.lv_observations.len()
+            );
             let path = base(&project).join("predict.json");
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
@@ -664,9 +1047,43 @@ fn run_cli() -> Result<()> {
                 (None, None) => None,
                 _ => bail!("IPMA needs both --scale-min and --scale-max, or neither"),
             };
-            let result = estimate(&dataset, &model, &proj.options)?;
-            let result = ipma_with_scales(&dataset, &result, &model, target_index, scale)?;
+            let result = estimate_with_cancel(&dataset, &model, &proj.options, cancel_flag())?;
+            let indicator_scales: std::collections::BTreeMap<String, (f64, f64)> = proj
+                .indicator_settings
+                .iter()
+                .filter_map(
+                    |(name, settings)| match (settings.scale_min, settings.scale_max) {
+                        (Some(min), Some(max))
+                            if min.is_finite() && max.is_finite() && max > min =>
+                        {
+                            Some((name.clone(), (min, max)))
+                        }
+                        _ => None,
+                    },
+                )
+                .collect();
+            let result = if indicator_scales.is_empty() {
+                ipma_with_scales_with_cancel(
+                    &dataset,
+                    &result,
+                    &model,
+                    target_index,
+                    scale,
+                    cancel_flag(),
+                )?
+            } else {
+                ipma_with_indicator_scales_with_cancel(
+                    &dataset,
+                    &result,
+                    &model,
+                    target_index,
+                    &indicator_scales,
+                    scale,
+                    cancel_flag(),
+                )?
+            };
             println!("Performance scale: {}", result.performance_scale);
+            println!("Target LV performance: {:.3}", result.target_performance);
             for point in &result.points {
                 println!(
                     "{:<12} importance={:>7.3} performance={:>7.3}",
@@ -679,6 +1096,15 @@ fn run_cli() -> Result<()> {
                     point.construct, point.indicator, point.importance, point.performance
                 );
             }
+            for weight in &result.outer_weights {
+                println!(
+                    "  weight {:<12} {:<12} standardized={:>7.3} rescaled={:>7.3}",
+                    weight.construct,
+                    weight.indicator,
+                    weight.standardized_weight,
+                    weight.rescaled_weight
+                );
+            }
             let path = base(&project).join("ipma.json");
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
@@ -686,13 +1112,21 @@ fn run_cli() -> Result<()> {
         Command::Mga {
             project,
             group,
+            group_set,
             a,
             b,
             permutations,
             bootstrap: bootstrap_samples,
             seed,
         } => {
-            let (proj, dataset) = load(&project)?;
+            let (proj, mut dataset) = load(&project)?;
+            let group = if let Some(name) = group_set {
+                proj.apply_named_group(&mut dataset, &name).ok_or_else(|| {
+                    anyhow::anyhow!("named group set {name:?} not found or has wrong length")
+                })?
+            } else {
+                group
+            };
             let model = resolve(&proj, &dataset)?;
             let options = MgaOptions {
                 group_column: group,
@@ -701,7 +1135,7 @@ fn run_cli() -> Result<()> {
                 permutations,
                 seed,
             };
-            let result = mga(&dataset, &model, &proj.options, &options)?;
+            let result = mga_with_cancel(&dataset, &model, &proj.options, &options, cancel_flag())?;
             println!("Group A n={} group B n={}", result.n_a, result.n_b);
             for path in &result.paths {
                 println!(
@@ -719,12 +1153,13 @@ fn run_cli() -> Result<()> {
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
             if bootstrap_samples > 0 {
-                let boot = mga_bootstrap(
+                let boot = mga_bootstrap_with_cancel(
                     &dataset,
                     &model,
                     &proj.options,
                     &options,
                     &bootstrap_options(bootstrap_samples, seed),
+                    cancel_flag(),
                 )?;
                 println!(
                     "Bootstrap MGA: {} requested, {} successful",
@@ -756,7 +1191,7 @@ fn run_cli() -> Result<()> {
         } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = plsc(&dataset, &model, &proj.options)?;
+            let result = plsc_with_cancel(&dataset, &model, &proj.options, cancel_flag())?;
             println!("Admissible: {}", result.admissible);
             for (index, name) in result.construct_names.iter().enumerate() {
                 println!(
@@ -768,11 +1203,12 @@ fn run_cli() -> Result<()> {
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
             if bootstrap_samples > 0 {
-                let boot = plsc_bootstrap(
+                let boot = plsc_bootstrap_with_cancel(
                     &dataset,
                     &model,
                     &proj.options,
                     &bootstrap_options(bootstrap_samples, seed),
+                    cancel_flag(),
                 )?;
                 println!(
                     "PLSc bootstrap: {} requested, {} admissible",
@@ -801,6 +1237,8 @@ fn run_cli() -> Result<()> {
             outcome,
             permutations,
             ceiling,
+            steps,
+            bottleneck_steps,
         } => {
             let (_proj, dataset) = load(&project)?;
             let ceiling = match ceiling.to_lowercase().as_str() {
@@ -809,16 +1247,18 @@ fn run_cli() -> Result<()> {
                 "cr-lp" | "crlp" => NcaCeiling::CrLp,
                 other => bail!("unknown NCA ceiling {other}; use ce-fdh, cr-fdh or cr-lp"),
             };
-            let result = nca(
+            let result = nca_with_cancel(
                 &dataset,
                 &cause,
                 &outcome,
                 &NcaOptions {
-                    steps: 100,
+                    steps,
+                    bottleneck_steps,
                     permutations,
                     seed: 42,
                     ceiling,
                 },
+                cancel_flag(),
             )?;
             println!(
                 "{} -> {} ceiling={} d={:.3} p={:?}",
@@ -828,6 +1268,45 @@ fn run_cli() -> Result<()> {
                 result.effect_size,
                 result.p_value
             );
+            let optional_number = |value: f64, digits: usize| -> String {
+                if value.is_finite() {
+                    format!("{value:.digits$}")
+                } else {
+                    "n/a".to_string()
+                }
+            };
+            let above = result
+                .observations_above_ceiling
+                .map(|count| count.to_string())
+                .unwrap_or_else(|| "n/a".to_string());
+            println!(
+                "Accuracy={}% above={} CR-FDH slope={} intercept={} condition inefficiency={}% outcome inefficiency={}%",
+                optional_number(result.accuracy, 1),
+                above,
+                optional_number(result.cr_fdh_slope, 4),
+                optional_number(result.cr_fdh_intercept, 4),
+                optional_number(result.condition_inefficiency, 1),
+                optional_number(result.outcome_inefficiency, 1),
+            );
+            println!(
+                "Bottleneck table ({} steps, {} rows):",
+                bottleneck_steps,
+                result.bottleneck.len()
+            );
+            println!(
+                "{:>8} {:>12} {:>16} {:>6} {:>10}",
+                "Outcome%", "Outcome", "Required", "Count", "Percentile"
+            );
+            for row in &result.bottleneck {
+                let required = row
+                    .required
+                    .map(|value| format!("{value:>16.3}"))
+                    .unwrap_or_else(|| format!("{:>16}", "NN"));
+                println!(
+                    "{:>8.1} {:>12.3} {} {:>6} {:>10.2}",
+                    row.outcome_percent, row.outcome_value, required, row.count, row.percentile
+                );
+            }
             let path = base(&project).join("nca.json");
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
@@ -840,7 +1319,8 @@ fn run_cli() -> Result<()> {
             seed,
         } => {
             let (_proj, dataset) = load(&project)?;
-            let result = linear_regression(&dataset, &outcome, &predictors)?;
+            let result =
+                linear_regression_with_cancel(&dataset, &outcome, &predictors, cancel_flag())?;
             println!(
                 "R2={:.3} adjusted R2={:.3} n={}",
                 result.r2, result.adjusted_r2, result.n
@@ -859,11 +1339,12 @@ fn run_cli() -> Result<()> {
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
             if bootstrap_samples > 0 {
-                let boot = regression_bootstrap(
+                let boot = regression_bootstrap_with_cancel(
                     &dataset,
                     &outcome,
                     &predictors,
                     &bootstrap_options(bootstrap_samples, seed),
+                    cancel_flag(),
                 )?;
                 println!(
                     "Regression bootstrap: {} requested, {} successful",
@@ -890,10 +1371,16 @@ fn run_cli() -> Result<()> {
             folds,
             repetitions,
             seed,
+            prediction_type,
         } => {
+            let prediction_type = PredictionType::parse(&prediction_type).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "unknown prediction type {prediction_type:?} (use earliest or direct)"
+                )
+            })?;
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = cvpat(
+            let result = cvpat_with_cancel(
                 &dataset,
                 &model,
                 &proj.options,
@@ -901,8 +1388,11 @@ fn run_cli() -> Result<()> {
                     folds,
                     repetitions,
                     seed,
+                    prediction_type,
                 },
+                cancel_flag(),
             )?;
+            println!("Prediction type: {}", result.prediction_type.label());
             println!(
                 "CVPAT PLS loss={:.4} benchmark loss={:.4} difference={:.4} t={:.3} df={} p={:.4}",
                 result.model_loss,
@@ -912,14 +1402,26 @@ fn run_cli() -> Result<()> {
                 result.df,
                 result.p_value
             );
-            for construct in &result.constructs {
+            for comparison in &result.comparisons {
                 println!(
-                    "{:<12} PLS={:>8.4} benchmark={:>8.4} difference={:>8.4}",
-                    construct.construct,
-                    construct.model_loss,
-                    construct.benchmark_loss,
-                    construct.difference
+                    "{}: PLS loss={:.4} benchmark loss={:.4} difference={:.4} t={:.3} df={} p={:.4}",
+                    comparison.benchmark,
+                    comparison.model_loss,
+                    comparison.benchmark_loss,
+                    comparison.difference,
+                    comparison.t,
+                    comparison.df,
+                    comparison.p_value
                 );
+                for construct in &comparison.constructs {
+                    println!(
+                        "{:<12} PLS={:>8.4} benchmark={:>8.4} difference={:>8.4}",
+                        construct.construct,
+                        construct.model_loss,
+                        construct.benchmark_loss,
+                        construct.difference
+                    );
+                }
             }
             let path = base(&project).join("cvpat.json");
             write_json(&path, &result)?;
@@ -936,7 +1438,7 @@ fn run_cli() -> Result<()> {
             let model = resolve(&proj, &dataset)?;
             let (proj_b, _) = load(&other)?;
             let model_b = resolve(&proj_b, &dataset)?;
-            let result = cvpat_compare(
+            let result = cvpat_compare_with_cancel(
                 &dataset,
                 &model,
                 &model_b,
@@ -945,7 +1447,9 @@ fn run_cli() -> Result<()> {
                     folds,
                     repetitions,
                     seed,
+                    prediction_type: PredictionType::EarliestAntecedents,
                 },
+                cancel_flag(),
             )?;
             println!(
                 "Model A loss={:.4} BIC={:.2} AIC={:.2}; Model B loss={:.4} BIC={:.2} AIC={:.2}",
@@ -973,12 +1477,20 @@ fn run_cli() -> Result<()> {
         Command::Micom {
             project,
             group,
+            group_set,
             permutations,
             seed,
         } => {
-            let (proj, dataset) = load(&project)?;
+            let (proj, mut dataset) = load(&project)?;
+            let group = if let Some(name) = group_set {
+                proj.apply_named_group(&mut dataset, &name).ok_or_else(|| {
+                    anyhow::anyhow!("named group set {name:?} not found or has wrong length")
+                })?
+            } else {
+                group
+            };
             let model = resolve(&proj, &dataset)?;
-            let result = micom(
+            let result = micom_with_cancel(
                 &dataset,
                 &model,
                 &proj.options,
@@ -988,6 +1500,7 @@ fn run_cli() -> Result<()> {
                     seed,
                     alpha: 0.05,
                 },
+                cancel_flag(),
             )?;
             println!(
                 "Groups {} (n={}) and {} (n={}); {} permutations",
@@ -1029,7 +1542,8 @@ fn run_cli() -> Result<()> {
                 moderator: construct_index(&model, &moderator)?,
                 to: construct_index(&model, &to)?,
             };
-            let result = moderation(&dataset, &model, &proj.options, &spec)?;
+            let result =
+                moderation_with_cancel(&dataset, &model, &proj.options, &spec, cancel_flag())?;
             println!(
                 "{:<12} interaction={:.3} R2 base={:.3} interaction={:.3} f2={:.3}",
                 format!("{} x {}", result.from, result.moderator),
@@ -1054,19 +1568,14 @@ fn run_cli() -> Result<()> {
             predictors,
         } => {
             let (_proj, dataset) = load(&project)?;
-            let outcome_column = dataset
-                .column_index(&outcome)
-                .with_context(|| format!("unknown column: {outcome}"))?;
-            let y = dataset.column(outcome_column);
-            let mut columns = Vec::new();
-            for predictor in &predictors {
-                let column = dataset
-                    .column_index(predictor)
-                    .with_context(|| format!("unknown column: {predictor}"))?;
-                columns.push(dataset.column(column));
-            }
-            let result =
-                logistic_regression(&y, &columns, &predictors, &LogisticOptions::default())?;
+            let (y, columns) = logistic_columns(&dataset, &outcome, &predictors, cancel_flag())?;
+            let result = logistic_regression_with_cancel(
+                &y,
+                &columns,
+                &predictors,
+                &LogisticOptions::default(),
+                cancel_flag(),
+            )?;
             println!(
                 "McFadden R2={:.3} accuracy={:.3} AUC={:.3} iterations={} converged={}",
                 result.mcfadden_r2,
@@ -1095,7 +1604,7 @@ fn run_cli() -> Result<()> {
             components,
         } => {
             let (_proj, dataset) = load(&project)?;
-            let result = pca(&dataset, components)?;
+            let result = pca_with_cancel(&dataset, components, cancel_flag())?;
             for (index, name) in result.component_names.iter().enumerate() {
                 println!(
                     "{:<6} eigenvalue={:>7.3} explained={:>6.1}% cumulative={:>6.1}%",
@@ -1115,13 +1624,14 @@ fn run_cli() -> Result<()> {
             power,
             two_tailed,
         } => {
-            let result = minimum_sample_size(
+            let result = minimum_sample_size_with_cancel(
                 path,
                 &PowerOptions {
                     alpha,
                     power,
                     two_tailed,
                 },
+                cancel_flag(),
             )?;
             println!(
                 "smallest |beta|={:.3} constant={:.3} minimum sample size={}",
@@ -1161,7 +1671,7 @@ fn run_cli() -> Result<()> {
                 correlated_residuals,
                 ..CbSemOptions::default()
             };
-            let result = cb_sem(&dataset, &model, &options)?;
+            let result = cb_sem_with_cancel(&dataset, &model, &options, cancel_flag())?;
             println!(
                 "{}: chi2={:.3} df={} p={:.4} CFI={:.3} TLI={:.3} RMSEA={:.3} SRMR={:.3} GFI={:.3} converged={} iterations={}",
                 if is_cfa { "CFA" } else { "CB-SEM" },
@@ -1210,11 +1720,12 @@ fn run_cli() -> Result<()> {
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
             if bootstrap_samples > 0 {
-                let boot = cb_sem_bootstrap(
+                let boot = cb_sem_bootstrap_with_cancel(
                     &dataset,
                     &model,
                     &options,
                     &bootstrap_options(bootstrap_samples, seed),
+                    cancel_flag(),
                 )?;
                 println!(
                     "CB-SEM bootstrap: {} requested, {} successful",
@@ -1240,7 +1751,7 @@ fn run_cli() -> Result<()> {
         } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = cb_sem_mga(
+            let result = cb_sem_mga_with_cancel(
                 &dataset,
                 &model,
                 &CbSemOptions::default(),
@@ -1251,6 +1762,7 @@ fn run_cli() -> Result<()> {
                     samples,
                     seed,
                 },
+                cancel_flag(),
             )?;
             println!(
                 "CB-SEM MGA: nA={} nB={} {}/{} bootstrap samples successful",
@@ -1282,7 +1794,7 @@ fn run_cli() -> Result<()> {
         } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = pls_core::cbsem::cb_sem_invariance(
+            let result = pls_core::cbsem::cb_sem_invariance_with_cancel(
                 &dataset,
                 &model,
                 &CbSemOptions::default(),
@@ -1290,6 +1802,7 @@ fn run_cli() -> Result<()> {
                 a,
                 b,
                 strict,
+                cancel_flag(),
             )?;
             println!(
                 "CB-SEM invariance: group {} (n={}) vs {} (n={})",
@@ -1318,11 +1831,12 @@ fn run_cli() -> Result<()> {
             let model_a = resolve(&proj, &dataset)?;
             let (proj_b, _) = load(&other)?;
             let model_b = resolve(&proj_b, &dataset)?;
-            let result = pls_core::cbsem::cb_sem_compare(
+            let result = pls_core::cbsem::cb_sem_compare_with_cancel(
                 &dataset,
                 &model_a,
                 &model_b,
                 &CbSemOptions::default(),
+                cancel_flag(),
             )?;
             println!(
                 "Model A chi2={:.3} df={} CFI={:.3} AIC={:.2} BIC={:.2}",
@@ -1351,7 +1865,13 @@ fn run_cli() -> Result<()> {
         } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = gsca(&dataset, &model, &proj.options, &GscaOptions::default())?;
+            let result = gsca_with_cancel(
+                &dataset,
+                &model,
+                &proj.options,
+                &GscaOptions::default(),
+                cancel_flag(),
+            )?;
             println!(
                 "GSCA fit={:.3} converged={} iterations={}",
                 result.fit, result.converged, result.iterations
@@ -1371,12 +1891,13 @@ fn run_cli() -> Result<()> {
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
             if bootstrap_samples > 0 {
-                let boot = gsca_bootstrap(
+                let boot = gsca_bootstrap_with_cancel(
                     &dataset,
                     &model,
                     &proj.options,
                     &GscaOptions::default(),
                     &bootstrap_options(bootstrap_samples, seed),
+                    cancel_flag(),
                 )?;
                 println!(
                     "GSCA bootstrap: {} requested, {} successful",
@@ -1394,17 +1915,18 @@ fn run_cli() -> Result<()> {
         } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = ordpls(&dataset, &model, &proj.options)?;
+            let result = ordpls_with_cancel(&dataset, &model, &proj.options, cancel_flag())?;
             print_result(&result);
             let path = base(&project).join("ordpls.json");
             write_json(&path, &result)?;
             println!("Wrote {}", path.display());
             if bootstrap_samples > 0 {
-                let boot = ordpls_bootstrap(
+                let boot = ordpls_bootstrap_with_cancel(
                     &dataset,
                     &model,
                     &proj.options,
                     &bootstrap_options(bootstrap_samples, seed),
+                    cancel_flag(),
                 )?;
                 println!(
                     "OrdPLS bootstrap: {} requested, {} successful",
@@ -1423,7 +1945,7 @@ fn run_cli() -> Result<()> {
         } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = cta_pls(
+            let result = cta_pls_with_cancel(
                 &dataset,
                 &model,
                 &proj.options,
@@ -1433,6 +1955,7 @@ fn run_cli() -> Result<()> {
                     level: 0.95,
                     alpha,
                 },
+                cancel_flag(),
             )?;
             println!(
                 "CTA-PLS: {} requested, {} successful",
@@ -1462,7 +1985,7 @@ fn run_cli() -> Result<()> {
             let model = resolve(&proj, &dataset)?;
             let result = if let Some(maximum) = max_segments {
                 let candidates: Vec<usize> = (1..=maximum.max(1)).collect();
-                let selection = fimix_select(
+                let selection = fimix_select_with_cancel(
                     &dataset,
                     &model,
                     &proj.options,
@@ -1470,6 +1993,7 @@ fn run_cli() -> Result<()> {
                     repetitions,
                     max_iterations,
                     seed,
+                    cancel_flag(),
                 )?;
                 println!(
                     "FIMIX selection: best BIC={} segments, best AIC={} segments",
@@ -1497,7 +2021,7 @@ fn run_cli() -> Result<()> {
                     .cloned()
                     .ok_or_else(|| anyhow::anyhow!("selected FIMIX model missing"))?
             } else {
-                fimix(
+                fimix_with_cancel(
                     &dataset,
                     &model,
                     &proj.options,
@@ -1508,6 +2032,7 @@ fn run_cli() -> Result<()> {
                         tolerance: 1e-7,
                         seed,
                     },
+                    cancel_flag(),
                 )?
             };
             println!(
@@ -1539,10 +2064,34 @@ fn run_cli() -> Result<()> {
             max_iterations,
             seed,
             weighted,
+            search_depth,
+            initial_separation,
+            pre_segmentation,
+            criterion,
+            target_construct,
         } => {
+            let initial_separation = match initial_separation.to_lowercase().as_str() {
+                "random" | "random_assignment" | "randomcut" => {
+                    PosInitialSeparation::RandomAssignment
+                }
+                "fimix" | "fimix_segmentation" => PosInitialSeparation::Fimix,
+                other => bail!("unknown initial separation {other}; use random or fimix"),
+            };
+            let criterion = match criterion.as_deref() {
+                Some(text) => PosCriterion::parse(text).ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "unknown POS criterion {text}; use sum, target, weighted, or target-weighted"
+                    )
+                })?,
+                None if weighted => PosCriterion::WeightedRSquares,
+                None => PosCriterion::SumOfRSquares,
+            };
+            let target_construct = target_construct
+                .map(|name| name.trim().to_string())
+                .filter(|name| !name.is_empty());
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = pls_pos(
+            let result = pls_pos_with_cancel(
                 &dataset,
                 &model,
                 &proj.options,
@@ -1551,20 +2100,29 @@ fn run_cli() -> Result<()> {
                     repetitions,
                     max_iterations,
                     seed,
-                    criterion: if weighted {
-                        PosCriterion::WeightedRSquares
-                    } else {
-                        PosCriterion::SumOfRSquares
-                    },
+                    criterion,
                     min_group_size: 0,
+                    search_depth,
+                    initial_separation,
+                    pre_segmentation,
+                    fimix: pls_core::fimix::FimixOptions {
+                        seed,
+                        ..pls_core::fimix::FimixOptions::default()
+                    },
+                    target_construct,
                 },
+                cancel_flag(),
             )?;
             println!(
-                "PLS-POS groups={} objective={:.3} criterion={:?} iterations={}",
+                "PLS-POS groups={} objective={:.3} criterion={:?} target={:?} iterations={} search_depth={} initial={:?} pre_segmentation={}",
                 result.groups.len(),
                 result.objective,
                 result.criterion,
-                result.iterations
+                result.target_construct,
+                result.iterations,
+                result.search_depth,
+                result.initial_separation,
+                result.pre_segmentation
             );
             for group in &result.groups {
                 println!(
@@ -1586,9 +2144,15 @@ fn run_cli() -> Result<()> {
             seed,
             standardized,
             no_controls,
+            confidence_method,
         } => {
+            let confidence_method = ConfidenceMethod::parse(&confidence_method).ok_or_else(|| {
+                anyhow::anyhow!(
+                    "unknown confidence method {confidence_method:?} (use percentile, bias-corrected, bca or studentized)"
+                )
+            })?;
             let (_proj, dataset) = load(&project)?;
-            let result = process_analysis(
+            let result = process_analysis_with_cancel(
                 &dataset,
                 &ProcessOptions {
                     predictors,
@@ -1604,10 +2168,12 @@ fn run_cli() -> Result<()> {
                         DataMetric::Unstandardized
                     },
                     consider_control_variables: !no_controls,
+                    confidence_method,
                 },
+                cancel_flag(),
             )?;
             println!(
-                "PROCESS: n={} factor={} bootstrap {}/{} successful",
+                "PROCESS: n={} factor={} bootstrap {}/{} successful CI={}",
                 result.n,
                 if standardized {
                     "standardized"
@@ -1615,7 +2181,8 @@ fn run_cli() -> Result<()> {
                     "unstandardized"
                 },
                 result.successful,
-                result.bootstrap_samples
+                result.bootstrap_samples,
+                result.confidence_method.label()
             );
             println!(
                 "Total effect on {}: R2={:.3} adjusted R2={:.3}",
@@ -1674,12 +2241,13 @@ fn run_cli() -> Result<()> {
             seed,
         } => {
             let (_proj, dataset) = load(&project)?;
-            let result = gaussian_copula_regression(
+            let result = gaussian_copula_regression_with_cancel(
                 &dataset,
                 &outcome,
                 &predictors,
                 &endogenous,
                 &bootstrap_options(bootstrap_samples, seed),
+                cancel_flag(),
             )?;
             println!(
                 "Gaussian copula regression for {}: baseline R2={:.3} augmented R2={:.3}",
@@ -1713,12 +2281,13 @@ fn run_cli() -> Result<()> {
             let model = resolve(&proj, &dataset)?;
             let from_index = construct_index(&model, &from)?;
             let to_index = construct_index(&model, &to)?;
-            let result = gaussian_copula_pls(
+            let result = gaussian_copula_pls_with_cancel(
                 &dataset,
                 &model,
                 &proj.options,
                 &[(from_index, to_index)],
                 &bootstrap_options(bootstrap_samples, seed),
+                cancel_flag(),
             )?;
             println!(
                 "Gaussian copula PLS: {} path(s), {}/{} bootstrap samples successful",
@@ -1752,7 +2321,13 @@ fn run_cli() -> Result<()> {
         Command::Weighted { project, weight } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = weighted_pls_by_column(&dataset, &model, &proj.options, &weight)?;
+            let result = weighted_pls_by_column_with_cancel(
+                &dataset,
+                &model,
+                &proj.options,
+                &weight,
+                cancel_flag(),
+            )?;
             print_result(&result);
             let path = base(&project).join("weighted.json");
             write_json(&path, &result)?;
@@ -1769,7 +2344,7 @@ fn run_cli() -> Result<()> {
         } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let result = mediation(
+            let result = mediation_with_cancel(
                 &dataset,
                 &model,
                 &proj.options,
@@ -1777,6 +2352,7 @@ fn run_cli() -> Result<()> {
                 &mediators,
                 &to,
                 &bootstrap_options(samples, seed),
+                cancel_flag(),
             )?;
             println!(
                 "Mediation {} -> {:?} -> {}: {}/{} bootstrap samples successful",
@@ -1825,12 +2401,15 @@ fn run_cli() -> Result<()> {
         Command::HigherOrder { project, second } => {
             let (proj, dataset) = load(&project)?;
             let model = resolve(&proj, &dataset)?;
-            let text = std::fs::read_to_string(&second)
+            let second_spec: ModelSpec = pls_io::read_json_with_cancel(&second, cancel_flag())
                 .with_context(|| format!("reading second-stage model spec {}", second.display()))?;
-            let second_spec: ModelSpec = serde_json::from_str(&text)
-                .with_context(|| format!("parsing second-stage model spec {}", second.display()))?;
-            let result =
-                pls_core::higher_order::two_stage(&dataset, &model, &proj.options, &second_spec)?;
+            let result = pls_core::higher_order::two_stage_with_cancel(
+                &dataset,
+                &model,
+                &proj.options,
+                &second_spec,
+                cancel_flag(),
+            )?;
             println!(
                 "Two-stage higher-order model: first stage {} constructs, second stage {} constructs",
                 result.first_stage_names.len(),
@@ -1850,7 +2429,8 @@ fn run_cli() -> Result<()> {
             let (proj, _dataset) = load(&project)?;
             let dir = base(&project);
             let title = format!("{} - Sembery report", proj.name);
-            let written = report::export(&dir, &title, &format, out.as_deref())?;
+            let written =
+                report::export_with_cancel(&dir, &title, &format, out.as_deref(), cancel_flag())?;
             for path in written {
                 println!("Wrote {}", path.display());
             }
@@ -1869,5 +2449,80 @@ fn main() -> Result<()> {
     match handle.join() {
         Ok(result) => result,
         Err(_) => bail!("sembery worker thread panicked"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn logistic_columns_use_cancellable_extraction() {
+        let dataset = Dataset::new(
+            vec!["y".into(), "x1".into(), "x2".into()],
+            vec![vec![1.0, 2.0, 3.0], vec![0.0, 4.0, 5.0]],
+        )
+        .unwrap();
+        let predictors = vec!["x1".to_string(), "x2".to_string()];
+        let (y, columns) = logistic_columns(&dataset, "y", &predictors, None).unwrap();
+        assert_eq!(y, dataset.column(0));
+        assert_eq!(columns, vec![dataset.column(1), dataset.column(2)]);
+        let active = AtomicBool::new(false);
+        let (y, columns) = logistic_columns(&dataset, "y", &predictors, Some(&active)).unwrap();
+        assert_eq!(y, dataset.column(0));
+        assert_eq!(columns, vec![dataset.column(1), dataset.column(2)]);
+        let cancel = AtomicBool::new(true);
+        let error = logistic_columns(&dataset, "y", &predictors, Some(&cancel)).unwrap_err();
+        assert!(error.to_string().contains("calculation cancelled"));
+        let unknown = logistic_columns(&dataset, "missing", &predictors, None).unwrap_err();
+        assert!(unknown.to_string().contains("unknown column: missing"));
+    }
+
+    #[test]
+    fn report_collection_and_export_with_cancel_match_legacy_and_propagate_cancel() {
+        let dir = std::env::temp_dir().join(format!(
+            "sembery-cli-report-cancel-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let nca = serde_json::json!({
+            "cause": "CUSA", "outcome": "CUSL", "ceiling_type": "ce-fdh",
+            "effect_size": 0.4, "p_value": 0.02, "ceiling": [], "bottleneck": []
+        });
+        std::fs::write(
+            dir.join("nca.json"),
+            serde_json::to_string_pretty(&nca).unwrap(),
+        )
+        .unwrap();
+        let legacy = report::collect_sections(&dir, "Report");
+        let active = AtomicBool::new(false);
+        let cancellable =
+            report::collect_sections_with_cancel(&dir, "Report", Some(&active)).unwrap();
+        assert_eq!(cancellable.len(), legacy.len());
+        assert_eq!(cancellable[0].title, legacy[0].title);
+        assert_eq!(cancellable[0].rows, legacy[0].rows);
+
+        let cancelled = AtomicBool::new(true);
+        assert!(matches!(
+            report::collect_sections_with_cancel(&dir, "Report", Some(&cancelled)),
+            Err(pls_core::PlsError::Cancelled)
+        ));
+        let error =
+            report::export_with_cancel(&dir, "Report", "md", None, Some(&cancelled)).unwrap_err();
+        assert!(
+            error.to_string().contains("calculation cancelled"),
+            "{error}"
+        );
+        assert!(!dir.join("report.md").exists());
+        let written =
+            report::export_with_cancel(&dir, "Report", "md", None, Some(&active)).unwrap();
+        assert_eq!(written.len(), 1);
+        assert!(dir.join("report.md").is_file());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

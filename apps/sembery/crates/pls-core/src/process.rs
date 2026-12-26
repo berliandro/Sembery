@@ -11,11 +11,13 @@ use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 use statrs::distribution::{ContinuousCDF, Normal, StudentsT};
 
-use crate::advanced::linear_regression;
+use crate::advanced::linear_regression_with_cancel;
 use crate::data::Dataset;
 use crate::error::{PlsError, Result};
 use crate::linalg;
-use crate::resample::{BootstrapOptions, summarize};
+use crate::resample::{
+    BootstrapOptions, ConfidenceMethod, summarize_method_with_cancel, summarize_with_cancel,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -68,6 +70,10 @@ pub struct ProcessOptions {
     pub level: f64,
     pub metric: DataMetric,
     pub consider_control_variables: bool,
+    /// Confidence interval method for the bootstrapped indirect effects
+    /// (percentile by default; bias-corrected, BCa and studentized available).
+    #[serde(default)]
+    pub confidence_method: ConfidenceMethod,
 }
 
 impl Default for ProcessOptions {
@@ -77,11 +83,12 @@ impl Default for ProcessOptions {
             mediators: Vec::new(),
             outcome: String::new(),
             controls: Vec::new(),
-            bootstrap_samples: 5000,
+            bootstrap_samples: 500,
             seed: 42,
             level: 0.95,
             metric: DataMetric::Unstandardized,
             consider_control_variables: true,
+            confidence_method: ConfidenceMethod::Percentile,
         }
     }
 }
@@ -101,6 +108,8 @@ pub struct ProcessResult {
     pub bootstrap_samples: usize,
     pub successful: usize,
     pub level: f64,
+    #[serde(default)]
+    pub confidence_method: ConfidenceMethod,
 }
 
 struct OlsFit {
@@ -223,7 +232,9 @@ fn prepare_columns(
     dataset: &Dataset,
     names: &[String],
     metric: DataMetric,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<Vec<(String, Vec<f64>)>> {
+    crate::error::check_cancel(cancel)?;
     let n = dataset.n_obs();
     let mut seen = std::collections::BTreeSet::new();
     let mut columns = Vec::with_capacity(names.len());
@@ -236,12 +247,15 @@ fn prepare_columns(
         let index = dataset
             .column_index(name)
             .ok_or_else(|| PlsError::UnknownColumn(name.clone()))?;
-        let mut values = dataset.column(index);
+        let mut values = dataset.column_with_cancel(index, cancel)?;
         if metric == DataMetric::Standardized {
-            let mean = linalg::mean(&values);
-            let sd = linalg::sd(&values);
+            let mean = linalg::mean_with_cancel(&values, cancel)?;
+            let sd = linalg::sd_with_cancel(&values, cancel)?;
             if sd > 0.0 {
-                for value in values.iter_mut() {
+                for (position, value) in values.iter_mut().enumerate() {
+                    if position % 4096 == 0 {
+                        crate::error::check_cancel(cancel)?;
+                    }
                     *value = (*value - mean) / sd;
                 }
             } else {
@@ -312,6 +326,15 @@ fn coefficient_of(equation: &ProcessEquation, name: &str) -> f64 {
 
 /// Regression-based path analysis with bootstrap indirect effects.
 pub fn process_analysis(dataset: &Dataset, options: &ProcessOptions) -> Result<ProcessResult> {
+    process_analysis_with_cancel(dataset, options, None)
+}
+
+pub fn process_analysis_with_cancel(
+    dataset: &Dataset,
+    options: &ProcessOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<ProcessResult> {
+    crate::error::check_cancel(cancel)?;
     if options.predictors.is_empty() {
         return Err(PlsError::Numerical(
             "PROCESS path analysis needs at least one predictor".into(),
@@ -360,7 +383,7 @@ pub fn process_analysis(dataset: &Dataset, options: &ProcessOptions) -> Result<P
             )));
         }
     }
-    let columns = prepare_columns(dataset, &working_names, options.metric)?;
+    let columns = prepare_columns(dataset, &working_names, options.metric, cancel)?;
     let n = dataset.n_obs();
 
     let total_predictors: Vec<String> = options
@@ -385,44 +408,60 @@ pub fn process_analysis(dataset: &Dataset, options: &ProcessOptions) -> Result<P
     let pairs: Vec<(usize, usize)> = (0..options.predictors.len())
         .flat_map(|p| (0..options.mediators.len()).map(move |m| (p, m)))
         .collect();
+    let compute_indirect = |sample: &Dataset| -> Result<Option<Vec<f64>>> {
+        let sample_columns = match prepare_columns(sample, &working_names, options.metric, cancel) {
+            Ok(columns) => columns,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => return Ok(None),
+        };
+        let mut mediator_fits = Vec::with_capacity(options.mediators.len());
+        for mediator in &options.mediators {
+            crate::error::check_cancel(cancel)?;
+            let mut predictors = options.predictors.clone();
+            predictors.extend(controls_used.iter().cloned());
+            let equation = match fit_equation(&sample_columns, mediator, &predictors) {
+                Ok(equation) => equation,
+                Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+                Err(_) => return Ok(None),
+            };
+            mediator_fits.push(equation);
+        }
+        let sample_outcome =
+            match fit_equation(&sample_columns, &options.outcome, &outcome_predictors) {
+                Ok(equation) => equation,
+                Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+                Err(_) => return Ok(None),
+            };
+        let mut values = Vec::with_capacity(pairs.len());
+        for &(p, m) in &pairs {
+            let a = coefficient_of(&mediator_fits[m], &options.predictors[p]);
+            let b = coefficient_of(&sample_outcome, &options.mediators[m]);
+            values.push(a * b);
+        }
+        Ok(Some(values))
+    };
+
     let mut boot: Vec<Vec<f64>> = vec![Vec::new(); pairs.len()];
     let mut rng = ChaCha8Rng::seed_from_u64(options.seed);
     let mut successful = 0usize;
     let mut indices: Vec<usize> = (0..n).collect();
-    for _ in 0..options.bootstrap_samples {
+    for sample_index in 0..options.bootstrap_samples {
+        if sample_index % 8 == 0 {
+            crate::error::check_cancel(cancel)?;
+        }
         indices.clear();
         for _ in 0..n {
             indices.push(rng.random_range(0..n));
         }
-        let sample = dataset.subset_rows(&indices);
-        let Ok(sample_columns) = prepare_columns(&sample, &working_names, options.metric) else {
-            continue;
+        let sample = dataset.subset_rows_with_cancel(&indices, cancel)?;
+        let values = match compute_indirect(&sample) {
+            Ok(Some(values)) => values,
+            Ok(None) => continue,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
         };
-        let mut mediator_fits = Vec::with_capacity(options.mediators.len());
-        let mut ok = true;
-        for mediator in &options.mediators {
-            let mut predictors = options.predictors.clone();
-            predictors.extend(controls_used.iter().cloned());
-            match fit_equation(&sample_columns, mediator, &predictors) {
-                Ok(equation) => mediator_fits.push(equation),
-                Err(_) => {
-                    ok = false;
-                    break;
-                }
-            }
-        }
-        if !ok {
-            continue;
-        }
-        let Ok(sample_outcome) =
-            fit_equation(&sample_columns, &options.outcome, &outcome_predictors)
-        else {
-            continue;
-        };
-        for (slot, &(p, m)) in pairs.iter().enumerate() {
-            let a = coefficient_of(&mediator_fits[m], &options.predictors[p]);
-            let b = coefficient_of(&sample_outcome, &options.mediators[m]);
-            boot[slot].push(a * b);
+        for (slot, value) in values.into_iter().enumerate() {
+            boot[slot].push(value);
         }
         successful += 1;
     }
@@ -432,7 +471,36 @@ pub fn process_analysis(dataset: &Dataset, options: &ProcessOptions) -> Result<P
         ));
     }
 
-    let alpha = 1.0 - options.level;
+    let needs_jackknife = matches!(
+        options.confidence_method,
+        ConfidenceMethod::Bca | ConfidenceMethod::Studentized
+    );
+    let mut jackknife: Vec<Vec<f64>> = vec![Vec::new(); pairs.len()];
+    if needs_jackknife {
+        let all_rows: Vec<usize> = (0..n).collect();
+        for leave_out in 0..n {
+            if leave_out % 8 == 0 {
+                crate::error::check_cancel(cancel)?;
+            }
+            let rows: Vec<usize> = all_rows
+                .iter()
+                .copied()
+                .filter(|row| *row != leave_out)
+                .collect();
+            let sample = dataset.subset_rows_with_cancel(&rows, cancel)?;
+            match compute_indirect(&sample) {
+                Ok(Some(values)) => {
+                    for (slot, value) in values.into_iter().enumerate() {
+                        jackknife[slot].push(value);
+                    }
+                }
+                Ok(None) => {}
+                Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+                Err(_) => {}
+            }
+        }
+    }
+
     let normal = Normal::new(0.0, 1.0).expect("standard normal");
     let mut indirect_effects = Vec::with_capacity(pairs.len());
     for (slot, &(p, m)) in pairs.iter().enumerate() {
@@ -441,15 +509,18 @@ pub fn process_analysis(dataset: &Dataset, options: &ProcessOptions) -> Result<P
         let a_path = coefficient_of(&mediator_equations[m], predictor);
         let b_path = coefficient_of(&outcome_equation, mediator);
         let estimate = a_path * b_path;
-        let mut sorted = boot[slot].clone();
-        sorted.sort_by(|a, b| a.total_cmp(b));
-        let percentile = |probability: f64| -> f64 {
-            let index = (probability * (sorted.len() as f64 - 1.0)).round() as usize;
-            sorted[index.min(sorted.len() - 1)]
-        };
-        let ci_low = percentile(alpha / 2.0);
-        let ci_high = percentile(1.0 - alpha / 2.0);
-        let se = linalg::sd(&sorted);
+        let summary = summarize_method_with_cancel(
+            estimate,
+            &boot[slot],
+            options.level,
+            options.confidence_method,
+            Some(&jackknife[slot]),
+            true,
+            cancel,
+        )?;
+        let ci_low = summary.ci_low;
+        let ci_high = summary.ci_high;
+        let se = summary.se;
         let p = if se > 0.0 {
             2.0 * (1.0 - normal.cdf((estimate / se).abs()))
         } else {
@@ -483,6 +554,7 @@ pub fn process_analysis(dataset: &Dataset, options: &ProcessOptions) -> Result<P
         bootstrap_samples: options.bootstrap_samples,
         successful,
         level: options.level,
+        confidence_method: options.confidence_method,
     })
 }
 
@@ -517,56 +589,68 @@ pub fn regression_bootstrap(
     predictors: &[String],
     bootstrap: &BootstrapOptions,
 ) -> Result<RegressionBootstrapResult> {
+    regression_bootstrap_with_cancel(dataset, outcome, predictors, bootstrap, None)
+}
+
+pub fn regression_bootstrap_with_cancel(
+    dataset: &Dataset,
+    outcome: &str,
+    predictors: &[String],
+    bootstrap: &BootstrapOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<RegressionBootstrapResult> {
+    crate::error::check_cancel(cancel)?;
     if bootstrap.samples == 0 {
         return Err(PlsError::Numerical(
             "bootstrap samples must be positive".into(),
         ));
     }
-    let original = linear_regression(dataset, outcome, predictors)?;
+    let original = linear_regression_with_cancel(dataset, outcome, predictors, cancel)?;
     let n = dataset.n_obs();
     let width = original.coefficients.len();
     let mut samples: Vec<Vec<f64>> = vec![Vec::new(); width];
     let mut rng = ChaCha8Rng::seed_from_u64(bootstrap.seed);
     let mut successful = 0usize;
     for _ in 0..bootstrap.samples {
+        crate::error::check_cancel(cancel)?;
         let indices: Vec<usize> = (0..n).map(|_| rng.random_range(0..n)).collect();
-        let sample = dataset.subset_rows(&indices);
-        if let Ok(fit) = linear_regression(&sample, outcome, predictors) {
-            if fit.coefficients.len() != width {
-                continue;
-            }
-            for (slot, coefficient) in fit.coefficients.iter().enumerate() {
-                samples[slot].push(coefficient.estimate);
-            }
-            successful += 1;
+        let sample = dataset.subset_rows_with_cancel(&indices, cancel)?;
+        let fit = match linear_regression_with_cancel(&sample, outcome, predictors, cancel) {
+            Ok(fit) => fit,
+            Err(PlsError::Cancelled) => return Err(PlsError::Cancelled),
+            Err(_) => continue,
+        };
+        if fit.coefficients.len() != width {
+            continue;
         }
+        for (slot, coefficient) in fit.coefficients.iter().enumerate() {
+            samples[slot].push(coefficient.estimate);
+        }
+        successful += 1;
     }
     if successful == 0 {
         return Err(PlsError::Numerical(
             "every regression bootstrap sample failed".into(),
         ));
     }
-    let coefficients = original
-        .coefficients
-        .iter()
-        .enumerate()
-        .map(|(slot, coefficient)| {
-            let summary = summarize(
-                coefficient.estimate,
-                &samples[slot],
-                bootstrap.level,
-                bootstrap.bias_corrected,
-            );
-            BootCoefficient {
-                name: coefficient.name.clone(),
-                estimate: coefficient.estimate,
-                se: summary.se,
-                ci_low: summary.ci_low,
-                ci_high: summary.ci_high,
-                p: summary.p,
-            }
-        })
-        .collect();
+    let mut coefficients = Vec::with_capacity(original.coefficients.len());
+    for (slot, coefficient) in original.coefficients.iter().enumerate() {
+        let summary = summarize_with_cancel(
+            coefficient.estimate,
+            &samples[slot],
+            bootstrap.level,
+            bootstrap.bias_corrected,
+            cancel,
+        )?;
+        coefficients.push(BootCoefficient {
+            name: coefficient.name.clone(),
+            estimate: coefficient.estimate,
+            se: summary.se,
+            ci_low: summary.ci_low,
+            ci_high: summary.ci_high,
+            p: summary.p,
+        });
+    }
     Ok(RegressionBootstrapResult {
         outcome: outcome.to_string(),
         predictors: predictors.to_vec(),
@@ -657,6 +741,46 @@ mod tests {
     }
 
     #[test]
+    fn process_supports_bca_confidence_intervals() {
+        let dataset = mediation_data();
+        let options = ProcessOptions {
+            predictors: vec!["X".into()],
+            mediators: vec!["M".into()],
+            outcome: "Y".into(),
+            controls: vec!["C".into()],
+            bootstrap_samples: 120,
+            seed: 5,
+            confidence_method: ConfidenceMethod::Bca,
+            ..ProcessOptions::default()
+        };
+        let bca = process_analysis(&dataset, &options).unwrap();
+        assert_eq!(bca.confidence_method, ConfidenceMethod::Bca);
+        let percentile = process_analysis(
+            &dataset,
+            &ProcessOptions {
+                confidence_method: ConfidenceMethod::Percentile,
+                ..options.clone()
+            },
+        )
+        .unwrap();
+        let bca_effect = &bca.indirect_effects[0];
+        let percentile_effect = &percentile.indirect_effects[0];
+        assert!(bca_effect.ci_low.is_finite() && bca_effect.ci_high.is_finite());
+        assert!(bca_effect.ci_low <= bca_effect.ci_high);
+        assert!(bca_effect.ci_low > 0.0, "BCa interval should exclude zero");
+        assert_eq!(bca_effect.estimate, percentile_effect.estimate);
+        assert!(
+            (bca_effect.ci_low - percentile_effect.ci_low).abs()
+                + (bca_effect.ci_high - percentile_effect.ci_high).abs()
+                > 1e-9
+        );
+        assert_eq!(
+            ProcessOptions::default().confidence_method,
+            ConfidenceMethod::Percentile
+        );
+    }
+
+    #[test]
     fn regression_bootstrap_recovers_slopes() {
         let dataset = mediation_data();
         let bootstrap = BootstrapOptions {
@@ -664,6 +788,8 @@ mod tests {
             seed: 9,
             level: 0.95,
             bias_corrected: false,
+            confidence_method: crate::resample::ConfidenceMethod::Percentile,
+            two_sided: true,
         };
         let result =
             regression_bootstrap(&dataset, "Y", &["X".into(), "M".into()], &bootstrap).unwrap();

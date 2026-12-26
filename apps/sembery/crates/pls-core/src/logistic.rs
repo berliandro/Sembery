@@ -25,8 +25,8 @@ pub struct LogisticOptions {
 impl Default for LogisticOptions {
     fn default() -> Self {
         Self {
-            max_iterations: 100,
-            tolerance: 1e-8,
+            max_iterations: 1000,
+            tolerance: 1e-5,
         }
     }
 }
@@ -170,6 +170,17 @@ pub fn logistic_regression(
     names: &[String],
     options: &LogisticOptions,
 ) -> Result<LogisticResult> {
+    logistic_regression_with_cancel(y, predictors, names, options, None)
+}
+
+pub fn logistic_regression_with_cancel(
+    y: &[f64],
+    predictors: &[Vec<f64>],
+    names: &[String],
+    options: &LogisticOptions,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<LogisticResult> {
+    crate::error::check_cancel(cancel)?;
     if y.is_empty() {
         return Err(PlsError::EmptyDataset);
     }
@@ -205,6 +216,7 @@ pub fn logistic_regression(
     let mut iterations = 0;
     let mut converged = false;
     while iterations < options.max_iterations {
+        crate::error::check_cancel(cancel)?;
         iterations += 1;
         let (probabilities, weights) = fitted(&design, &beta);
         let mut gradient = vec![0.0; k + 1];
