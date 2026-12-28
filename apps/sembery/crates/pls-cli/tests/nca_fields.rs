@@ -5,9 +5,10 @@ use serde_json::Value;
 
 /// Normalised NCA fixture: CE-FDH step ceiling reaches the maximum outcome at
 /// x=0.4 (condition inefficiency 60%) and starts at 0.2 (outcome inefficiency
-/// 20%). CR-FDH OLS through the CE-FDH points: slope 130/171, intercept 73/171,
-/// 3 of 8 observations above the line (accuracy 62.5%), condition inefficiency
-/// (16/65)*100, outcome inefficiency (73/171)*100.
+/// 20%). CR-FDH OLS through the CE-FDH peers (the rising corner points
+/// (0,0.2)..(0.4,1.0), excluding the flat top segment): y = 0.2 + 2x,
+/// accuracy 100%, condition inefficiency 60%, outcome inefficiency 20%,
+/// effect size 0.16.
 fn fixture_csv() -> String {
     let rows = [
         (0.0, 0.2),
@@ -88,7 +89,7 @@ fn nca_command_prints_and_writes_results_table_diagnostics() {
     );
     assert!(
         stdout.contains(
-            "Accuracy=100.0% above=0 CR-FDH slope=0.7602 intercept=0.4269 condition inefficiency=60.0% outcome inefficiency=20.0%"
+            "Accuracy=100.0% above=0 CR-FDH slope=2.0000 intercept=0.2000 condition inefficiency=60.0% outcome inefficiency=20.0%"
         ),
         "missing CE-FDH diagnostics:\n{stdout}"
     );
@@ -96,24 +97,28 @@ fn nca_command_prints_and_writes_results_table_diagnostics() {
         serde_json::from_str(&std::fs::read_to_string(dir.join("nca.json")).unwrap()).unwrap();
     assert_eq!(saved["observations_above_ceiling"], serde_json::json!(0));
     assert!((saved["accuracy"].as_f64().unwrap() - 100.0).abs() < 1e-9);
-    assert!((saved["cr_fdh_slope"].as_f64().unwrap() - 130.0 / 171.0).abs() < 1e-9);
-    assert!((saved["cr_fdh_intercept"].as_f64().unwrap() - 73.0 / 171.0).abs() < 1e-9);
+    assert!((saved["cr_fdh_slope"].as_f64().unwrap() - 2.0).abs() < 1e-9);
+    assert!((saved["cr_fdh_intercept"].as_f64().unwrap() - 0.2).abs() < 1e-9);
     assert!((saved["condition_inefficiency"].as_f64().unwrap() - 60.0).abs() < 1e-9);
     assert!((saved["outcome_inefficiency"].as_f64().unwrap() - 20.0).abs() < 1e-9);
 
     let stdout = run_nca(&dir, "cr-fdh");
     assert!(
+        stdout.contains("cause -> outcome ceiling=CR-FDH d=0.160"),
+        "unexpected CR-FDH summary line:\n{stdout}"
+    );
+    assert!(
         stdout.contains(
-            "Accuracy=62.5% above=3 CR-FDH slope=0.7602 intercept=0.4269 condition inefficiency=24.6% outcome inefficiency=42.7%"
+            "Accuracy=100.0% above=0 CR-FDH slope=2.0000 intercept=0.2000 condition inefficiency=60.0% outcome inefficiency=20.0%"
         ),
         "missing CR-FDH diagnostics:\n{stdout}"
     );
     let saved: Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join("nca.json")).unwrap()).unwrap();
-    assert_eq!(saved["observations_above_ceiling"], serde_json::json!(3));
-    assert!((saved["accuracy"].as_f64().unwrap() - 62.5).abs() < 1e-9);
-    assert!((saved["condition_inefficiency"].as_f64().unwrap() - 16.0 / 65.0 * 100.0).abs() < 1e-9);
-    assert!((saved["outcome_inefficiency"].as_f64().unwrap() - 73.0 / 171.0 * 100.0).abs() < 1e-9);
+    assert_eq!(saved["observations_above_ceiling"], serde_json::json!(0));
+    assert!((saved["accuracy"].as_f64().unwrap() - 100.0).abs() < 1e-9);
+    assert!((saved["condition_inefficiency"].as_f64().unwrap() - 60.0).abs() < 1e-9);
+    assert!((saved["outcome_inefficiency"].as_f64().unwrap() - 20.0).abs() < 1e-9);
 
     // Report export renders the new diagnostic rows and their scope note.
     let report = Command::new(env!("CARGO_BIN_EXE_sembery"))

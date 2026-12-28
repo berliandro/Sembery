@@ -94,6 +94,11 @@ pub struct EffectSize {
 /// `d_uls` is the squared Euclidean distance, `d_g` the geodesic distance
 /// between the observed and implied correlation matrices, and `nfi` compares
 /// the model chi-square with the independence (identity correlation) benchmark.
+/// The `*_saturated` variants report the corresponding saturated-model values
+/// alongside the estimated-model values, matching SmartPLS 4's two model-fit
+/// columns. Mode B within-block indicator correlations are empirical composite
+/// correlations (not common-factor loadings products) and are kept from the
+/// observed matrix, and SRMR uses the SmartPLS/cSEM `p*(p+1)/2` denominator.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ModelFitIndices {
     #[serde(default)]
@@ -110,6 +115,16 @@ pub struct ModelFitIndices {
     pub df: usize,
     #[serde(default)]
     pub nfi: f64,
+    #[serde(default)]
+    pub d_uls_saturated: f64,
+    #[serde(default)]
+    pub d_g_saturated: f64,
+    #[serde(default)]
+    pub chi_square_saturated: f64,
+    #[serde(default)]
+    pub df_saturated: usize,
+    #[serde(default)]
+    pub nfi_saturated: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -807,6 +822,7 @@ fn correlation_residuals(
     construct_correlations: &[Vec<f64>],
     construct_of: &[usize],
     position_in_construct: &[usize],
+    construct_modes: &[Mode],
     cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> Result<CorrelationMatrices> {
     crate::error::check_cancel(cancel)?;
@@ -821,36 +837,122 @@ fn correlation_residuals(
             let cb = construct_of[b];
             let loading_a = loadings[ca][position_in_construct[a]];
             let loading_b = loadings[cb][position_in_construct[b]];
+            let o = linalg::corr_with_cancel(&indicators[a], &indicators[b], cancel)?;
+            observed[a][b] = o;
+            observed[b][a] = o;
             let value = if ca == cb {
-                loading_a * loading_b
+                if construct_modes.get(ca).copied() == Some(Mode::B) {
+                    // Formative indicators are exogenous causes of a composite;
+                    // their within-block inter-correlation is empirical, not a
+                    // common-factor loading product (Henseler et al. 2014 §5.3).
+                    o
+                } else {
+                    loading_a * loading_b
+                }
             } else {
                 loading_a * loading_b * construct_correlations[ca][cb]
             };
             implied[a][b] = value;
             implied[b][a] = value;
-            let o = linalg::corr_with_cancel(&indicators[a], &indicators[b], cancel)?;
-            observed[a][b] = o;
-            observed[b][a] = o;
         }
     }
     Ok((observed, implied))
 }
 
-fn srmr_from_matrices(observed: &[Vec<f64>], implied: &[Vec<f64>]) -> f64 {
+struct FitDistances {
+    srmr: f64,
+    d_uls: f64,
+    d_g: f64,
+    chi_square: f64,
+    nfi: f64,
+}
+
+fn fit_distances(
+    observed: &[Vec<f64>],
+    implied: &[Vec<f64>],
+    n: usize,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<FitDistances> {
+    crate::error::check_cancel(cancel)?;
     let p = observed.len();
-    let mut sum = 0.0;
-    let mut count = 0;
+    let mut d_uls = 0.0;
     for a in 0..p {
-        for b in a..p {
-            sum += (observed[a][b] - implied[a][b]).powi(2);
-            count += 1;
+        crate::error::check_cancel(cancel)?;
+        for b in (a + 1)..p {
+            d_uls += (observed[a][b] - implied[a][b]).powi(2);
         }
     }
-    if count == 0 {
-        0.0
+    // SmartPLS/cSEM normalize SRMR by the full p*(p+1)/2 non-redundant
+    // correlation elements (the diagonal contributes zero residual).
+    let denom = (p * (p + 1)) as f64 / 2.0;
+    let srmr = if denom > 0.0 {
+        (d_uls / denom).sqrt()
     } else {
-        (sum / count as f64).sqrt()
+        0.0
+    };
+
+    // Geodesic distance: 0.5 * sum(log10(lambda)^2), lambda eigenvalues of
+    // S^{-1} Sigma. Cholesky of S yields a symmetric similarity transform.
+    crate::error::check_cancel(cancel)?;
+    let mut d_g = 0.0;
+    if let Some(l) = linalg::cholesky_with_cancel(observed, cancel)? {
+        let linv = linalg::inverse_with_cancel(&l, cancel)?.unwrap_or_else(|| linalg::identity(p));
+        let mut transformed = vec![vec![0.0; p]; p];
+        for i in 0..p {
+            for j in 0..p {
+                let mut sum = 0.0;
+                for a in 0..p {
+                    for b in 0..p {
+                        sum += linv[i][a] * implied[a][b] * linv[j][b];
+                    }
+                }
+                transformed[i][j] = sum;
+            }
+        }
+        if let Some(values) = linalg::symmetric_eigenvalues_with_cancel(&transformed, cancel)? {
+            d_g = 0.5
+                * values
+                    .iter()
+                    .filter(|value| **value > 0.0)
+                    .map(|value| value.log10().powi(2))
+                    .sum::<f64>();
+        }
     }
+
+    // Model chi-square discrepancy, independence benchmark and NFI.
+    crate::error::check_cancel(cancel)?;
+    let mut chi_square = 0.0;
+    let mut nfi = f64::NAN;
+    if let (Some(det_s), Some(det_implied), Some(inv_implied)) = (
+        linalg::determinant_with_cancel(observed, cancel)?,
+        linalg::determinant_with_cancel(implied, cancel)?,
+        linalg::inverse_with_cancel(implied, cancel)?,
+    ) {
+        if det_s > 0.0 && det_implied > 0.0 {
+            let mut trace_term = 0.0;
+            for i in 0..p {
+                for j in 0..p {
+                    trace_term += observed[i][j] * inv_implied[j][i];
+                }
+            }
+            let discrepancy = (det_implied.ln() - det_s.ln() + trace_term - p as f64).max(0.0);
+            chi_square = (n as f64 - 1.0) * discrepancy;
+            let null_discrepancy = (-det_s.ln() + trace(observed) - p as f64).max(0.0);
+            let null_chi = (n as f64 - 1.0) * null_discrepancy;
+            if null_chi > 1e-12 {
+                nfi = 1.0 - chi_square / null_chi;
+            } else {
+                nfi = 1.0;
+            }
+        }
+    }
+    Ok(FitDistances {
+        srmr,
+        d_uls,
+        d_g,
+        chi_square,
+        nfi,
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -880,12 +982,14 @@ fn fit_indices(
     }
     let implied_construct =
         model_implied_construct_correlations(path_matrix, r2, model, &observed_construct, cancel)?;
+    let construct_modes: Vec<Mode> = model.constructs.iter().map(|c| c.mode).collect();
     let (observed, implied_saturated) = correlation_residuals(
         indicators,
         loadings,
         &observed_construct,
         construct_of,
         position_in_construct,
+        &construct_modes,
         cancel,
     )?;
     let (_, implied_estimated) = correlation_residuals(
@@ -894,96 +998,35 @@ fn fit_indices(
         &implied_construct,
         construct_of,
         position_in_construct,
+        &construct_modes,
         cancel,
     )?;
     crate::error::check_cancel(cancel)?;
-    let srmr_saturated = srmr_from_matrices(&observed, &implied_saturated);
-    let srmr = srmr_from_matrices(&observed, &implied_estimated);
+    let saturated = fit_distances(&observed, &implied_saturated, n, cancel)?;
+    let estimated = fit_distances(&observed, &implied_estimated, n, cancel)?;
     let p = indicators.len();
-
-    // Squared Euclidean distance over all ordered off-diagonal pairs.
-    let mut d_uls = 0.0;
-    for a in 0..p {
-        crate::error::check_cancel(cancel)?;
-        for b in 0..p {
-            if a != b {
-                d_uls += (observed[a][b] - implied_estimated[a][b]).powi(2);
-            }
-        }
-    }
-
-    // Geodesic distance via eigenvalues of S^{-1} Sigma on the correlation
-    // matrices. Cholesky of S yields a symmetric similarity transform.
-    crate::error::check_cancel(cancel)?;
-    let mut d_g = 0.0;
-    if let Some(l) = linalg::cholesky_with_cancel(&observed, cancel)? {
-        let linv = linalg::inverse_with_cancel(&l, cancel)?.unwrap_or_else(|| linalg::identity(p));
-        let mut transformed = vec![vec![0.0; p]; p];
-        for i in 0..p {
-            for j in 0..p {
-                let mut sum = 0.0;
-                for a in 0..p {
-                    for b in 0..p {
-                        sum += linv[i][a] * implied_estimated[a][b] * linv[j][b];
-                    }
-                }
-                transformed[i][j] = sum;
-            }
-        }
-        if let Some(values) = linalg::symmetric_eigenvalues_with_cancel(&transformed, cancel)? {
-            d_g = values
-                .iter()
-                .filter(|value| **value > 0.0)
-                .map(|value| value.ln().powi(2))
-                .sum();
-        }
-    }
-
-    // Model chi-square discrepancy, independence benchmark and NFI.
-    crate::error::check_cancel(cancel)?;
-    let mut chi_square = 0.0;
-    let mut nfi = f64::NAN;
-    let mut df = 0usize;
-    if let (Some(det_s), Some(det_implied), Some(inv_implied)) = (
-        linalg::determinant_with_cancel(&observed, cancel)?,
-        linalg::determinant_with_cancel(&implied_estimated, cancel)?,
-        linalg::inverse_with_cancel(&implied_estimated, cancel)?,
-    ) {
-        if det_s > 0.0 && det_implied > 0.0 {
-            let mut trace_term = 0.0;
-            for i in 0..p {
-                for j in 0..p {
-                    trace_term += observed[i][j] * inv_implied[j][i];
-                }
-            }
-            let discrepancy = (det_implied.ln() - det_s.ln() + trace_term - p as f64).max(0.0);
-            chi_square = (n as f64 - 1.0) * discrepancy;
-            let null_discrepancy = (-det_s.ln() + trace(&observed) - p as f64).max(0.0);
-            let null_chi = (n as f64 - 1.0) * null_discrepancy;
-            if null_chi > 1e-12 {
-                nfi = 1.0 - chi_square / null_chi;
-            } else {
-                nfi = 1.0;
-            }
-            let params = p
-                + path_matrix
-                    .iter()
-                    .map(|row| row.iter().filter(|v| **v != 0.0).count())
-                    .sum::<usize>()
-                + k;
-            let max_df = p * (p + 1) / 2;
-            df = max_df.saturating_sub(params);
-        }
-    }
+    let params = p
+        + path_matrix
+            .iter()
+            .map(|row| row.iter().filter(|v| **v != 0.0).count())
+            .sum::<usize>()
+        + k;
+    let max_df = p * (p + 1) / 2;
+    let df = max_df.saturating_sub(params);
 
     Ok(ModelFitIndices {
-        srmr,
-        srmr_saturated,
-        d_uls,
-        d_g,
-        chi_square,
+        srmr: estimated.srmr,
+        srmr_saturated: saturated.srmr,
+        d_uls: estimated.d_uls,
+        d_g: estimated.d_g,
+        chi_square: estimated.chi_square,
         df,
-        nfi,
+        nfi: estimated.nfi,
+        d_uls_saturated: saturated.d_uls,
+        d_g_saturated: saturated.d_g,
+        chi_square_saturated: saturated.chi_square,
+        df_saturated: df,
+        nfi_saturated: saturated.nfi,
     })
 }
 

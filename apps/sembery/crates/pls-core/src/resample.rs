@@ -1368,6 +1368,40 @@ fn predictor_construct_indices(
     if roots.is_empty() { direct } else { roots }
 }
 
+/// Constructs in topological order (sources before their targets), matching
+/// how SmartPLS predicts exogenous scores from training weights and
+/// endogenous scores recursively from predecessor predicted scores.
+fn topological_construct_order(model: &ResolvedModel) -> Vec<usize> {
+    let k = model.constructs.len();
+    let mut remaining: Vec<usize> = (0..k).collect();
+    let mut order = Vec::with_capacity(k);
+    while !remaining.is_empty() {
+        let mut progress = false;
+        let mut chosen = None;
+        for &candidate in &remaining {
+            let has_remaining_predecessor = model
+                .paths
+                .iter()
+                .any(|(from, to)| *to == candidate && remaining.contains(from));
+            if !has_remaining_predecessor {
+                chosen = Some(candidate);
+                break;
+            }
+        }
+        if let Some(index) = chosen {
+            order.push(index);
+            remaining.retain(|&value| value != index);
+            progress = true;
+        }
+        if !progress {
+            // Cyclic or malformed model: keep deterministic order.
+            order.extend(remaining.iter().copied());
+            break;
+        }
+    }
+    order
+}
+
 /// PLSpredict with k-fold cross-validation and LM / indicator-average (IA)
 /// benchmarks, construct-level (LV) summaries and observation-level errors.
 /// Benchmarks use the configured antecedent type (SmartPLS default: earliest
@@ -1414,6 +1448,7 @@ fn plspredict_impl(
     let endogenous: Vec<bool> = (0..k)
         .map(|j| model.paths.iter().any(|(_, to)| *to == j))
         .collect();
+    let topo = topological_construct_order(model);
     let indicator_count: usize = model.constructs.iter().map(|c| c.indicators.len()).sum();
 
     #[derive(Clone, Default)]
@@ -1539,8 +1574,11 @@ fn plspredict_impl(
 
             for (row, test_row) in test.rows.iter().enumerate() {
                 let original_index = test_indices[row];
-                // Standardised test indicators and construct composites.
-                let mut pls_scores = vec![0.0; k];
+                // Standardised test indicators and observed construct composites.
+                // SmartPLS uses these observed scores for exogenous constructs,
+                // then predicts endogenous construct scores recursively from
+                // their predecessors' predicted scores.
+                let mut observed_scores = vec![0.0; k];
                 for (j, construct) in model.constructs.iter().enumerate() {
                     let mut pls = 0.0;
                     for (position, &column) in construct.indicators.iter().enumerate() {
@@ -1557,7 +1595,19 @@ fn plspredict_impl(
                             .unwrap_or(0.0);
                         pls += weight * z;
                     }
-                    pls_scores[j] = pls;
+                    observed_scores[j] = pls;
+                }
+                let mut predicted_scores = vec![0.0; k];
+                for &j in &topo {
+                    let direct_predecessors = predecessor_indices(&model.paths, j);
+                    if direct_predecessors.is_empty() {
+                        predicted_scores[j] = observed_scores[j];
+                    } else {
+                        predicted_scores[j] = direct_predecessors
+                            .iter()
+                            .map(|&p| result.path_matrix[p][j] * predicted_scores[p])
+                            .sum();
+                    }
                 }
 
                 let mut flat = 0;
@@ -1570,22 +1620,19 @@ fn plspredict_impl(
                             k,
                             predict.prediction_type,
                         );
-                        let pls_hat: f64 = direct_predecessors
-                            .iter()
-                            .map(|&p| result.path_matrix[p][j] * pls_scores[p])
-                            .sum();
+                        let pls_hat = predicted_scores[j];
                         let lm_hat: f64 = lv_lm_betas[j]
                             .as_ref()
                             .map(|betas| {
                                 predictors
                                     .iter()
                                     .enumerate()
-                                    .map(|(slot, &p)| betas[slot] * pls_scores[p])
+                                    .map(|(slot, &p)| betas[slot] * observed_scores[p])
                                     .sum()
                             })
                             .unwrap_or(f64::NAN);
                         let ia_hat_lv = lv_train_means[j];
-                        let observed_lv = pls_scores[j];
+                        let observed_lv = observed_scores[j];
                         if observed_lv.is_finite() && pls_hat.is_finite() {
                             let acc = &mut lv_accumulators[j];
                             acc.sse += (observed_lv - pls_hat).powi(2);
@@ -1896,9 +1943,11 @@ fn cvpat_impl(
 
     let mut slots = vec![usize::MAX; model.constructs.len()];
     let mut endogenous = Vec::new();
+    let mut total = 0usize;
     for j in 0..model.constructs.len() {
         if model.paths.iter().any(|(_, to)| *to == j) {
-            slots[j] = endogenous.len();
+            slots[j] = total;
+            total += model.constructs[j].indicators.len();
             endogenous.push(j);
         }
     }
@@ -1907,10 +1956,7 @@ fn cvpat_impl(
             "CVPAT needs at least one endogenous construct".into(),
         ));
     }
-    let total: usize = endogenous
-        .iter()
-        .map(|&j| model.constructs[j].indicators.len())
-        .sum();
+    let topo = topological_construct_order(model);
     let mut model_loss = vec![vec![0.0; n]; total];
     let mut lm_loss = vec![vec![0.0; n]; total];
     let mut ia_loss = vec![vec![0.0; n]; total];
@@ -1995,12 +2041,11 @@ fn cvpat_impl(
 
             for &j in &endogenous {
                 let construct = &model.constructs[j];
-                let predecessors = predecessor_indices(&model.paths, j);
                 let slot = slots[j];
                 let benchmark_columns = &columns_by_construct[j];
                 for (row, test_row) in test.rows.iter().enumerate() {
                     let original = test_indices[row];
-                    let mut pls_scores = vec![0.0; model.constructs.len()];
+                    let mut observed_scores = vec![0.0; model.constructs.len()];
                     for (p, pred_construct) in model.constructs.iter().enumerate() {
                         let mut weighted = 0.0;
                         for (position, &column) in pred_construct.indicators.iter().enumerate() {
@@ -2017,12 +2062,24 @@ fn cvpat_impl(
                                 .unwrap_or(0.0);
                             weighted += weight * z;
                         }
-                        pls_scores[p] = weighted;
+                        observed_scores[p] = weighted;
                     }
-                    let pls_hat: f64 = predecessors
-                        .iter()
-                        .map(|&p| result.path_matrix[p][j] * pls_scores[p])
-                        .sum();
+                    let mut predicted_scores = vec![0.0; model.constructs.len()];
+                    for &p in &topo {
+                        let direct_predecessors = predecessor_indices(&model.paths, p);
+                        if direct_predecessors.is_empty() {
+                            predicted_scores[p] = observed_scores[p];
+                        } else {
+                            predicted_scores[p] = direct_predecessors
+                                .iter()
+                                .map(|&predecessor| {
+                                    result.path_matrix[predecessor][p]
+                                        * predicted_scores[predecessor]
+                                })
+                                .sum();
+                        }
+                    }
+                    let pls_hat = predicted_scores[j];
                     for (position, &column) in construct.indicators.iter().enumerate() {
                         let observed = test_row[column];
                         if !observed.is_finite() {
@@ -2046,9 +2103,11 @@ fn cvpat_impl(
                             lm_loss[target_slot][original] += (observed - benchmark).powi(2);
                         }
                         ia_loss[target_slot][original] += (observed - predicted_ia).powi(2);
-                        counts[original] += 1;
                     }
                 }
+            }
+            for &original in test_indices {
+                counts[original] += 1;
             }
         }
     }
@@ -2085,9 +2144,11 @@ fn cvpat_impl(
                 lm_sum += lm;
                 ia_sum += ia;
             }
-            per_model[slot] += construct_model / len as f64;
-            per_lm[slot] += construct_lm / len as f64;
-            per_ia[slot] += construct_ia / len as f64;
+            // `slots[j]` is an indicator-offset, not the construct ordinal.
+            let ordinal = endogenous.iter().position(|&value| value == j).unwrap();
+            per_model[ordinal] += construct_model / len as f64;
+            per_lm[ordinal] += construct_lm / len as f64;
+            per_ia[ordinal] += construct_ia / len as f64;
         }
         let k_total = total as f64;
         model_row.push(model_sum / k_total);
@@ -2155,14 +2216,16 @@ fn cvpat_benchmark_with_t(
         if index % 4096 == 0 {
             check_cancel(cancel)?;
         }
-        differences.push(bench - model_value);
+        // SmartPLS reports average loss difference = PLS loss - benchmark loss;
+        // negative values indicate the PLS model has lower loss (better).
+        differences.push(model_value - bench);
     }
     let mean_difference = linalg::mean_with_cancel(&differences, cancel)?;
     let sd_difference = linalg::sd_with_cancel(&differences, cancel)?;
     let (t, p_value) = if sd_difference > 0.0 {
         let t = mean_difference / (sd_difference / (differences.len() as f64).sqrt());
         match StudentsT::new(0.0, 1.0, (differences.len() - 1) as f64) {
-            Ok(distribution) => (t, 1.0 - distribution.cdf(t)),
+            Ok(distribution) => (t, distribution.cdf(t)),
             Err(_) => (t, f64::NAN),
         }
     } else {
@@ -2178,7 +2241,7 @@ fn cvpat_benchmark_with_t(
                 construct: model.constructs[j].name.clone(),
                 model_loss: model_value,
                 benchmark_loss: bench_value,
-                difference: bench_value - model_value,
+                difference: model_value - bench_value,
             }
         })
         .collect();
@@ -2227,9 +2290,11 @@ fn cvpat_row_losses(
     }
     let mut slots = vec![usize::MAX; model.constructs.len()];
     let mut endogenous = Vec::new();
+    let mut total = 0usize;
     for j in 0..model.constructs.len() {
         if model.paths.iter().any(|(_, to)| *to == j) {
-            slots[j] = endogenous.len();
+            slots[j] = total;
+            total += model.constructs[j].indicators.len();
             endogenous.push(j);
         }
     }
@@ -2238,10 +2303,7 @@ fn cvpat_row_losses(
             "CVPAT model comparison needs at least one endogenous construct".into(),
         ));
     }
-    let total: usize = endogenous
-        .iter()
-        .map(|&j| model.constructs[j].indicators.len())
-        .sum();
+    let topo = topological_construct_order(model);
     let mut model_loss = vec![vec![0.0; n]; total];
     let mut counts = vec![0usize; n];
     let mut rng = ChaCha8Rng::seed_from_u64(predict.seed);
@@ -2280,35 +2342,56 @@ fn cvpat_row_losses(
             };
             let train_means = train.means_with_cancel(cancel)?;
             let train_sds = train.standard_deviations_with_cancel(cancel)?;
-            for &j in &endogenous {
-                let construct = &model.constructs[j];
-                let predecessors = predecessor_indices(&model.paths, j);
-                let slot = slots[j];
-                for (position, &column) in construct.indicators.iter().enumerate() {
-                    let target_slot = slot + position;
-                    for (row, test_row) in test.rows.iter().enumerate() {
-                        let mut score_hat = 0.0;
-                        for &predecessor in &predecessors {
-                            let mut predictor_score = 0.0;
-                            for (weight_position, &index) in
-                                model.constructs[predecessor].indicators.iter().enumerate()
-                            {
-                                let z = if train_sds[index] > 0.0 {
-                                    (test_row[index] - train_means[index]) / train_sds[index]
-                                } else {
-                                    0.0
-                                };
-                                predictor_score += result.weights[predecessor][weight_position] * z;
-                            }
-                            score_hat += result.path_matrix[predecessor][j] * predictor_score;
-                        }
-                        let predicted = train_means[column]
-                            + train_sds[column] * score_hat * result.loadings[j][position];
-                        let original = test_indices[row];
-                        model_loss[target_slot][original] += (test_row[column] - predicted).powi(2);
-                        counts[original] += 1;
+            for (row, test_row) in test.rows.iter().enumerate() {
+                let original = test_indices[row];
+                let mut observed_scores = vec![0.0; model.constructs.len()];
+                for (p, construct) in model.constructs.iter().enumerate() {
+                    let mut weighted = 0.0;
+                    for (position, &column) in construct.indicators.iter().enumerate() {
+                        let z = standardised_value(
+                            test_row[column],
+                            train_means[column],
+                            train_sds[column],
+                        );
+                        let weight = result
+                            .weights
+                            .get(p)
+                            .and_then(|block| block.get(position))
+                            .copied()
+                            .unwrap_or(0.0);
+                        weighted += weight * z;
+                    }
+                    observed_scores[p] = weighted;
+                }
+                let mut predicted_scores = vec![0.0; model.constructs.len()];
+                for &p in &topo {
+                    let direct_predecessors = predecessor_indices(&model.paths, p);
+                    if direct_predecessors.is_empty() {
+                        predicted_scores[p] = observed_scores[p];
+                    } else {
+                        predicted_scores[p] = direct_predecessors
+                            .iter()
+                            .map(|&predecessor| {
+                                result.path_matrix[predecessor][p] * predicted_scores[predecessor]
+                            })
+                            .sum();
                     }
                 }
+                for &j in &endogenous {
+                    let construct = &model.constructs[j];
+                    let slot = slots[j];
+                    let pls_hat = predicted_scores[j];
+                    for (position, &column) in construct.indicators.iter().enumerate() {
+                        let observed = test_row[column];
+                        if !observed.is_finite() || !pls_hat.is_finite() {
+                            continue;
+                        }
+                        let predicted = train_means[column]
+                            + train_sds[column] * pls_hat * result.loadings[j][position];
+                        model_loss[slot + position][original] += (observed - predicted).powi(2);
+                    }
+                }
+                counts[original] += 1;
             }
         }
     }
@@ -2695,6 +2778,69 @@ mod tests {
                     && comparison.p_value.is_finite()
                     && comparison.constructs.len() == 2)
         );
+        // SmartPLS convention: average loss difference = PLS loss - benchmark
+        // loss, so a lower-loss model has a negative difference and t.
+        for comparison in &result.comparisons {
+            assert!(
+                (comparison.difference - (comparison.model_loss - comparison.benchmark_loss)).abs()
+                    < 1e-12
+            );
+            for construct in &comparison.constructs {
+                assert!(
+                    (construct.difference - (construct.model_loss - construct.benchmark_loss))
+                        .abs()
+                        < 1e-12
+                );
+            }
+            if comparison.difference < 0.0 {
+                assert!(comparison.t < 0.0);
+            } else if comparison.difference > 0.0 {
+                assert!(comparison.t > 0.0);
+            }
+        }
+        assert!((result.difference - (result.model_loss - result.benchmark_loss)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn cvpat_losses_match_plspredict_recursive_indicator_mse() {
+        let (dataset, spec) = synthetic();
+        let model = spec.resolve(&dataset).unwrap();
+        let predict = PredictOptions {
+            folds: 4,
+            repetitions: 2,
+            seed: 9,
+            prediction_type: PredictionType::EarliestAntecedents,
+        };
+        let pred = plspredict(&dataset, &model, &PlsOptions::default(), &predict).unwrap();
+        let cv = cvpat(&dataset, &model, &PlsOptions::default(), &predict).unwrap();
+        let overall_mse = pred
+            .indicators
+            .iter()
+            .map(|indicator| indicator.rmse * indicator.rmse)
+            .sum::<f64>()
+            / pred.indicators.len() as f64;
+        assert!(
+            (cv.model_loss - overall_mse).abs() < 1e-9,
+            "cvpat {} vs predict {}",
+            cv.model_loss,
+            overall_mse
+        );
+        for construct in &cv.comparisons[0].constructs {
+            let values: Vec<f64> = pred
+                .indicators
+                .iter()
+                .filter(|indicator| indicator.construct == construct.construct)
+                .map(|indicator| indicator.rmse * indicator.rmse)
+                .collect();
+            let mean = values.iter().sum::<f64>() / values.len() as f64;
+            assert!(
+                (construct.model_loss - mean).abs() < 1e-9,
+                "{}: cvpat {} vs predict {}",
+                construct.construct,
+                construct.model_loss,
+                mean
+            );
+        }
     }
 
     #[test]

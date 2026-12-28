@@ -896,15 +896,42 @@ fn normalize_pair(x: &[f64], y: &[f64]) -> Option<(Vec<f64>, Vec<f64>)> {
 }
 
 /// Area of the unit square above the line y = a + b x:
-/// integral over [0, 1] of clamp(1 - a - b x, 0, 1).
+/// exact integral over [0, 1] of clamp(1 - a - b x, 0, 1).
 fn area_above_line(a: f64, b: f64) -> f64 {
-    let intervals = 64usize;
-    let mut sum = 0.0;
-    for i in 0..intervals {
-        let x = (i as f64 + 0.5) / intervals as f64;
-        sum += (1.0 - a - b * x).clamp(0.0, 1.0);
+    if b.abs() < 1e-12 {
+        return if a >= 1.0 {
+            0.0
+        } else if a <= 0.0 {
+            1.0
+        } else {
+            1.0 - a
+        };
     }
-    (sum / intervals as f64).clamp(0.0, 1.0)
+    let mut breaks = vec![0.0, 1.0];
+    for boundary in [0.0, 1.0] {
+        let x = (boundary - a) / b;
+        if x > 0.0 && x < 1.0 {
+            breaks.push(x);
+        }
+    }
+    breaks.sort_by(|left, right| left.total_cmp(right));
+    breaks.dedup_by(|left, right| (*left - *right).abs() < 1e-12);
+    let mut total = 0.0;
+    for pair in breaks.windows(2) {
+        let xl = pair[0];
+        let xr = pair[1];
+        let mid = 0.5 * (xl + xr);
+        let line = a + b * mid;
+        if line >= 1.0 {
+            continue;
+        }
+        if line <= 0.0 {
+            total += xr - xl;
+        } else {
+            total += (1.0 - a) * (xr - xl) - 0.5 * b * (xr * xr - xl * xl);
+        }
+    }
+    total.clamp(0.0, 1.0)
 }
 
 fn line_ceiling_points(a: f64, b: f64) -> Vec<NcaPoint> {
@@ -919,22 +946,30 @@ fn line_ceiling_points(a: f64, b: f64) -> Vec<NcaPoint> {
         .collect()
 }
 
-/// CR-FDH: OLS regression line through the corner points of the CE-FDH step
-/// function.
+/// CR-FDH: OLS regression line through the upper-left edges (CE-FDH peers)
+/// of the CE-FDH step function. Flat step segments do not create peers.
+/// Dul (2016): CR-FDH regresses on the points where the vertical part of the
+/// CE-FDH ceiling occurs (the envelope's increasing corner points).
 fn cr_fdh_line(nx: &[f64], ny: &[f64]) -> (f64, f64) {
     let groups = ceiling_groups(nx, ny);
     if groups.is_empty() {
         return (0.0, 0.0);
     }
-    if groups.len() == 1 {
-        return (groups[0].1, 0.0);
+    let peers: Vec<(f64, f64)> = groups
+        .iter()
+        .enumerate()
+        .filter(|(index, (_, y))| *index == 0 || *y > groups[*index - 1].1 + 1e-12)
+        .map(|(_, point)| *point)
+        .collect();
+    if peers.len() < 2 {
+        return (peers.first().map(|point| point.1).unwrap_or(0.0), 0.0);
     }
-    let m = groups.len() as f64;
-    let mean_x = groups.iter().map(|g| g.0).sum::<f64>() / m;
-    let mean_y = groups.iter().map(|g| g.1).sum::<f64>() / m;
+    let m = peers.len() as f64;
+    let mean_x = peers.iter().map(|g| g.0).sum::<f64>() / m;
+    let mean_y = peers.iter().map(|g| g.1).sum::<f64>() / m;
     let mut sxx = 0.0;
     let mut sxy = 0.0;
-    for &(x, y) in &groups {
+    for &(x, y) in &peers {
         sxx += (x - mean_x).powi(2);
         sxy += (x - mean_x) * (y - mean_y);
     }
@@ -1728,6 +1763,41 @@ mod tests {
     }
 
     #[test]
+    fn nca_cr_fdh_regresses_only_on_envelope_peers() {
+        let rows = vec![
+            vec![1.0, 1.0],
+            vec![2.0, 4.0],
+            vec![3.0, 4.0],
+            vec![4.0, 4.0],
+            vec![5.0, 5.0],
+        ];
+        let dataset = Dataset::new(vec!["cause".into(), "outcome".into()], rows).unwrap();
+        let cr = nca(
+            &dataset,
+            "cause",
+            "outcome",
+            &NcaOptions {
+                permutations: 0,
+                ceiling: NcaCeiling::CrFdh,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        // Peers are (0,0), (0.25,0.75), (1,1): OLS line intercept 3/13,
+        // slope 11/13; at x=0.5 the ceiling is 17/26.
+        let point = cr
+            .ceiling
+            .iter()
+            .min_by(|left, right| (left.x - 0.5).abs().total_cmp(&(right.x - 0.5).abs()))
+            .unwrap();
+        assert!(
+            (point.ceiling - 17.0 / 26.0).abs() < 1e-9,
+            "{}",
+            point.ceiling
+        );
+    }
+
+    #[test]
     fn nca_permutation_p_value_is_documented_share_and_zero_effect_is_none() {
         let rows = vec![
             vec![1.0, 1.0],
@@ -1845,10 +1915,11 @@ mod tests {
         // then 1.0 at x=0.6, 0.8 and 1.0. CE-FDH reaches the maximum outcome at
         // x=0.4 -> condition inefficiency 60%; first step 0.2 -> outcome
         // inefficiency 20%; no observation lies above the step ceiling.
-        // CR-FDH OLS through the CE-FDH points: slope = 130/171,
-        // intercept = 73/171; observations above the line at x=0.2, 0.3, 0.4
-        // (3 of 8 -> accuracy 62.5%); condition inefficiency = (1-49/65)*100,
-        // outcome inefficiency = (73/171)*100.
+        // CR-FDH OLS through the CE-FDH peers (the rising corner points
+        // (0,0.2)..(0.4,1.0), excluding the flat top segment): line
+        // y = 0.2 + 2x; no observation lies above it (accuracy 100%);
+        // condition inefficiency = (1-0.4)*100 = 60%, outcome
+        // inefficiency = 0.2*100 = 20%, effect size = 0.5*0.4*0.8 = 0.16.
         let rows = vec![
             vec![0.0, 0.2],
             vec![0.1, 0.4],
@@ -1875,8 +1946,8 @@ mod tests {
         assert!((ce.accuracy - 100.0).abs() < 1e-9);
         assert!((ce.condition_inefficiency - 60.0).abs() < 1e-9);
         assert!((ce.outcome_inefficiency - 20.0).abs() < 1e-9);
-        assert!((ce.cr_fdh_slope - 130.0 / 171.0).abs() < 1e-9);
-        assert!((ce.cr_fdh_intercept - 73.0 / 171.0).abs() < 1e-9);
+        assert!((ce.cr_fdh_slope - 2.0).abs() < 1e-9);
+        assert!((ce.cr_fdh_intercept - 0.2).abs() < 1e-9);
         assert!((ce.effect_size - 0.20).abs() < 1e-9);
 
         let cr = nca(
@@ -1890,12 +1961,12 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(cr.observations_above_ceiling, Some(3));
-        assert!((cr.accuracy - 62.5).abs() < 1e-9);
-        assert!((cr.condition_inefficiency - 16.0 / 65.0 * 100.0).abs() < 1e-9);
-        assert!((cr.outcome_inefficiency - 73.0 / 171.0 * 100.0).abs() < 1e-9);
-        assert!((cr.cr_fdh_slope - 130.0 / 171.0).abs() < 1e-9);
-        assert!((cr.cr_fdh_intercept - 73.0 / 171.0).abs() < 1e-9);
+        assert_eq!(cr.observations_above_ceiling, Some(0));
+        assert!((cr.accuracy - 100.0).abs() < 1e-9);
+        assert!((cr.condition_inefficiency - 60.0).abs() < 1e-9);
+        assert!((cr.outcome_inefficiency - 20.0).abs() < 1e-9);
+        assert!((cr.cr_fdh_slope - 2.0).abs() < 1e-9);
+        assert!((cr.cr_fdh_intercept - 0.2).abs() < 1e-9);
         // Straight CR-FDH line: effect size = 1/2 (1 - CI) (1 - OI) when the
         // line crosses y=1 inside the scope and intercept is non-negative.
         let expected_d = 0.5
@@ -1922,8 +1993,8 @@ mod tests {
         .unwrap();
         assert_eq!(lp.observations_above_ceiling, Some(0));
         assert!((lp.accuracy - 100.0).abs() < 1e-9);
-        assert!((lp.cr_fdh_slope - 130.0 / 171.0).abs() < 1e-9);
-        assert!((lp.cr_fdh_intercept - 73.0 / 171.0).abs() < 1e-9);
+        assert!((lp.cr_fdh_slope - 2.0).abs() < 1e-9);
+        assert!((lp.cr_fdh_intercept - 0.2).abs() < 1e-9);
 
         // Degenerate data (constant outcome) has no ceiling line diagnostics.
         let flat_rows = vec![vec![0.0, 5.0], vec![0.5, 5.0], vec![1.0, 5.0]];

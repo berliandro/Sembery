@@ -186,4 +186,69 @@ fn extended_reputation_matches_published_smartpls_paths_r2_and_fsquare() {
             "f2 {from}->{to}: got {actual:.4}, expected {expected:.3}"
         );
     }
+
+    // SmartPLS 4 model-fit reference values for the same extended reputation
+    // model (Hair et al. Primer 3e public case-study PDF chapters 5-6 and
+    // OpenPLS validation supplement sidecar
+    // `corporate-reputation-advanced__corporate-reputation-model.reference.json`,
+    // CC BY 4.0, which recorded SmartPLS 4's Saturated/Estimated columns:
+    // saturated SRMR 0.053, d_ULS 1.394, d_G 0.468, chi-square 894.538, NFI
+    // 0.845; estimated SRMR 0.057, NFI 0.844). Reference values are rounded to
+    // 3 decimals; tolerances allow rounding plus small construct-score drift.
+    let fit = &result.model_fit;
+    assert!(
+        (fit.srmr_saturated - 0.053).abs() < 0.001,
+        "saturated SRMR: {}",
+        fit.srmr_saturated
+    );
+    assert!(
+        (fit.d_uls_saturated - 1.394).abs() < 0.005,
+        "saturated d_ULS: {}",
+        fit.d_uls_saturated
+    );
+    assert!(
+        (fit.d_g_saturated - 0.468).abs() < 0.003,
+        "saturated d_G: {}",
+        fit.d_g_saturated
+    );
+    assert!(
+        (fit.chi_square_saturated - 894.538).abs() < 5.0,
+        "saturated chi-square: {}",
+        fit.chi_square_saturated
+    );
+    assert!(
+        (fit.nfi_saturated - 0.845).abs() < 0.002,
+        "saturated NFI: {}",
+        fit.nfi_saturated
+    );
+    assert!(
+        (fit.srmr - 0.057).abs() < 0.001,
+        "estimated SRMR: {}",
+        fit.srmr
+    );
+    assert!(
+        (fit.nfi - 0.844).abs() < 0.002,
+        "estimated NFI: {}",
+        fit.nfi
+    );
+
+    // SmartPLS 4 HTMT values (same OpenPLS reference sidecar); single-indicator
+    // CUSA pairs must not collapse to zero and HTMT uses absolute correlations.
+    let htmt_expected = [
+        ("COMP", "CUSA", 0.465),
+        ("COMP", "CUSL", 0.532),
+        ("CUSA", "CUSL", 0.755),
+        ("COMP", "LIKE", 0.780),
+        ("CUSA", "LIKE", 0.577),
+        ("CUSL", "LIKE", 0.737),
+    ];
+    for (a, b, expected) in htmt_expected {
+        let ia = construct_index(&result.construct_names, a);
+        let ib = construct_index(&result.construct_names, b);
+        let actual = result.htmt[ia][ib];
+        assert!(
+            (actual - expected).abs() < 0.002,
+            "HTMT {a}:{b}: got {actual:.4}, expected {expected:.3}"
+        );
+    }
 }

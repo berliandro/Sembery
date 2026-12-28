@@ -2,6 +2,15 @@
 
 All notable changes to Sembery are recorded here. Versions match the workspace version in `Cargo.toml` and the GitHub Release tag.
 
+## Unreleased (post-1.11.0 independent verification, 2026-12-28)
+
+- Model fit fixed to match SmartPLS/cSEM: unordered-pair d_ULS, `0.5 * sum(log10(eigenvalue)^2)` d_G, Mode B empirical within-block correlations, SRMR `p*(p+1)/2` denominator, and separate Saturated/Estimated model-fit values in reports/CLI.
+- HTMT fixed: absolute heterotrait/monotrait correlations and monotrait 1 for single-indicator constructs.
+- PLSpredict fixed to predict endogenous construct scores recursively from predecessor predicted scores (no holdout leakage).
+- CVPAT fixed: average-loss difference sign (model minus benchmark), lower-tail p-value, indicator-offset slots/count resolution, and recursive predictions in model comparison.
+- NCA CR-FDH fixed to regress on CE-FDH envelope peers (Dul 2016) with exact area integration.
+- Independent verification without a SmartPLS licence documented in `foundation/review-queue/2026-12-28-v1.11.0-independent-verification.md`.
+
 ## 1.11.0 - 2026-12-26
 
 ### Quality criteria, model fit, import setup and first-run workflow

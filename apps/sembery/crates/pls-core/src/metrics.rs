@@ -167,18 +167,19 @@ pub(crate) fn construct_metrics_with_cancel(
 fn average_correlation_within(block: &[Vec<f64>], cancel: Option<&AtomicBool>) -> Result<f64> {
     let k = block.len();
     if k < 2 {
-        return Ok(0.0);
+        // SmartPLS uses a monotrait average of 1 for a single-indicator block.
+        return Ok(1.0);
     }
     let mut sum = 0.0;
     let mut count = 0;
     for i in 0..k {
         check_cancel(cancel)?;
         for j in (i + 1)..k {
-            sum += linalg::corr_with_cancel(&block[i], &block[j], cancel)?;
+            sum += linalg::corr_with_cancel(&block[i], &block[j], cancel)?.abs();
             count += 1;
         }
     }
-    Ok(if count == 0 { 0.0 } else { sum / count as f64 })
+    Ok(if count == 0 { 1.0 } else { sum / count as f64 })
 }
 
 fn average_correlation_between(
@@ -193,7 +194,7 @@ fn average_correlation_between(
     for left in a {
         check_cancel(cancel)?;
         for right in b {
-            sum += linalg::corr_with_cancel(left, right, cancel)?;
+            sum += linalg::corr_with_cancel(left, right, cancel)?.abs();
         }
     }
     Ok(sum / (a.len() * b.len()) as f64)
@@ -220,9 +221,9 @@ pub(crate) fn htmt_matrix_with_cancel(
             let mono_j = average_correlation_within(&blocks[j], cancel)?;
             let denominator = (mono_i * mono_j).max(0.0).sqrt();
             let value = if denominator <= 1e-12 {
-                0.0
+                f64::NAN
             } else {
-                hetero / denominator
+                (hetero / denominator).abs()
             };
             matrix[i][j] = value;
             matrix[j][i] = value;
@@ -253,5 +254,25 @@ mod tests {
     #[test]
     fn composite_reliability_is_one_for_single_item() {
         assert_eq!(composite_reliability(&[1.0]), 1.0);
+    }
+
+    #[test]
+    fn htmt_treats_single_indicator_monotrait_as_one_and_uses_absolute_values() {
+        let a = vec![vec![1.0, 2.0, 3.0, 4.0]];
+        let b = vec![vec![-1.0, -2.0, -3.0, -4.0]];
+        let matrix = htmt_matrix(&[a, b]);
+        assert!((matrix[0][1] - 1.0).abs() < 1e-9, "HTMT = {}", matrix[0][1]);
+        assert!((matrix[1][0] - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn htmt_averages_absolute_heterotrait_and_monotrait_correlations() {
+        let x = vec![-2.0, -1.0, 0.0, 1.0, 2.0];
+        let z = vec![-2.1, -1.0, 0.1, 1.0, 2.0];
+        let neg_z: Vec<f64> = z.iter().map(|value| -value).collect();
+        let matrix = htmt_matrix(&[vec![x.clone(), x], vec![z, neg_z]]);
+        // Within-block corr(z, -z) = -1 has absolute value 1, and cross-block
+        // correlations use absolute values too, so HTMT stays positive.
+        assert!(matrix[0][1] > 0.0 && matrix[0][1] <= 1.0);
     }
 }

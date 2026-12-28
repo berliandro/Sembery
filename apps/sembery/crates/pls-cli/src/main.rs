@@ -740,8 +740,15 @@ fn print_result(result: &PlsResult) {
     }
     println!();
     let fit = &result.model_fit;
+    let saturated_or_estimated = |saturated: f64, estimated: f64| {
+        if saturated != 0.0 {
+            saturated
+        } else {
+            estimated
+        }
+    };
     println!(
-        "SRMR: {} (saturated: {}); d_ULS: {}; d_G: {}; Chi-square: {}; df: {}; NFI: {}",
+        "Model fit (estimated / saturated): SRMR: {} / {}; d_ULS: {} / {}; d_G: {} / {}; Chi-square: {} / {}; df: {}; NFI: {} / {}",
         print_number(if fit.srmr != 0.0 {
             fit.srmr
         } else {
@@ -753,10 +760,17 @@ fn print_result(result: &PlsResult) {
             result.srmr
         }),
         print_number(fit.d_uls),
+        print_number(saturated_or_estimated(fit.d_uls_saturated, fit.d_uls)),
         print_number(fit.d_g),
+        print_number(saturated_or_estimated(fit.d_g_saturated, fit.d_g)),
         print_number(fit.chi_square),
+        print_number(saturated_or_estimated(
+            fit.chi_square_saturated,
+            fit.chi_square
+        )),
         fit.df,
-        print_number(fit.nfi)
+        print_number(fit.nfi),
+        print_number(saturated_or_estimated(fit.nfi_saturated, fit.nfi))
     );
 }
 

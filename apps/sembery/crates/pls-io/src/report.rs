@@ -630,6 +630,31 @@ pub fn sections_from_pls(
     } else {
         result.srmr
     };
+    let d_uls_saturated = if fit.d_uls_saturated != 0.0 {
+        fit.d_uls_saturated
+    } else {
+        fit.d_uls
+    };
+    let d_g_saturated = if fit.d_g_saturated != 0.0 {
+        fit.d_g_saturated
+    } else {
+        fit.d_g
+    };
+    let chi_square_saturated = if fit.chi_square_saturated != 0.0 {
+        fit.chi_square_saturated
+    } else {
+        fit.chi_square
+    };
+    let df_saturated = if fit.df_saturated != 0 {
+        fit.df_saturated
+    } else {
+        fit.df
+    };
+    let nfi_saturated = if fit.nfi_saturated != 0.0 {
+        fit.nfi_saturated
+    } else {
+        fit.nfi
+    };
     let model_note = format!(
         "SRMR: {}; converged: {}; iterations: {}",
         format_number(srmr_estimated),
@@ -637,18 +662,53 @@ pub fn sections_from_pls(
         result.iterations
     );
     let model_fit_rows = vec![
-        vec!["SRMR".to_string(), format_number(srmr_estimated)],
-        vec!["SRMR saturated".to_string(), format_number(srmr_saturated)],
-        vec!["d_ULS".to_string(), format_number(fit.d_uls)],
-        vec!["d_G".to_string(), format_number(fit.d_g)],
-        vec!["Chi-square".to_string(), format_number(fit.chi_square)],
-        vec!["df".to_string(), fit.df.to_string()],
-        vec!["NFI".to_string(), format_number(fit.nfi)],
-        vec!["Converged".to_string(), result.converged.to_string()],
-        vec!["Iterations".to_string(), result.iterations.to_string()],
+        vec![
+            "SRMR".to_string(),
+            format_number(srmr_saturated),
+            format_number(srmr_estimated),
+        ],
+        vec![
+            "d_ULS".to_string(),
+            format_number(d_uls_saturated),
+            format_number(fit.d_uls),
+        ],
+        vec![
+            "d_G".to_string(),
+            format_number(d_g_saturated),
+            format_number(fit.d_g),
+        ],
+        vec![
+            "Chi-square".to_string(),
+            format_number(chi_square_saturated),
+            format_number(fit.chi_square),
+        ],
+        vec![
+            "df".to_string(),
+            df_saturated.to_string(),
+            fit.df.to_string(),
+        ],
+        vec![
+            "NFI".to_string(),
+            format_number(nfi_saturated),
+            format_number(fit.nfi),
+        ],
+        vec![
+            "Converged".to_string(),
+            result.converged.to_string(),
+            "-".to_string(),
+        ],
+        vec![
+            "Iterations".to_string(),
+            result.iterations.to_string(),
+            "-".to_string(),
+        ],
     ];
-    let model_fit =
-        ReportSection::new("Model fit", &["Field", "Value"], model_fit_rows).with_note(model_note);
+    let model_fit = ReportSection::new(
+        "Model fit",
+        &["Field", "Saturated model", "Estimated model"],
+        model_fit_rows,
+    )
+    .with_note(model_note);
 
     let mut validity_rows: Vec<Vec<String>> = Vec::new();
     let mut validity_tones: Vec<Vec<Option<ThresholdTone>>> = Vec::new();
@@ -3053,6 +3113,7 @@ mod tests {
                 chi_square: 5.0,
                 df: 2,
                 nfi: 0.9,
+                ..Default::default()
             },
         };
 
