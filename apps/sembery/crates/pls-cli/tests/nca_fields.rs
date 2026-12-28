@@ -42,13 +42,16 @@ const PROJECT_JSON: &str = r#"{
 }"#;
 
 fn fixture_dir() -> std::path::PathBuf {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let sequence = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
-        "sembery-cli-nca-fields-{}-{}",
+        "sembery-cli-nca-fields-{}-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+        sequence
     ));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("data.csv"), fixture_csv()).unwrap();
